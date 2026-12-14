@@ -1,0 +1,58 @@
+# Tinktone
+
+Tinktone turns a Teenage Engineering EP-2350 "Ting" mic into a voice and
+button controller for AI coding agents such as Claude Code and Codex.
+
+Hold the handle, talk, let go, and the transcript is typed into the app in
+front. The mic's buttons send no data to the Mac, so Tinktone puts short
+tones on the mic, hears them in the same audio as your voice, and turns each
+one into a keystroke or a text macro: Enter to approve, Escape to reject,
+Control-C to interrupt, up to eight slots in two modes. It is a native macOS
+menu bar app written in Swift.
+
+Tinktone is a personal side project in early development (0.x). It started
+as a fork of [tink-agent](https://github.com/tajchert/tink-agent) by Michal
+Tajchert, a Python implementation of the same idea, and is now a rewrite in
+Swift.
+
+## Install
+
+You need macOS 14 or newer, Apple's command line tools
+(`xcode-select --install`), the Ting mic and a USB audio adapter for its
+line-out.
+
+```sh
+git clone https://github.com/VincentMSchmitt/Tinktone.git
+cd Tinktone
+TINKTONE_SIGN_IDENTITY=- make build
+cp -R dist/swift/Tinktone.app ~/Applications/
+open ~/Applications/Tinktone.app
+```
+
+`make build` runs the tests, then builds and signs `dist/swift/Tinktone.app`
+for this Mac's architecture. `TINKTONE_SIGN_IDENTITY=-` signs it ad hoc;
+leave it out to sign with your Apple Development certificate, which keeps
+the macOS permissions across rebuilds. Builds are not notarized.
+
+## Usage
+
+A microphone appears in the menu bar. [First use](docs/first-use.md) walks
+you from the permissions to the first dictation and button press.
+
+- [Assign shortcuts](docs/assign-shortcuts.md) to the eight slots.
+- [Listening status and sounds](docs/listening-status-and-sounds.md) lists
+  what the status row, the menu and the alert sounds mean.
+- [The Ting mic](docs/ting-mic.md) describes the hardware and its
+  `config.json`.
+
+Version numbers cover the settings file `~/.tinktone/config.json` and the
+tone files in `ting-config/`. A change that makes an existing settings file
+or the tones on a mic stop working is a breaking change.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Michal Tajchert, 2026 Vincent Schmitt
