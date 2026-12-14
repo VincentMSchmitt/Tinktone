@@ -29,5 +29,5 @@ through a USB audio adapter, and Tinktone installed as the
    Tinktone is always excluded. Switching apps during transcription drops
    the result. Button macros labeled Text + Enter submit their text immediately.
 6. Close the setup window to keep listening in the menu bar. Use Pause
-   Listening to stop capture. Transcript logging is optional and saves
+   Listening to stop capture. Dictation logging is optional and saves
    plain text under ~/Library/Logs/Tinktone-activity.log by default.

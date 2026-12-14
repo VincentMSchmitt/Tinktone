@@ -10,8 +10,8 @@ Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with 
 1. **The mic is NOT a USB audio interface.** Its USB-C port only does **power + file management** (mounts as a disk; on this Mac it appears as `/Volumes/TINGDISK`). Audio does **not** travel over USB.
 2. **Audio reaches the Mac via the analog line-out → Ugreen USB adapter.** A C-Media adapter shows up in macOS as **`USB Audio Device`** (1 input channel, 48 kHz).
 3. **The buttons send NO data to the computer.** Orange/green/white buttons + the handle are *purely on-device* — no HID, MIDI, or keyboard. There is no data channel for button state.
-   - ⇒ "press a button to approve (send Enter)" **cannot be wired directly.** It must be **inferred from the audio stream**: assign a button a distinct tone via `config.json` sample, detect that cue in the capture, synthesize the keystroke. See [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md).
-4. **The mic is only live while the handle is pushed.** Pushing the handle powers on AND enables the microphone (walkie-talkie PTT behavior). Releasing → (battery) power-save after 5 min, off after 20 min; on USB it stays powered.
+   - ⇒ "press a button to approve (send Enter)" **cannot be wired directly.** It must be **inferred from the audio stream**: assign a button a distinct tone via `config.json` sample, detect that tone in the capture, synthesize the keystroke. See [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md).
+4. **The mic is only live while the handle is pushed.** Pushing the handle powers on AND enables the microphone (walkie-talkie push-to-talk behavior). Releasing → (battery) power-save after 5 min, off after 20 min; on USB it stays powered.
 5. **Customization = drop `config.json` + `1.wav`..`4.wav` onto TINGDISK, then RESTART the unit.** Changes are NOT picked up live — you must power-cycle (button above USB-C off, push handle on).
 
 ---
@@ -32,15 +32,15 @@ Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with 
 | Storage | ~1 MB user space on TINGDISK |
 
 ### Controls
-- **Handle (squeeze / "PTT")** — push to power on **and to enable the mic**. Handle **position (0–100%) modulates an effect parameter** (which one is preset-defined). Continuous control, not a clean digital button.
-- **Orange button** — selects voice/effect preset position: **`[ clean, echo, echo+spring, pixie, robot ]`** (clean + 4 effect presets). **4 mode LEDs** show the position; position 0 (clean) = **no mode LED lit**.
-- **Green button** — selects sample slot: factory **`[ siren, alarm, gunshot, monkey boy ]`** (4 slots; replaceable). **4 slot LEDs** show the selection.
-- **White button** — plays the selected sample.
+- **Handle (squeeze)** — push to power on **and to enable the mic**. Handle **position (0–100%) modulates an effect parameter** (which one is preset-defined). Continuous control, not a clean digital button.
+- **Mode button (orange)** — selects voice/effect preset position: **`[ clean, echo, echo+spring, pixie, robot ]`** (clean + 4 effect presets). **4 mode LEDs** show the position; position 0 (clean) = **no mode LED lit**.
+- **Slot button (green)** — selects sample slot: factory **`[ siren, alarm, gunshot, monkey boy ]`** (4 slots; replaceable). **4 slot LEDs** show the selection.
+- **Execute button (white)** — plays the selected sample.
 - **Shake (accelerometer)** — temporarily modifies the effect; behavior is preset-dependent.
 
-> **Our app repurposes orange as a mode switch.** `ting-config/config.json` ships two
+> **Tinktone uses the mode button to switch modes.** `ting-config/config.json` ships two
 > `SAMPLE`-only presets: pos 0 (pitch 0.0) = **mode A**, pos 1 (pitch +10.5) = **mode B**
-> (same 4 tone samples played ~×1.84 higher). Combined with green's 4 slots, that's 8
+> (same 4 tone samples played ~×1.84 higher). Combined with the slot button's 4 slots, that's 8
 > detectable tones → 8 actions. **Mode A = no mode LED; mode B = first mode LED lit.**
 > Validated on hardware 2026-06-27: all 8 tones clean and on-nominal (≤ +9 Hz),
 > top ~7153 Hz survives the resampler. See the orange-mode design spec.
@@ -173,7 +173,7 @@ Create `config.json` at TINGDISK root. It **overrides presets and selects which 
 The tones are in `ting-config/`: slot 1 = 1500 Hz, slot 2 = 2300 Hz, slot 3 = 3100 Hz, slot 4 = 3900 Hz. A second preset on the orange button plays them 10.5 semitones higher for mode B (slots 5–8: 2751, 4218, 5685, 7153 Hz).
 
 > [!warning] Sample playback is modulated by the handle
-> With only `samples` defined (no `presets`), the factory preset changes the sample pitch with the handle position. Holding the handle to talk pitched the tones down and smeared them (1500 Hz → about 539 Hz, about 45 % purity), so they fell into the speech band, failed detection and leaked into the transcript. The fix is an explicit preset that plays samples at fixed pitch with no modulation:
+> With only `samples` defined (no `presets`), the factory preset changes the sample pitch with the handle position. Holding the handle to talk pitched the tones down and smeared them (1500 Hz → about 539 Hz, about 45 % purity), so they fell into the speech band, failed detection and leaked into the dictation. The fix is an explicit preset that plays samples at fixed pitch with no modulation:
 > ```json
 > "presets": [
 >   { "pos": 0, "list": [ { "effect": "SAMPLE", "speed": 1.0, "pitch": 0.0, "level": 1.0 } ], "trigger": { "row": 0 } }
