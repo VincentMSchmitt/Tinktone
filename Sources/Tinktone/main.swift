@@ -20,6 +20,8 @@ struct SettingsPane<Content: View>: View {
 /// controller resizes the window to the selected pane, keeping its top edge in place.
 final class SettingsTabs: NSTabViewController {
   let limit = PaneLimit()
+  /// Called with the label of each tab the user selects.
+  var selected: ((String) -> Void)?
   convenience init(model: Controller) {
     self.init()
     tabStyle = .toolbar
@@ -50,8 +52,9 @@ final class SettingsTabs: NSTabViewController {
   }
   override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
     super.tabView(tabView, didSelect: item)
-    guard let window = viewIfLoaded?.window, let item else { return }
-    window.title = "Tinktone — " + item.label
+    guard let item else { return }
+    selected?(item.label)
+    viewIfLoaded?.window?.title = "Tinktone — " + item.label
   }
 }
 
@@ -86,11 +89,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     let panes = SettingsTabs(model: controller)
     let savedPane = UserDefaults.standard.string(forKey: "lastSettingsPane") ?? "Audio"
     panes.selectedTabViewItemIndex = panes.tabViewItems.firstIndex { $0.label == savedPane } ?? 0
+    panes.selected = { UserDefaults.standard.set($0, forKey: "lastSettingsPane") }
     panel = NSWindow(contentViewController: panes)
     panel.toolbarStyle = .preference
     panel.tabbingMode = .disallowed
     panel.delegate = self
-    panel.title = "Tinktone — Audio"
+    panel.title = "Tinktone — " + panes.tabViewItems[panes.selectedTabViewItemIndex].label
     panel.styleMask = [.titled, .closable, .miniaturizable]
     panel.isReleasedWhenClosed = false
     panel.center()
@@ -133,11 +137,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   func windowDidResignKey(_ notification: Notification) { controller.cancelRecording() }
   func windowDidChangeScreen(_ notification: Notification) {
     (panel.contentViewController as? SettingsTabs)?.fitScreen()
-  }
-  func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
-    guard let item else { return }
-    panel.title = "Tinktone — " + item.label
-    UserDefaults.standard.set(item.label, forKey: "lastSettingsPane")
   }
   func menuNeedsUpdate(_ menu: NSMenu) { tick() }
   func tick() {

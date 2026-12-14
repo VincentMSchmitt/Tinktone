@@ -31,3 +31,4 @@ All notable changes to Tinktone are recorded here. The format follows
 - Each Settings tab is now as tall as its content, and the window resizes
   when you switch tabs or a tab's content changes. General was far too tall
   before.
+- Settings opens on the tab you used last.
