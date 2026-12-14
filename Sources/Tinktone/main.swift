@@ -97,7 +97,16 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     panel.title = "Tinktone — " + panes.tabViewItems[panes.selectedTabViewItemIndex].label
     panel.styleMask = [.titled, .closable, .miniaturizable]
     panel.isReleasedWhenClosed = false
+    panes.fitScreen()
+    if let size = panes.tabViewItems[panes.selectedTabViewItemIndex].viewController?
+      .preferredContentSize
+    {
+      panel.setContentSize(size)
+    }
     panel.center()
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+    ) { [weak self] _ in (self?.panel.contentViewController as? SettingsTabs)?.fitScreen() }
     let mainMenu = NSMenu()
     let appMenu = NSMenu()
     mainMenu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
@@ -137,6 +146,11 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   func windowDidResignKey(_ notification: Notification) { controller.cancelRecording() }
   func windowDidChangeScreen(_ notification: Notification) {
     (panel.contentViewController as? SettingsTabs)?.fitScreen()
+  }
+  /// A taller tab grows the window downwards; move it up if its bottom left the screen.
+  func windowDidResize(_ notification: Notification) {
+    guard let floor = panel.screen?.visibleFrame.minY, panel.frame.minY < floor else { return }
+    panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: floor))
   }
   func menuNeedsUpdate(_ menu: NSMenu) { tick() }
   func tick() {
