@@ -46,8 +46,8 @@ another app, so try a change on the mic as well.
 
 1. Create a branch from the latest `main`, named after its type and topic
    (`fix/missed-tones`), and change only one thing in it.
-2. Add a test: new features and bug fixes come with tests, in
-   `NativeTests/main.swift`.
+2. Add a test: new features and bug fixes come with Swift Testing tests in
+   `Tests/TinktoneTests/`.
 3. Update the docs if users notice the change, and add a line to
    `CHANGELOG.md`.
 4. Run `make lint` and `make test`. Fix what they report.

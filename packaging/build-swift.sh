@@ -1,15 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export MACOSX_DEPLOYMENT_TARGET=14.0
 app="dist/swift/Tinktone.app"
 contents="$app/Contents"
-mkdir -p build "$contents/MacOS" "$contents/Resources"
-swiftc Native/{Signal,Capture,Output,Shortcut,InputGain,Feedback}.swift NativeTests/main.swift -o build/native-test
-build/native-test
-swiftc -O Native/*.swift -o "$contents/MacOS/Tinktone"
-cp Native/Info.plist "$contents/"
+make test
+# SwiftPM links with the deployment target as the SDK version, which
+# makes AppKit keep the look of macOS 14. Record the real SDK instead.
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
+release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk")
+swift build "${release[@]}"
+bin="$(swift build "${release[@]}" --show-bin-path)"
+mkdir -p "$contents/MacOS" "$contents/Resources"
+cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
+cp packaging/Info.plist "$contents/"
 cp -R ting-config LICENSE "$contents/Resources/"
-cp Native/Tinktone.icns "$contents/Resources/"
+cp packaging/Tinktone.icns "$contents/Resources/"
 codesign --force --options runtime --sign "${TINKTONE_SIGN_IDENTITY:-Apple Development}" --entitlements packaging/Tinktone.entitlements "$app"
 codesign --verify --strict --verbose "$app"

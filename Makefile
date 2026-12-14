@@ -6,11 +6,15 @@ lint-ignore:
 	@files="$$(git ls-files -ci --exclude-per-directory=.gitignore)"; \
 	if [ -n "$$files" ]; then echo "Tracked but ignored (Ignore File Rules):"; echo "$$files"; exit 1; fi
 
-# Compile and run the Swift tests against the recorded fixtures.
+# Build the package and run its tests against the recorded fixtures.
+# The Command Line Tools' build system sometimes leaves Swift Testing's macro
+# plugin out of the test compile ("plugin for module 'TestingMacros' not found").
+# Naming the plugin folder of the swift that runs lets the compiler find it every time.
+# Expanded only when the test target runs, so other targets need no toolchain.
+testing_plugins = $(shell swift -print-target-info | sed -n 's/.*"runtimeResourcePath": "\(.*\)".*/\1/p')/host/plugins/testing
 test:
-	@mkdir -p build
-	swiftc Native/{Signal,Capture,Output,Shortcut,InputGain,Feedback}.swift NativeTests/main.swift -o build/native-test
-	build/native-test
+	$(if $(wildcard $(testing_plugins)),,$(error Swift Testing plugin folder not found: $(testing_plugins)))
+	swift test -Xswiftc -plugin-path -Xswiftc "$(testing_plugins)"
 
 # Test, build and sign the app into dist/swift.
 build:
