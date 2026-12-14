@@ -234,12 +234,7 @@ final class Controller: ObservableObject {
           if let slot {
             if self.verifying {
               self.last = "Verified button " + String(slot + 1)
-              if let heard = self.heardTone {
-                heard(slot)
-              } else {
-                self.verifying = false
-                self.set("onboarding_done", true)
-              }
+              if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
             } else {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
             }

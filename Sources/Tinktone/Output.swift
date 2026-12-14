@@ -88,6 +88,17 @@ func appleSpeech(_ url: URL, _ locale: String) throws -> String {
   return try result.get()
 }
 
+/// Where engine programs are looked for.
+let toolPaths = [
+  "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", home.path + "/.local/bin",
+]
+
+/// The path of an engine program, given by name or by absolute path, if it is installed.
+func findTool(_ name: String) -> String? {
+  (name.hasPrefix("/") ? [name] : toolPaths.map { $0 + "/" + name }).first(
+    where: fm.isExecutableFile)
+}
+
 func transcribe(_ clip: [Int16], _ c: Config) throws -> String {
   let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try fm.createDirectory(
@@ -127,17 +138,11 @@ func transcribe(_ clip: [Int16], _ c: Config) throws -> String {
   }
   guard !args.isEmpty else { throw Failure("Missing stt_command in config.json") }
   let task = Process()
-  let paths = [
-    "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", home.path + "/.local/bin",
-  ]
   let name = args.removeFirst()
-  guard
-    let binary = (name.hasPrefix("/") ? [name] : paths.map { $0 + "/" + name }).first(
-      where: fm.isExecutableFile)
-  else { throw Failure("Cannot find " + name) }
+  guard let binary = findTool(name) else { throw Failure("Cannot find " + name) }
   task.executableURL = URL(fileURLWithPath: binary)
   task.environment = ProcessInfo.processInfo.environment.merging([
-    "PATH": paths.joined(separator: ":")
+    "PATH": toolPaths.joined(separator: ":")
   ]) { _, new in new }
   task.arguments = args.map {
     $0.replacingOccurrences(of: "{file}", with: input.path).replacingOccurrences(

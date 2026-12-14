@@ -61,6 +61,8 @@ final class SettingsTabs: NSTabViewController {
 final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
   let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   var panel: NSWindow!
+  var setupWindow: NSWindow?
+  var setup: Setup?
   var controller: Controller!
   var timer: Timer?
   let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -70,6 +72,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   func applicationDidFinishLaunching(_ notification: Notification) {
     controller = Controller()
     controller.icon = { [weak self] active in self?.updateIcon(active) }
+    controller.showSetup = { [weak self] in self?.showSetup() }
     updateIcon(false)
     let menu = NSMenu()
     menu.delegate = self
@@ -122,8 +125,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     tick()
     timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick()
     }
-    if (controller.backend == "apple" && !controller.speech)
-      || controller.config["onboarding_done"] as? Bool != true || !controller.mic
+    if controller.config["onboarding_done"] as? Bool != true {
+      showSetup()
+    } else if (controller.backend == "apple" && !controller.speech) || !controller.mic
       || !controller.access
     {
       show(nil)
@@ -144,6 +148,33 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
   }
   func windowDidResignKey(_ notification: Notification) { controller.cancelRecording() }
+  func windowWillClose(_ notification: Notification) {
+    guard notification.object as? NSWindow === setupWindow else { return }
+    setup?.close()
+    setup = nil
+    setupWindow = nil
+  }
+  /// Opens the setup guide at its first step, or brings an open one to the front.
+  func showSetup() {
+    if setupWindow?.isVisible != true {
+      setup?.close()
+      let guide = Setup(model: controller)
+      let window = NSWindow(
+        contentViewController: NSHostingController(
+          rootView: SetupView(setup: guide, model: controller)))
+      window.styleMask = [.titled, .closable]
+      window.title = "Tinktone Setup"
+      window.tabbingMode = .disallowed
+      window.isReleasedWhenClosed = false
+      window.delegate = self
+      window.center()
+      guide.finished = { [weak window] in window?.close() }
+      setup = guide
+      setupWindow = window
+    }
+    setupWindow?.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
   func windowDidChangeScreen(_ notification: Notification) {
     (panel.contentViewController as? SettingsTabs)?.fitScreen()
   }
