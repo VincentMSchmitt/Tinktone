@@ -1,0 +1,9 @@
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = [
+  "2026 Michal Tajchert",
+  "2026 Vincent Schmitt",
+]
+SPDX-License-Identifier = "MIT"
