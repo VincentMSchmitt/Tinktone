@@ -53,6 +53,13 @@ final class Controller: ObservableObject {
   }
   @Published var last = "No input yet"
   @Published var verifying = false
+  /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
+  /// after the first tone.
+  var heardTone: ((Int) -> Void)?
+  /// Gets each dictation instead of the app in front, so the setup guide can show it.
+  var previewDictation: ((Result<String, Error>) -> Void)?
+  /// Opens the setup guide.
+  var showSetup: (() -> Void)?
   @Published var confirm = false
   @Published var selectedSlot = 0
   @Published var recordingSlot: Int?
@@ -227,8 +234,7 @@ final class Controller: ObservableObject {
           if let slot {
             if self.verifying {
               self.last = "Verified button " + String(slot + 1)
-              self.verifying = false
-              self.set("onboarding_done", true)
+              if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
             } else {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
             }
@@ -248,7 +254,8 @@ final class Controller: ObservableObject {
     }
   }
   func submit(_ clip: [Int16], _ source: Capture) {
-    guard let front = NSWorkspace.shared.frontmostApplication, allowed(front) else {
+    let front = NSWorkspace.shared.frontmostApplication
+    guard previewDictation != nil || front.map(allowed) == true else {
       last =
         "Dictation blocked in "
         + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app")
@@ -262,6 +269,10 @@ final class Controller: ObservableObject {
       }
       DispatchQueue.main.async {
         guard self.capture === source, !self.verifying else { return }
+        if let preview = self.previewDictation {
+          self.last = "Dictation shown in setup"
+          return preview(result)
+        }
         guard front == NSWorkspace.shared.frontmostApplication else {
           self.last = "Skipped · active app changed"
           return
@@ -325,7 +336,7 @@ final class Controller: ObservableObject {
             .joined(separator: "\t") + "\n").utf8))
     } catch { last = error.localizedDescription }
   }
-  func installTones() {
+  @discardableResult func installTones() -> Bool {
     let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
     let files = ["config.json"] + (1...4).map { "samples/" + String($0) + ".wav" }
     do {
@@ -349,7 +360,11 @@ final class Controller: ObservableObject {
         guard try Data(contentsOf: url) == data else { throw Failure("Verification failed") }
       }
       last = "Copied · eject and restart the mic"
-    } catch { last = error.localizedDescription }
+      return true
+    } catch {
+      last = error.localizedDescription
+      return false
+    }
   }
 }
 

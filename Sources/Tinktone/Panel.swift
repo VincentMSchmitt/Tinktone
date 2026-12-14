@@ -3,6 +3,38 @@ import Speech
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Opens a Privacy & Security pane of System Settings, such as "Microphone".
+func openPrivacySettings(_ name: String) {
+  NSWorkspace.shared.open(
+    URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + name)!)
+}
+
+/// Asks for a whisper.cpp model file and saves its path.
+func chooseModelFile(_ model: Controller) {
+  let panel = NSOpenPanel()
+  if panel.runModal() == .OK, let url = panel.url {
+    model.set("stt_model", url.path)
+  }
+}
+
+/// The 15-segment input level meter.
+struct LevelMeter: View {
+  let level: Double
+  var body: some View {
+    HStack(spacing: 10) {
+      ForEach(0..<InputMeter.count, id: \.self) { i in
+        Capsule().fill(
+          i < Int((level * Double(InputMeter.count)).rounded())
+            ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.25)
+        )
+        .frame(width: 7, height: 15)
+      }
+    }.accessibilityElement(children: .ignore)
+      .accessibilityLabel("Input level").accessibilityValue(
+        level.formatted(.percent.precision(.fractionLength(0))))
+  }
+}
+
 struct Panel: View {
   @ObservedObject var model: Controller
   enum Pane { case audio, privacy, general }
@@ -21,10 +53,7 @@ struct Panel: View {
     panel.allowsMultipleSelection = false
     if panel.runModal() == .OK, let url = panel.url { model.exclude(url: url) }
   }
-  func privacy(_ name: String) {
-    NSWorkspace.shared.open(
-      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + name)!)
-  }
+  func privacy(_ name: String) { openPrivacySettings(name) }
   func permission(_ name: String, _ ok: Bool, _ action: @escaping () -> Void) -> some View {
     HStack {
       Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(
@@ -75,7 +104,7 @@ struct Panel: View {
         )
         Spacer()
         Button(model.verifying ? "Cancel" : "Test Button") { model.verifying.toggle() }.disabled(
-          model.capture == nil && !model.verifying)
+          (model.capture == nil && !model.verifying) || model.heardTone != nil)
       }
     }
   }
@@ -181,17 +210,7 @@ struct Panel: View {
                     : "Input volume unavailable for this device")
             }
             LabeledContent("Input level") {
-              HStack(spacing: 10) {
-                ForEach(0..<InputMeter.count, id: \.self) { i in
-                  Capsule().fill(
-                    i < Int((model.level * Double(InputMeter.count)).rounded())
-                      ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.25)
-                  )
-                  .frame(width: 7, height: 15)
-                }
-              }.padding(.trailing, 4).accessibilityElement(children: .ignore)
-                .accessibilityLabel("Input level").accessibilityValue(
-                  model.level.formatted(.percent.precision(.fractionLength(0))))
+              LevelMeter(level: model.level).padding(.trailing, 4)
             }
           }
           Section("Transcription") {
@@ -220,12 +239,7 @@ struct Panel: View {
             } else {
               TextField("Model", text: field("stt_model", ""))
               if model.backend == "whisper-cpp" {
-                Button("Choose model file…") {
-                  let panel = NSOpenPanel()
-                  if panel.runModal() == .OK, let url = panel.url {
-                    model.set("stt_model", url.path)
-                  }
-                }
+                Button("Choose model file…") { chooseModelFile(model) }
               }
             }
           }
@@ -293,6 +307,7 @@ struct Panel: View {
             Toggle("Start at login", isOn: Binding(get: { model.login }, set: model.toggleLogin))
             Toggle("Log dictations and actions to disk", isOn: field("log_activity", false))
             Button("Open Configuration Folder") { NSWorkspace.shared.open(folder) }
+            Button("Show Setup Guide…") { model.showSetup?() }
           }
         }.formStyle(.grouped).toggleStyle(.switch)
       }

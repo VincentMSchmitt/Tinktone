@@ -1,33 +1,37 @@
 # First use
 
 This tutorial takes you from a freshly installed Tinktone to your first
-dictation and your first button press. You need the Ting mic connected
-through a USB audio adapter, and Tinktone installed as the
+dictation and your first button press. You need the Ting mic, a 3.5 mm
+cable, a USB audio adapter, and Tinktone installed as the
 [README](../README.md#install) describes.
 
-1. Open Settings from the menu bar microphone and select General.
-   Grant Microphone and
-   Accessibility. Apple Speech also needs Speech Recognition permission.
-2. Select your USB line input. Input volume adjusts the selected device’s
-   macOS gain for all apps. The slider is disabled for fixed-gain and offline
-   devices. Squeeze the handle and check the 15-segment input level meter.
-   The app captures 16 kHz mono PCM in 50 ms blocks. It infers the end of
-   speech from silence. It cannot read the handle directly over USB.
-3. If the mic already has the project tones, skip loading them again.
-   Otherwise connect TINGDISK and select Load tones. The app backs up
-   existing files under ~/.tinktone/backup-… before replacing them.
-   Eject and restart the mic. Click Test button and play one tone to
-   verify detection without sending that action.
-4. Choose an engine in Settings. If MacWhisper was selected but missing,
-   Apple Speech is used with the system language. It requires on-device
-   recognition support and never falls back to server recognition.
-   For whisper.cpp select a downloaded model file. External Whisper
-   programs remain separate installs. To change a custom command, quit
-   before editing stt_command and stt_output in config.json, then reopen.
-5. For a first test, dictate into TextEdit. The Typing section lists apps
-   that cannot receive dictation. Add apps with + and remove them with −.
-   Tinktone is always excluded. Switching apps during transcription drops
-   the result. Button macros labeled Text + Enter submit their text immediately.
-6. Close the setup window to keep listening in the menu bar. Use Pause
-   Listening to stop capture. Dictation logging is optional and saves
-   plain text under ~/Library/Logs/Tinktone-activity.log by default.
+The first time you open Tinktone, the setup guide opens. Follow its steps:
+
+1. Connect the mic's line-out to the mic jack of the USB audio adapter, and
+   the adapter to your Mac. The guide selects the adapter when it appears.
+   You can pick another input.
+2. Allow Microphone access.
+3. Squeeze the handle and speak until the level meter shows your voice
+   clearly. Adjust the input volume if needed.
+4. Load the tones. Connect the mic over USB-C, wait for TINGDISK and click
+   Back Up and Install. Tinktone backs up the files it replaces under
+   `~/.tinktone/backup-…`. Eject TINGDISK and restart the mic. If the mic
+   already has the Tinktone tones, skip this step.
+5. Test the buttons. Press Execute, then Slot and Execute, then Mode and
+   Execute. Each button lights up on the drawing when its tone is heard. No
+   keys are sent during the test.
+6. Choose an engine. Apple Speech also needs Speech Recognition access.
+   whisper.cpp needs a model file. A custom command is set in
+   `config.json` and stays in Settings.
+7. Allow Accessibility, so Tinktone can type and send keys.
+8. Try it: squeeze the handle, speak and let go. The dictation appears in
+   the guide.
+9. Choose whether Tinktone starts at login, then click Finish.
+
+Steps that need the mic at hand can be skipped. To run the guide again,
+open Settings → General and click Show Setup Guide.
+
+Tinktone now listens in the menu bar. Dictate into TextEdit for a first
+real test. Settings → Privacy lists apps that never receive dictation;
+Tinktone is always one of them. Use Pause Listening in the menu to stop
+listening.

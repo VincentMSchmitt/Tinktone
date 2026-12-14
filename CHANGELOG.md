@@ -17,6 +17,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - Speech recognition with Apple Speech on this Mac, MacWhisper, whisper.cpp,
   openai-whisper or a custom command.
 - A list of apps that never receive dictation or keystrokes.
+- A setup guide on first launch that walks you through connecting the mic,
+  the permissions, the tones, a button test and a first dictation. Settings
+  → General can show it again.
 
 ### Changed
 
