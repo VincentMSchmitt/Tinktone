@@ -2,7 +2,7 @@ import AVFoundation
 
 final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let session = AVCaptureSession()
-  let queue = DispatchQueue(label: "TINK audio")
+  let queue = DispatchQueue(label: "Tinktone audio")
   var samples = [Int16]()
   var detector: Detector
   var deliver: ((Int?, [Int16]?, Double, Bool) -> Void)?

@@ -2,7 +2,7 @@ import Foundation
 
 let fm = FileManager.default
 let home = fm.homeDirectoryForCurrentUser
-let folder = home.appendingPathComponent(".tink-agent")
+let folder = home.appendingPathComponent(".tinktone")
 let configURL = folder.appendingPathComponent("config.json")
 let defaults = ["enter", "escape", "ctrl_c", "shift_tab", "up", "down", "noop", "noop"]
 let frequencies = [1500, 2300, 3100, 3900, 2751, 4218, 5685, 7153]

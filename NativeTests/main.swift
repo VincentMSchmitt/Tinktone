@@ -55,7 +55,7 @@ for (code, flags, name) in [
 precondition(Shortcut("shortcut:999:0:bad") == nil && Shortcut("enter") == nil)
 print("Shortcut recording and persistence passed")
 
-precondition(InputGain(uid: "TINK.missing.test-device") == nil)
+precondition(InputGain(uid: "Tinktone.missing.test-device") == nil)
 precondition(InputMeter.level(rms: 0, previous: 0) == 0)
 precondition(InputMeter.level(rms: 32768, previous: 0) == 1)
 precondition(abs(InputMeter.level(rms: 3276.8, previous: 0) - 2.0 / 3) < 0.001)

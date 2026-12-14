@@ -3,7 +3,7 @@ import Speech
 import SwiftUI
 
 let disk = URL(fileURLWithPath: "/Volumes/TINGDISK")
-let loginLabel = "io.github.tajchert.tinkagent"
+let loginLabel = "io.github.vincentmschmitt.tinktone"
 let loginFile = home.appendingPathComponent("Library/LaunchAgents/" + loginLabel + ".plist")
 
 struct AppExclusion: Identifiable {
@@ -60,8 +60,8 @@ final class Controller: ObservableObject {
   var capture: Capture?
   var readonly = false
   var icon: ((Bool) -> Void)?
-  let audio = DispatchQueue(label: "TINK session"),
-    worker = DispatchQueue(label: "TINK transcription")
+  let audio = DispatchQueue(label: "Tinktone session"),
+    worker = DispatchQueue(label: "Tinktone transcription")
   var enabled: Bool { config["enabled"] as? Bool ?? true }
   var device: String { config["device_name"] as? String ?? "USB Audio Device" }
   var backend: String { config["stt_backend"] as? String ?? "macwhisper" }
@@ -85,7 +85,7 @@ final class Controller: ObservableObject {
       return false
     }
     guard id != Bundle.main.bundleIdentifier else {
-      last = "TINK Agent is always excluded"
+      last = "Tinktone is always excluded"
       return false
     }
     guard !excludedIDs.contains(id) else {
@@ -302,7 +302,7 @@ final class Controller: ObservableObject {
     let path = config["log_path"] as? String ?? ""
     let url =
       path.isEmpty
-      ? home.appendingPathComponent("Library/Logs/TinkAgent-activity.log")
+      ? home.appendingPathComponent("Library/Logs/Tinktone-activity.log")
       : URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
     do {
       if !fm.fileExists(atPath: url.path) { try Data().write(to: url) }

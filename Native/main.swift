@@ -5,7 +5,7 @@ final class SettingsTabs: NSTabViewController {
   override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
     super.tabView(tabView, didSelect: item)
     guard let window = viewIfLoaded?.window, let item else { return }
-    window.title = "TINK Agent — " + item.label
+    window.title = "Tinktone — " + item.label
     let height: CGFloat = item.label == "Buttons" ? 370 : 548
     window.setContentSize(NSSize(width: 630, height: height))
   }
@@ -36,12 +36,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       self
     menu.addItem(.separator())
     menu.addItem(
-      withTitle: "Quit TINK Agent", action: #selector(NSApplication.terminate(_:)),
+      withTitle: "Quit Tinktone", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
     item.menu = menu
     let panes = SettingsTabs()
     panes.tabStyle = .toolbar
-    panes.title = "TINK Agent Settings"
+    panes.title = "Tinktone Settings"
     func addPane<Content: View>(_ title: String, _ symbol: String, _ content: Content) {
       let host = NSHostingController(rootView: content)
       host.sizingOptions = []
@@ -62,7 +62,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     panel.toolbarStyle = .preference
     panel.tabbingMode = .disallowed
     panel.delegate = self
-    panel.title = "TINK Agent — Audio"
+    panel.title = "Tinktone — Audio"
     panel.styleMask = [.titled, .closable, .miniaturizable]
     panel.isReleasedWhenClosed = false
     panel.contentMinSize = NSSize(width: 630, height: 300)
@@ -99,7 +99,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     guard symbol != name else { return }
     symbol = name
     let image = NSImage(
-      systemSymbolName: name, accessibilityDescription: paused ? "Listening paused" : "TINK Agent")
+      systemSymbolName: name, accessibilityDescription: paused ? "Listening paused" : "Tinktone")
     if paused, let red = image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) {
       red.isTemplate = false
       item.button?.image = red
@@ -110,7 +110,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   func windowDidResignKey(_ notification: Notification) { controller.cancelRecording() }
   func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
     guard let item else { return }
-    panel.title = "TINK Agent — " + item.label
+    panel.title = "Tinktone — " + item.label
     UserDefaults.standard.set(item.label, forKey: "lastSettingsPane")
   }
   func menuNeedsUpdate(_ menu: NSMenu) { tick() }
