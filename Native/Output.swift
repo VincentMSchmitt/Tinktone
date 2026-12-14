@@ -158,7 +158,7 @@ func transcribe(_ clip: [Int16], _ c: Config) throws -> String {
   }
   try file.close()
   guard task.terminationStatus == 0 else {
-    throw Failure("Transcription failed. Check your model and backend.")
+    throw Failure("Transcription failed. Check the engine settings.")
   }
   if mode == "dir" {
     guard
