@@ -1,0 +1,68 @@
+import AppKit
+import Testing
+
+@testable import Tinktone
+
+// The panes are measured offscreen: the window is never shown, and the controller is
+// built from settings in memory, so no config file is read or written and no audio starts.
+@Suite @MainActor struct SettingsTests {
+  let model = Controller(settings: ["stt_backend": "apple", "enabled": false])
+
+  func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+
+  func heights(_ tabs: SettingsTabs) -> [String: CGFloat] {
+    Dictionary(
+      uniqueKeysWithValues: tabs.tabViewItems.map { item in
+        let host = item.viewController!
+        host.view.layoutSubtreeIfNeeded()
+        return (item.label, host.preferredContentSize.height)
+      })
+  }
+
+  @Test func eachPaneIsAsTallAsItsContent() {
+    let tabs = SettingsTabs(model: model)
+    let sizes = heights(tabs)
+    print("Pane heights", sizes)
+    for item in tabs.tabViewItems {
+      #expect(item.viewController!.preferredContentSize.width == 630, "\(item.label)")
+    }
+    for (pane, height) in sizes { #expect(height > 50 && height < 1500, "\(pane): \(height)") }
+    #expect(Set(sizes.values).count == 4)
+    #expect(sizes["General"]! + 150 < sizes["Audio"]!)
+  }
+
+  @Test func paneFollowsChangingContent() {
+    let tabs = SettingsTabs(model: model)
+    let before = heights(tabs)["Audio"]!
+    model.config["stt_backend"] = "whisper-cpp"
+    settle()
+    let after = heights(tabs)["Audio"]!
+    print("Audio pane", before, "->", after)
+    #expect(after > before)
+  }
+
+  @Test func tallPaneIsCappedAtTheLimit() {
+    let tabs = SettingsTabs(model: model)
+    tabs.limit.height = 200
+    settle()
+    #expect(heights(tabs)["Audio"] == 200)
+  }
+
+  @Test func windowTakesTheSelectedPanesHeight() {
+    _ = NSApplication.shared
+    let tabs = SettingsTabs(model: model)
+    let window = NSWindow(contentViewController: tabs)
+    window.toolbarStyle = .preference
+    window.isReleasedWhenClosed = false
+    settle()
+    let top = window.frame.maxY
+    for (index, item) in tabs.tabViewItems.enumerated() {
+      tabs.selectedTabViewItemIndex = index
+      settle()
+      let content = window.contentRect(forFrameRect: window.frame).height
+      #expect(content == item.viewController!.preferredContentSize.height, "\(item.label)")
+      #expect(window.frame.maxY == top, "\(item.label)")
+    }
+    window.close()
+  }
+}

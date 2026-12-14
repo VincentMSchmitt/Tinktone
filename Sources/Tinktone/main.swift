@@ -1,13 +1,57 @@
 import AppKit
 import SwiftUI
 
+/// The tallest a settings pane may grow: what fits on the window's screen below the title bar
+/// and toolbar. A taller pane is capped and its form scrolls.
+final class PaneLimit: ObservableObject {
+  @Published var height = CGFloat.infinity
+}
+
+/// Gives a pane the window's width and lets its height follow its content, up to the limit.
+struct SettingsPane<Content: View>: View {
+  @ObservedObject var limit: PaneLimit
+  let content: Content
+  var body: some View {
+    content.frame(width: 630).frame(maxHeight: limit.height)
+  }
+}
+
+/// The settings window's tabs. Each pane reports the height its content needs, and the tab view
+/// controller resizes the window to the selected pane, keeping its top edge in place.
 final class SettingsTabs: NSTabViewController {
+  let limit = PaneLimit()
+  convenience init(model: Controller) {
+    self.init()
+    tabStyle = .toolbar
+    title = "Tinktone Settings"
+    add("Buttons", "keyboard", ButtonPanel(model: model))
+    add("Audio", "waveform", Panel(model: model, pane: .audio))
+    add("Privacy", "hand.raised", Panel(model: model, pane: .privacy))
+    add("General", "gearshape", Panel(model: model, pane: .general))
+  }
+  private func add<Content: View>(_ title: String, _ symbol: String, _ content: Content) {
+    let host = NSHostingController(rootView: SettingsPane(limit: limit, content: content))
+    host.sizingOptions = .preferredContentSize
+    host.title = title
+    let pane = NSTabViewItem(viewController: host)
+    pane.identifier = title
+    pane.label = title
+    pane.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    addTabViewItem(pane)
+  }
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    fitScreen()
+  }
+  func fitScreen() {
+    guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return }
+    let chrome = window.frame.height - window.contentRect(forFrameRect: window.frame).height
+    limit.height = screen.visibleFrame.height - chrome
+  }
   override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
     super.tabView(tabView, didSelect: item)
     guard let window = viewIfLoaded?.window, let item else { return }
     window.title = "Tinktone — " + item.label
-    let height: CGFloat = item.label == "Buttons" ? 370 : 548
-    window.setContentSize(NSSize(width: 630, height: height))
   }
 }
 
@@ -39,23 +83,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       withTitle: "Quit Tinktone", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
     item.menu = menu
-    let panes = SettingsTabs()
-    panes.tabStyle = .toolbar
-    panes.title = "Tinktone Settings"
-    func addPane<Content: View>(_ title: String, _ symbol: String, _ content: Content) {
-      let host = NSHostingController(rootView: content)
-      host.sizingOptions = []
-      host.title = title
-      let pane = NSTabViewItem(viewController: host)
-      pane.identifier = title
-      pane.label = title
-      pane.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-      panes.addTabViewItem(pane)
-    }
-    addPane("Buttons", "keyboard", ButtonPanel(model: controller))
-    addPane("Audio", "waveform", Panel(model: controller, pane: .audio))
-    addPane("Privacy", "hand.raised", Panel(model: controller, pane: .privacy))
-    addPane("General", "gearshape", Panel(model: controller, pane: .general))
+    let panes = SettingsTabs(model: controller)
     let savedPane = UserDefaults.standard.string(forKey: "lastSettingsPane") ?? "Audio"
     panes.selectedTabViewItemIndex = panes.tabViewItems.firstIndex { $0.label == savedPane } ?? 0
     panel = NSWindow(contentViewController: panes)
@@ -65,11 +93,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     panel.title = "Tinktone — Audio"
     panel.styleMask = [.titled, .closable, .miniaturizable]
     panel.isReleasedWhenClosed = false
-    panel.contentMinSize = NSSize(width: 630, height: 300)
-    panel.contentMaxSize = NSSize(width: 630, height: 2000)
-    let initialHeight: CGFloat =
-      panes.tabViewItems[panes.selectedTabViewItemIndex].label == "Buttons" ? 370 : 548
-    panel.setContentSize(NSSize(width: 630, height: initialHeight))
     panel.center()
     let mainMenu = NSMenu()
     let appMenu = NSMenu()
@@ -108,6 +131,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
   }
   func windowDidResignKey(_ notification: Notification) { controller.cancelRecording() }
+  func windowDidChangeScreen(_ notification: Notification) {
+    (panel.contentViewController as? SettingsTabs)?.fitScreen()
+  }
   func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
     guard let item else { return }
     panel.title = "Tinktone — " + item.label
