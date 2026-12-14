@@ -63,7 +63,7 @@ struct Panel: View {
     }
   }
   var hardware: some View {
-    Section("FX MIC · EP–2350") {
+    Section("Mic · EP-2350") {
       HStack {
         Text(model.mounted ? "TINGDISK connected" : "Connect USB-C to load tones")
         Spacer()
@@ -71,7 +71,7 @@ struct Panel: View {
       }
       HStack {
         Text(
-          model.verifying ? "Press the bottom trigger now" : "After restarting the mic, test a tone"
+          model.verifying ? "Press the Execute button now" : "After restarting the mic, test a tone"
         )
         Spacer()
         Button(model.verifying ? "Cancel" : "Test Button") { model.verifying.toggle() }.disabled(
@@ -88,7 +88,7 @@ struct Panel: View {
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text("Listen for speech and buttons").fontWeight(.medium)
-          Text("Dictate text and trigger keyboard shortcuts using your FX MIC.")
+          Text("Dictate text and send keyboard shortcuts with your mic.")
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         Spacer()
@@ -291,13 +291,13 @@ struct Panel: View {
         Form {
           Section("General") {
             Toggle("Start at login", isOn: Binding(get: { model.login }, set: model.toggleLogin))
-            Toggle("Log transcripts and actions to disk", isOn: field("log_activity", false))
+            Toggle("Log dictations and actions to disk", isOn: field("log_activity", false))
             Button("Open Configuration Folder") { NSWorkspace.shared.open(folder) }
           }
         }.formStyle(.grouped).toggleStyle(.switch)
       }
     }.confirmationDialog(
-      "Back up and replace the FX MIC configuration and four samples?", isPresented: $model.confirm
+      "Back up and replace the mic's configuration and four tone files?", isPresented: $model.confirm
     ) { Button("Back up and install") { model.installTones() } }
   }
 }

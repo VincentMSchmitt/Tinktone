@@ -12,7 +12,7 @@ Clear Slot, Restore Default, Double Escape or Text + Enter. Edit text inline.
 A cleared slot sends no keystrokes.
 macOS can intercept system-reserved shortcuts before the recorder sees them.
 
-On the illustration, Mode changes the bank, Slot cycles the four selections,
-and Execute labels the physical trigger only. Press it on the mic to play the
-selected tone. The selectors themselves do not send independent events.
-The diagram follows the [FX MIC guide](https://teenage.engineering/guides/ep-2350).
+On the illustration, Mode switches between mode A and B, Slot cycles the
+four slots, and Execute only labels the mic's Execute button. Press it on the
+mic to play the selected slot's tone. The selectors themselves do not send independent events.
+The diagram follows Teenage Engineering's [EP-2350 guide](https://teenage.engineering/guides/ep-2350).

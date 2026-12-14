@@ -19,13 +19,26 @@ A short pure sine played by the mic from one of its sample slots, which
 Tinktone hears as a button press.
 _Avoid_: cue, beep, sample
 
+**Mode button**:
+The mic's orange button; in Tinktone it switches between mode A and mode B.
+_Avoid_: orange button, preset button
+
+**Slot button**:
+The mic's green button; it selects the next of the four slots in the
+current mode.
+_Avoid_: green button, selector
+
+**Execute button**:
+The mic's white button; it plays the selected slot's tone.
+_Avoid_: white button, trigger
+
 **Slot**:
 One of the eight numbered places a tone maps to, each with one action.
 Slots 1–4 belong to mode A, slots 5–8 to mode B.
 _Avoid_: button, cue slot
 
 **Mode**:
-The bank of four slots that the orange button selects: A plays the tones as
+The group of four slots that the mode button selects: A plays the tones as
 recorded, B plays them higher.
 _Avoid_: bank, page, preset
 

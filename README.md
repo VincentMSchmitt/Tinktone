@@ -3,7 +3,7 @@
 Tinktone turns a Teenage Engineering EP-2350 "Ting" mic into a voice and
 button controller for AI coding agents such as Claude Code and Codex.
 
-Hold the handle, talk, let go, and the transcript is typed into the app in
+Hold the handle, talk, let go, and the dictation is typed into the app in
 front. The mic's buttons send no data to the Mac, so Tinktone puts short
 tones on the mic, hears them in the same audio as your voice, and turns each
 one into a keystroke or a text macro: Enter to approve, Escape to reject,
