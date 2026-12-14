@@ -368,5 +368,4 @@ gemini-debug.log
 .env.*
 !.env.example
 # Output of packaging/build-swift.sh
-/build/
 /dist/

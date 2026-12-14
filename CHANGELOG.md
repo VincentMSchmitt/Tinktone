@@ -23,3 +23,8 @@ All notable changes to Tinktone are recorded here. The format follows
 - **Breaking:** Tinktone replaces TINK Agent. Settings now live in
   `~/.tinktone/config.json`: move your old `~/.tink-agent/config.json`
   there, and grant Microphone, Accessibility and Speech Recognition again.
+
+### Fixed
+
+- The app now really runs on macOS 14 and later. Earlier builds needed the
+  macOS version they were built on.
