@@ -1,0 +1,375 @@
+import AVFoundation
+import Speech
+import SwiftUI
+
+let disk = URL(fileURLWithPath: "/Volumes/TINGDISK")
+let loginLabel = "io.github.tajchert.tinkagent"
+let loginFile = home.appendingPathComponent("Library/LaunchAgents/" + loginLabel + ".plist")
+
+struct AppExclusion: Identifiable {
+  let id: String
+  let name: String
+  let url: URL
+}
+
+final class Controller: ObservableObject {
+  @Published var config = Config()
+  @Published var devices = [String]()
+  @Published var mic = false
+  @Published var access = false
+  @Published var speech = false
+  @Published var mounted = false
+  @Published var login = fm.fileExists(atPath: loginFile.path)
+  @Published var level = 0.0
+  @Published var gain = 0.0
+  @Published var adjustable = false
+  var adjustingGain = false
+  private var inputGain: InputGain?
+  private func syncGain(_ input: AVCaptureDevice?) {
+    inputGain = input.flatMap { InputGain(uid: $0.uniqueID) }
+    adjustable = inputGain?.writable == true
+    gain = inputGain?.value ?? 0
+  }
+  func setGain(_ value: Double) {
+    guard let inputGain, inputGain.write(value) else {
+      last = "Could not adjust input volume"
+      return
+    }
+    gain = value
+  }
+  @Published var connection: ListeningState = .starting
+  private var lastBuffer = Date()
+  private var retried = false
+  let alert = DictationAlert()
+  var soundName: String {
+    let value = config["alert_sound"] as? String ?? "Tink"
+    return DictationAlert.names.contains(value) ? value : ""
+  }
+  var status: ListeningState {
+    guard connection == .listening else { return connection }
+    if !access { return .accessibility }
+    if backend == "apple" && !speech { return .recognition }
+    return .listening
+  }
+  @Published var last = "No input yet"
+  @Published var verifying = false
+  @Published var confirm = false
+  @Published var selectedSlot = 0
+  @Published var recordingSlot: Int?
+  var keyMonitor: Any?
+  var capture: Capture?
+  var readonly = false
+  var icon: ((Bool) -> Void)?
+  let audio = DispatchQueue(label: "TINK session"),
+    worker = DispatchQueue(label: "TINK transcription")
+  var enabled: Bool { config["enabled"] as? Bool ?? true }
+  var device: String { config["device_name"] as? String ?? "USB Audio Device" }
+  var backend: String { config["stt_backend"] as? String ?? "macwhisper" }
+  var mappings: [String: String] { config["slot_actions"] as? [String: String] ?? [:] }
+  var excludedIDs: Set<String> { Set(config["excluded_app_bundle_ids"] as? [String] ?? []) }
+  var excludedApplications: [AppExclusion] {
+    excludedIDs.compactMap { id in
+      guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id),
+        let bundle = Bundle(url: url)
+      else { return nil }
+      return AppExclusion(
+        id: id,
+        name: (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+          ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+          ?? url.deletingPathExtension().lastPathComponent, url: url)
+    }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+  }
+  @discardableResult func exclude(url: URL) -> Bool {
+    guard url.pathExtension == "app", let id = Bundle(url: url)?.bundleIdentifier else {
+      last = "Choose a macOS app (.app)"
+      return false
+    }
+    guard id != Bundle.main.bundleIdentifier else {
+      last = "TINK Agent is always excluded"
+      return false
+    }
+    guard !excludedIDs.contains(id) else {
+      last = "App is already excluded"
+      return true
+    }
+    set("excluded_app_bundle_ids", Array(excludedIDs.union([id])).sorted())
+    last = "Added to excluded apps"
+    return true
+  }
+  func include(_ id: String) {
+    set("excluded_app_bundle_ids", Array(excludedIDs.subtracting([id])).sorted())
+  }
+  init() {
+    do {
+      if fm.fileExists(atPath: configURL.path) {
+        guard
+          let settings = try JSONSerialization.jsonObject(with: Data(contentsOf: configURL))
+            as? Config
+        else { throw Failure("Invalid settings") }
+        config = settings
+      }
+      if backend == "macwhisper"
+        && !fm.isExecutableFile(
+          atPath: config["mw_binary"] as? String ?? "/Applications/MacWhisper.app/Contents/MacOS/mw"
+        )
+      {
+        config["stt_backend"] = "apple"
+      }
+    } catch {
+      readonly = true
+      connection = .configuration
+      return
+    }
+    refresh()
+  }
+  func set(_ key: String, _ value: Any) {
+    guard !readonly else { return }
+    config[key] = value
+    do {
+      try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+      try JSONSerialization.data(
+        withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+      ).write(to: configURL, options: .atomic)
+    } catch { last = error.localizedDescription }
+    if ["device_name", "enabled"].contains(key) { restart() }
+  }
+  func toggleLogin(_ value: Bool) {
+    do {
+      if value {
+        try fm.createDirectory(
+          at: loginFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(
+          fromPropertyList: [
+            "Label": loginLabel, "ProgramArguments": ["/usr/bin/open", Bundle.main.bundlePath],
+            "RunAtLoad": true,
+          ] as Config, format: .xml, options: 0
+        ).write(to: loginFile, options: .atomic)
+      } else {
+        try fm.removeItem(at: loginFile)
+      }
+      login = value
+      set("start_at_login", value)
+    } catch { last = error.localizedDescription }
+  }
+  func refresh() {
+    if readonly { return }
+    let old = devices
+    let was = mic
+    mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    access = AXIsProcessTrusted()
+    speech = SFSpeechRecognizer.authorizationStatus() == .authorized
+    mounted = fm.fileExists(atPath: disk.path)
+    let inputs = Capture.inputs
+    devices = inputs.map { $0.localizedName }
+    if was != mic || old.contains(device) != devices.contains(device) || connection == .starting {
+      restart()
+    } else if capture != nil && Date().timeIntervalSince(lastBuffer) > 8 {
+      recover()
+    } else if !adjustingGain {
+      syncGain(inputs.first { $0.localizedName == device })
+    }
+  }
+  // Give an interrupted session one automatic retry before asking the user.
+  private func recover() {
+    if !retried {
+      restart(automatic: true)
+      return
+    }
+    if let old = capture { audio.async { old.session.stopRunning() } }
+    capture = nil
+    level = 0
+    icon?(false)
+    connection = .failure
+  }
+  func restart(automatic: Bool = false) {
+    retried = automatic
+    if let old = capture { audio.async { old.session.stopRunning() } }
+    capture = nil
+    let selected = Capture.inputs.first { $0.localizedName == device }
+    syncGain(selected)
+    level = 0
+    icon?(false)
+    guard enabled else {
+      connection = .paused
+      return
+    }
+    guard mic else {
+      connection = .microphone
+      return
+    }
+    guard let input = selected else {
+      connection = .unavailable
+      return
+    }
+    do {
+      let source = try Capture(config, device: input)
+      capture = source
+      connection = .connecting
+      lastBuffer = Date()
+      source.deliver = { [weak self, weak source] slot, clip, rms, active in
+        DispatchQueue.main.async {
+          guard let self, let source, self.capture === source else { return }
+          if rms < 0 {
+            self.connection = .format
+            return
+          }
+          self.lastBuffer = Date()
+          self.retried = false
+          if self.connection != .listening { self.connection = .listening }
+          self.level = InputMeter.level(rms: rms, previous: self.level)
+          self.icon?(active)
+          if let slot {
+            if self.verifying {
+              self.last = "Verified button " + String(slot + 1)
+              self.verifying = false
+              self.set("onboarding_done", true)
+            } else {
+              self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
+            }
+          }
+          if let clip, !self.verifying { self.submit(clip, source) }
+        }
+      }
+      audio.async {
+        source.session.startRunning()
+        DispatchQueue.main.async {
+          if self.capture === source && !source.session.isRunning { self.recover() }
+        }
+      }
+    } catch {
+      last = error.localizedDescription
+      recover()
+    }
+  }
+  func submit(_ clip: [Int16], _ source: Capture) {
+    guard let front = NSWorkspace.shared.frontmostApplication, allowed(front) else {
+      last =
+        "Dictation blocked in "
+        + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app")
+      return
+    }
+    let settings = config
+    last = "Transcribing…"
+    worker.async {
+      let result = Result {
+        try transcribe(clip, settings).trimmingCharacters(in: .whitespacesAndNewlines)
+      }
+      DispatchQueue.main.async {
+        guard self.capture === source, !self.verifying else { return }
+        guard front == NSWorkspace.shared.frontmostApplication else {
+          self.last = "Skipped · active app changed"
+          return
+        }
+        switch result {
+        case .success(let text):
+          if !text.isEmpty {
+            self.output("transcript", text)
+          } else {
+            self.last = "No speech detected"
+          }
+        case .failure(let error): self.last = error.localizedDescription
+        }
+      }
+    }
+  }
+  func allowed(_ app: NSRunningApplication) -> Bool {
+    return app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+      && app.bundleIdentifier != Bundle.main.bundleIdentifier
+      && !excludedIDs.contains(app.bundleIdentifier ?? "")
+  }
+  func output(_ action: String, _ text: String? = nil) {
+    guard enabled, action != "noop", !verifying else { return }
+    guard let app = NSWorkspace.shared.frontmostApplication, allowed(app) else {
+      last =
+        "Dictation blocked in "
+        + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app")
+      return
+    }
+    guard AXIsProcessTrusted() else {
+      last = "Allow Accessibility in General"
+      return
+    }
+    let posted = emit(action, text: text)
+    guard posted else {
+      last = "Could not send keystrokes"
+      return
+    }
+    if DictationAlert.shouldConfirm(action: action, text: text, posted: posted) {
+      alert.play(soundName)
+    }
+    last = (text == nil ? actionTitle(action) : "Dictated") + " → " + (app.localizedName ?? "")
+    guard config["log_activity"] as? Bool == true else { return }
+    let path = config["log_path"] as? String ?? ""
+    let url =
+      path.isEmpty
+      ? home.appendingPathComponent("Library/Logs/TinkAgent-activity.log")
+      : URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    do {
+      if !fm.fileExists(atPath: url.path) { try Data().write(to: url) }
+      let log = try FileHandle(forWritingTo: url)
+      defer { try? log.close() }
+      try log.seekToEnd()
+      let fields = [
+        ISO8601DateFormatter().string(from: Date()), text == nil ? "action" : "transcript",
+        app.localizedName ?? "", text ?? action,
+      ]
+      try log.write(
+        contentsOf: Data(
+          (fields.map { $0.components(separatedBy: .controlCharacters).joined(separator: " ") }
+            .joined(separator: "\t") + "\n").utf8))
+    } catch { last = error.localizedDescription }
+  }
+  func installTones() {
+    let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
+    let files = ["config.json"] + (1...4).map { "samples/" + String($0) + ".wav" }
+    do {
+      guard mounted, fm.fileExists(atPath: disk.path), let root = Bundle.main.resourceURL else {
+        throw Failure("Connect TINGDISK")
+      }
+      try fm.createDirectory(
+        at: backup.appendingPathComponent("samples"), withIntermediateDirectories: true)
+      for name in files {
+        let url = disk.appendingPathComponent(name)
+        if fm.fileExists(atPath: url.path) {
+          try fm.copyItem(at: url, to: backup.appendingPathComponent(name))
+        }
+      }
+      try fm.createDirectory(
+        at: disk.appendingPathComponent("samples"), withIntermediateDirectories: true)
+      for name in files {
+        let data = try Data(contentsOf: root.appendingPathComponent("ting-config/" + name))
+        let url = disk.appendingPathComponent(name)
+        try data.write(to: url)
+        guard try Data(contentsOf: url) == data else { throw Failure("Verification failed") }
+      }
+      last = "Copied · eject and restart the mic"
+    } catch { last = error.localizedDescription }
+  }
+}
+
+extension Controller {
+  func mapping(_ slot: Int) -> String { mappings[String(slot + 1)] ?? defaults[slot] }
+  func assign(_ action: String, to slot: Int) {
+    cancelRecording()
+    var map = mappings
+    map[String(slot + 1)] = action
+    set("slot_actions", map)
+  }
+  func cancelRecording() {
+    if let token = keyMonitor {
+      NSEvent.removeMonitor(token)
+      keyMonitor = nil
+    }
+    if recordingSlot != nil { recordingSlot = nil }
+  }
+  func record(_ slot: Int) {
+    cancelRecording()
+    selectedSlot = slot
+    recordingSlot = slot
+    keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+      guard let self, self.recordingSlot == slot, NSApp.keyWindow != nil else { return event }
+      if !event.isARepeat { self.assign(Shortcut(event: event).id, to: slot) }
+      return nil
+    }
+  }
+}
