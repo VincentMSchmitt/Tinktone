@@ -122,6 +122,12 @@ final class Controller: ObservableObject {
     }
     refresh()
   }
+  /// Shows the given settings without reading or writing ~/.tinktone and without touching
+  /// audio devices or permissions, so the settings panes can be measured in tests.
+  init(settings: Config) {
+    config = settings
+    readonly = true
+  }
   func set(_ key: String, _ value: Any) {
     guard !readonly else { return }
     config[key] = value
