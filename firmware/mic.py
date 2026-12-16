@@ -18,6 +18,9 @@ POSITION_REST = 32370
 POSITION_FULL = 29850
 # A reading must move this far (of 255) to count as a change, so noise doesn't flood the line.
 POSITION_DEADBAND = 4
+# At rest the sensor wobbles by about 18 of 255 (seen in the diagnostic log, 2026-12-16), so the
+# position is smoothed: each reading moves it by this share of the difference.
+POSITION_SMOOTHING = 0.03
 KNOB_DEADBAND = 3
 
 # The knob sets the voice level in proportion to how far it is turned, so halfway is about
@@ -27,7 +30,7 @@ KNOB_MUTE = 3
 
 def position_from_raw(raw):
     """0 released to 255 fully squeezed."""
-    value = (POSITION_REST - raw) * 255 // (POSITION_REST - POSITION_FULL)
+    value = int((POSITION_REST - raw) * 255 // (POSITION_REST - POSITION_FULL))
     return min(255, max(0, value))
 
 
@@ -50,6 +53,7 @@ class Mic:
         self.switches = 0
         self.position = 0
         self.knob = 0
+        self._smoothed = None
         self._number = 0
         self._queue = []
         self._repeats = STATE_REPEATS
@@ -88,7 +92,19 @@ class Mic:
             self._repeats = STATE_REPEATS
 
     def set_position(self, raw):
-        value = position_from_raw(raw)
+        """While the handle is held, its smoothed position. Released, it is always 0, so the
+        sensor's wobble at rest sends nothing."""
+        if not self.held:
+            self._smoothed = None
+            if self.position != 0:
+                self.position = 0
+                self._repeats = STATE_REPEATS
+            return
+        if self._smoothed is None:
+            self._smoothed = raw
+        else:
+            self._smoothed += (raw - self._smoothed) * POSITION_SMOOTHING
+        value = position_from_raw(self._smoothed)
         if abs(value - self.position) >= POSITION_DEADBAND or (
             value != self.position and value in (0, 255)
         ):

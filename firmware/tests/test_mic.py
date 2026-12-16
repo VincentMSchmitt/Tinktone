@@ -129,12 +129,55 @@ class ReadingTests(unittest.TestCase):
         state.set_position(mic.POSITION_REST - 20)  # about 2 of 255
         self.assertEqual(drain(state), [])
 
+    def wobble(self, center, count=2000):
+        # As in the diagnostic log: the sensor wobbles by about 18 of 255, here up to 90 counts
+        # either way, every loop.
+        values = []
+        seed = 7
+        for _ in range(count):
+            seed = (seed * 1103515245 + 12345) % 2 ** 31
+            values.append(center + seed % 181 - 90)
+        return values
+
+    def test_a_released_handle_sends_nothing_however_the_sensor_wobbles(self):
+        state = settled()
+        for raw in self.wobble(mic.POSITION_REST - 500):
+            state.set_position(raw)
+        self.assertEqual(drain(state), [])
+        self.assertEqual(state.position, 0)
+
+    def test_a_held_handle_sends_few_messages_while_the_sensor_wobbles(self):
+        state = settled()
+        state.set_handle(True)
+        drain(state)
+        for raw in self.wobble((mic.POSITION_REST + mic.POSITION_FULL) // 2):
+            state.set_position(raw)
+            drain(state)
+        sent = 0
+        for raw in self.wobble((mic.POSITION_REST + mic.POSITION_FULL) // 2, 500):
+            state.set_position(raw)
+            sent += len(drain(state))
+        self.assertLessEqual(sent, mic.STATE_REPEATS)
+
     def test_position_change_sends_the_state(self):
         state = settled()
-        state.set_position((mic.POSITION_REST + mic.POSITION_FULL) // 2)
+        state.set_handle(True)
+        drain(state)
+        for _ in range(300):
+            state.set_position((mic.POSITION_REST + mic.POSITION_FULL) // 2)
         messages = drain(state)
-        self.assertEqual(len(messages), mic.STATE_REPEATS)
-        self.assertEqual(messages[0]["position"], 127)
+        self.assertEqual(messages[-1]["position"], 127)
+
+    def test_releasing_the_handle_sets_the_position_to_0(self):
+        state = settled()
+        state.set_handle(True)
+        for _ in range(300):
+            state.set_position(mic.POSITION_FULL)
+        self.assertEqual(state.position, 255)
+        state.set_handle(False)
+        state.set_position(mic.POSITION_FULL)
+        self.assertEqual(state.position, 0)
+        self.assertEqual(drain(state)[-1]["position"], 0)
 
     def test_knob_reports_whether_the_level_changed(self):
         state = settled()
