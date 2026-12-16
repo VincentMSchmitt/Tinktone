@@ -78,6 +78,54 @@ import Testing
     }
   }
 
+  /// The presets for mode LEDs 1–4 play the tones at a fixed pitch, alternating mode A and mode B,
+  /// so each press of the mode button switches modes. The firmware takes presets only at 0–3.
+  @Test func shippedConfigAlternatesModesOnEveryPosition() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("ting-config/config.json")
+    let root = try #require(
+      try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let presets = try #require(root["presets"] as? [[String: Any]])
+    #expect(presets.compactMap { $0["pos"] as? Int }.sorted() == [0, 1, 2, 3])
+    for preset in presets {
+      let position = try #require(preset["pos"] as? Int)
+      let list = try #require(preset["list"] as? [[String: Any]])
+      #expect(list.count == 1)
+      #expect(list.first?["effect"] as? String == "SAMPLE")
+      #expect(list.first?["pitch"] as? Double == (position % 2 == 0 ? 3.0 : 13.5))
+      #expect(preset["handle"] == nil && preset["shake"] == nil && preset["lfo"] == nil)
+    }
+  }
+
+  /// The shipped files are the "buttons off" tones, and the presets raise them to exactly the
+  /// mode A and mode B tones the detector listens for.
+  @Test func shippedTonesBecomeModeAAndModeBThroughThePresets() throws {
+    let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("ting-config")
+    let root = try #require(
+      try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("config.json")))
+        as? [String: Any])
+    let presets = try #require(root["presets"] as? [[String: Any]])
+    let pitch = { (position: Int) -> Double? in
+      presets.first { $0["pos"] as? Int == position }
+        .flatMap { ($0["list"] as? [[String: Any]])?.first?["pitch"] as? Double }
+    }
+    let modeA = try #require(pitch(0)), modeB = try #require(pitch(1))
+    for number in 1...4 {
+      let data = try Data(contentsOf: folder.appendingPathComponent("samples/\(number).wav"))
+      let start = try #require(data.range(of: Data("data".utf8))).upperBound + 4
+      let samples = data[start...].withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+      let block = Array(samples[3000..<3800])
+      var detector = Detector([:])
+      #expect(detector.process(block).0 == buttonsOff)
+      let played = try #require(ToneProbe.measure(block).frequency)
+      let a = Double(frequencies[number - 1]), b = Double(frequencies[number + 3])
+      #expect(abs(played * pow(2, modeA / 12) - a) < 5)
+      #expect(abs(played * pow(2, modeB / 12) - b) < 5)
+    }
+  }
+
   private func makeLayout(omit: String? = nil) throws -> (URL, URL, URL, URL) {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let resources = root.appendingPathComponent("ting-config")

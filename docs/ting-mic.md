@@ -38,12 +38,26 @@ Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with 
 - **Execute button (white)** — plays the selected sample.
 - **Shake (accelerometer)** — temporarily modifies the effect; behavior is preset-dependent.
 
-> **Tinktone uses the mode button to switch modes.** `ting-config/config.json` ships two
-> `SAMPLE`-only presets: pos 0 (pitch 0.0) = **mode A**, pos 1 (pitch +10.5) = **mode B**
-> (same 4 tone samples played ~×1.84 higher). Combined with the slot button's 4 slots, that's 8
-> detectable tones → 8 actions. **Mode A = no mode LED; mode B = first mode LED lit.**
-> Validated on hardware 2026-06-27: all 8 tones clean and on-nominal (≤ +9 Hz),
-> top ~7153 Hz survives the resampler. See the orange-mode design spec.
+> **Tinktone uses the mode button to switch modes.** The mode button has five positions: no
+> LED ("no effect") and the four mode LEDs, which hold the presets `pos` 0–3 of `config.json`.
+> With no effect the mic plays the tone files unchanged. Tinktone's files are three semitones
+> below mode A, and Tinktone hears them as **buttons off**: no key is sent, and dictation goes
+> on. `ting-config/config.json` ships a `SAMPLE`-only preset for each LED, alternating:
+>
+> | Mode LED | Preset pitch | Tones (slots 1–4) |
+> |---|---|---|
+> | none | no effect | 1261, 1934, 2607, 3279 Hz: buttons off |
+> | 1st, 3rd | +3 | 1500, 2300, 3100, 3900 Hz: **mode A** |
+> | 2nd, 4th | +13.5 | 2751, 4218, 5685, 7153 Hz: **mode B** |
+>
+> Each press of the mode button between LED 1 and 4 switches between A and B. The firmware takes
+> no preset `pos` 4: a preset there made the 4th LED play only a click and left the mic
+> confused until it was restarted (seen 2026-12-16). Mode A and B were validated on hardware
+> 2026-06-27: all 8 tones clean and on-nominal (≤ +9 Hz), top ~7153 Hz survives the resampler.
+> Why the files sit below mode A is recorded in [ADR 7](adr/0007-turn-the-buttons-off-with-no-mode-led.md).
+
+> Mode and Slot respond only while the handle is released, and Execute plays only while it is
+> squeezed (seen 2026-12-16). So: release, press Mode or Slot, squeeze, press Execute.
 
 > All of the above only affect the **audio at the line-out**. None are exposed to the host as input events.
 
@@ -178,7 +192,7 @@ Create `config.json` at TINGDISK root. It **overrides presets and selects which 
 
 ## Sample playback for the tones
 
-The tones are in `ting-config/`: slot 1 = 1500 Hz, slot 2 = 2300 Hz, slot 3 = 3100 Hz, slot 4 = 3900 Hz. A second preset on the orange button plays them 10.5 semitones higher for mode B (slots 5–8: 2751, 4218, 5685, 7153 Hz).
+The tone files are in `ting-config/samples/`: 1261, 1934, 2607 and 3279 Hz, 0.5 s each. The presets play them 3 semitones higher for mode A (slots 1–4: 1500, 2300, 3100, 3900 Hz) and 13.5 semitones higher for mode B (slots 5–8: 2751, 4218, 5685, 7153 Hz).
 
 > [!warning] Sample playback is modulated by the handle
 > With only `samples` defined (no `presets`), the factory preset changes the sample pitch with the handle position. Holding the handle to talk pitched the tones down and smeared them (1500 Hz → about 539 Hz, about 45 % purity), so they fell into the speech band, failed detection and leaked into the dictation. The fix is an explicit preset that plays samples at fixed pitch with no modulation:
@@ -187,7 +201,7 @@ The tones are in `ting-config/`: slot 1 = 1500 Hz, slot 2 = 2300 Hz, slot 3 = 31
 >   { "pos": 0, "list": [ { "effect": "SAMPLE", "speed": 1.0, "pitch": 0.0, "level": 1.0 } ], "trigger": { "row": 0 } }
 > ]
 > ```
-> No `handle`, `shake` or `lfo` keys means no modulation. Tones then play clean (1500 Hz, 100 % purity) at any handle position. `ting-config/config.json` ships this preset for mode A and a second one at pitch 10.5 for mode B. Playback also needs the device awake: with the handle fully released it is silent.
+> No `handle`, `shake` or `lfo` keys means no modulation. Tones then play clean (1500 Hz, 100 % purity) at any handle position. `ting-config/config.json` ships this preset at pitch 3 for mode A and at pitch 13.5 for mode B, alternating over the four mode LEDs. Playback also needs the device awake: with the handle fully released it is silent.
 
 ---
 

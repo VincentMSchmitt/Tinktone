@@ -10,14 +10,28 @@
     {
       "pos": 0,
       "list": [
-        { "effect": "SAMPLE", "speed": 1.0, "pitch": 0.0, "level": 1.0 }
+        { "effect": "SAMPLE", "speed": 1.0, "pitch": 3.0, "level": 1.0 }
       ],
       "trigger": { "row": 0 }
     },
     {
       "pos": 1,
       "list": [
-        { "effect": "SAMPLE", "speed": 1.0, "pitch": 10.5, "level": 1.0 }
+        { "effect": "SAMPLE", "speed": 1.0, "pitch": 13.5, "level": 1.0 }
+      ],
+      "trigger": { "row": 0 }
+    },
+    {
+      "pos": 2,
+      "list": [
+        { "effect": "SAMPLE", "speed": 1.0, "pitch": 3.0, "level": 1.0 }
+      ],
+      "trigger": { "row": 0 }
+    },
+    {
+      "pos": 3,
+      "list": [
+        { "effect": "SAMPLE", "speed": 1.0, "pitch": 13.5, "level": 1.0 }
       ],
       "trigger": { "row": 0 }
     }

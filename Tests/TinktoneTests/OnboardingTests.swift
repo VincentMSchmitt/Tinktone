@@ -108,6 +108,18 @@ import Testing
     #expect(model.heardTone == nil)
   }
 
+  @Test func buttonStepExplainsButtonsOff() {
+    let model = Controller(settings: [:])
+    let setup = Setup(model: model)
+    while setup.step != .buttons { setup.forward() }
+    model.heardTone?(buttonsOff)
+    #expect(setup.buttons.heard.isEmpty)
+    #expect(setup.problem.contains("Press Mode"))
+    model.heardTone?(0)
+    #expect(setup.problem.isEmpty)
+    #expect(setup.buttons.heard == [0])
+  }
+
   @Test func trialShowsTheDictationAndLetsGoWhenClosed() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)

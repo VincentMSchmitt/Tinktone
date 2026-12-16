@@ -53,7 +53,7 @@ final class Controller: ObservableObject {
     return .listening
   }
   @Published var last = "No input yet"
-  /// The slot (0–7) of the last tone the button test heard.
+  /// The slot (0–7, or `buttonsOff`) of the last tone the button test heard.
   @Published var verifiedSlot: Int?
   @Published var testPeak = 0.0
   @Published var testTone: ToneProbe?
@@ -282,9 +282,9 @@ final class Controller: ObservableObject {
           if let slot {
             if self.verifying {
               self.verifiedSlot = slot
-              self.last = "Verified " + slotTitle(slot)
+              self.last = testResult(slot)
               if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
-            } else {
+            } else if slot != buttonsOff {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
             }
           }

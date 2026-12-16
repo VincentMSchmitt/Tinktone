@@ -201,6 +201,12 @@ final class Setup: ObservableObject {
     baseline.formUnion(inputs)
   }
   private func hear(_ slot: Int) {
+    // "Buttons off" proves no button; it means the mic has no mode LED lit.
+    guard slot != buttonsOff else {
+      problem = "No mode LED is lit, so the buttons are off. Press Mode, then Execute."
+      return
+    }
+    problem = ""
     let parts = buttons.hear(slot)
     pressed = parts
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
