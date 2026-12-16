@@ -122,6 +122,9 @@ struct MicDataReceiver {
 
   /// Whether the pilot was in the latest 20 ms: the handle is held.
   private(set) var pilot = false
+  /// The pilot's amplitude and the noise in the band in the latest 20 ms, for the diagnostic log.
+  private(set) var pilotLevel = 0.0
+  private(set) var noiseLevel = 0.0
   /// Frames whose CRC held, and frames found but beyond repair.
   private(set) var intactFrames = 0
   private(set) var damagedFrames = 0
@@ -252,7 +255,9 @@ struct MicDataReceiver {
 
   private mutating func measure(_ block: [Double]) {
     let noise = Self.noiseHz.map { Self.amplitude(block, $0) }.max()!
-    pilot = Self.amplitude(block, MicData.pilotHz) > max(noise, Self.minAmplitude) * Self.pilotMargin
+    noiseLevel = noise
+    pilotLevel = Self.amplitude(block, MicData.pilotHz)
+    pilot = pilotLevel > max(noise, Self.minAmplitude) * Self.pilotMargin
     let windowNoise = (Double(Self.block) / Double(Self.n)).squareRoot()
     threshold = max(noise * windowNoise, Self.minAmplitude) * Self.margin * Double(Self.n) / 2
   }

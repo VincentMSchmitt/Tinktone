@@ -309,6 +309,10 @@ final class Controller: ObservableObject {
           self.icon?(active)
           if !self.verifying {
             for event in events { self.handleSpeech(event) }
+          } else if events.contains(where: { if case .start = $0 { return true } else { return false } }) {
+            DiagnosticLog.write([
+              "app: dictation ignored while Settings → Buttons or the setup guide listens"
+            ])
           }
         }
       }
@@ -346,6 +350,7 @@ final class Controller: ObservableObject {
       let front = NSWorkspace.shared.frontmostApplication
       guard previewDictation != nil || front.map(allowed) == true else {
         last = "Dictation blocked in " + (front?.localizedName ?? "this app")
+        DiagnosticLog.write(["app: " + last])
         return
       }
       dictation.start(samples, locale: speechLocale, cleanup: cleanup) { [weak self] result in
@@ -356,16 +361,21 @@ final class Controller: ObservableObject {
         }
         guard front == NSWorkspace.shared.frontmostApplication else {
           self.last = "Skipped · active app changed"
+          DiagnosticLog.write(["app: skipped, the app in front changed"])
           return
         }
         switch result {
         case .success(let text):
           if !text.isEmpty {
             self.output("transcript", text)
+            DiagnosticLog.write(["app: typed \(text.count) characters: " + self.last])
           } else {
             self.last = "Nothing to type"
+            DiagnosticLog.write(["app: the engine returned no text"])
           }
-        case .failure(let error): self.last = error.localizedDescription
+        case .failure(let error):
+          self.last = error.localizedDescription
+          DiagnosticLog.write(["app: the engine failed: " + error.localizedDescription])
         }
       }
     case .audio(let samples):
