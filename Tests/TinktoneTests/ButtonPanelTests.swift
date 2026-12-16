@@ -26,22 +26,22 @@ import Testing
     #expect(model.selectedSlot == 1)
   }
 
-  @Test func buttonsOffChangesOnlyTheMode() {
+  @Test func modeOffChangesOnlyTheMode() {
     let model = Controller(settings: ["enabled": false])
     model.selectedSlot = 5
-    #expect(model.show(buttonsOff) == [.execute, .mode])
-    #expect(model.buttonsOffShown)
+    #expect(model.show(modeOff) == [.execute, .mode])
+    #expect(model.modeOffShown)
     #expect(model.selectedSlot == 5)
-    #expect(model.show(buttonsOff) == [.execute])
+    #expect(model.show(modeOff) == [.execute])
     #expect(model.show(5) == [.execute, .mode])
-    #expect(!model.buttonsOffShown)
+    #expect(!model.modeOffShown)
   }
 
-  @Test func choosingASlotEndsButtonsOff() {
+  @Test func choosingASlotEndsModeOff() {
     let model = Controller(settings: ["enabled": false])
-    model.show(buttonsOff)
+    model.show(modeOff)
     model.selectedSlot = 4
-    #expect(!model.buttonsOffShown)
+    #expect(!model.modeOffShown)
   }
 
   @Test func buttonsTabListensOnlyWhileShownAndInFront() {

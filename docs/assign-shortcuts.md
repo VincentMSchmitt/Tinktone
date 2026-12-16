@@ -14,7 +14,7 @@ macOS can intercept system-reserved shortcuts before the recorder sees them.
 
 On the mic, the mode LEDs show the mode: the 1st or the 3rd is mode A, the
 2nd or the 4th is mode B, so each press of Mode switches between them. With
-no mode LED lit, the buttons are off: Execute sends nothing, and dictation
+no mode LED lit, the mic is in mode off: Execute sends nothing, and dictation
 works as usual. Release the handle to press Mode or Slot, and squeeze it to
 press Execute.
 
@@ -29,7 +29,7 @@ While the Buttons tab is in front, it listens to the mic. Press Execute and
 the tab selects the mode and slot the mic played, and the illustration lights
 what you pressed: Execute, and Mode or Slot when they changed. Tinktone hears
 only the tone Execute plays, so pressing Mode or Slot alone shows nothing.
-With no mode LED lit, the tab says the buttons are off. While you hold the
+With no mode LED lit, the tab says the mic is in mode off. While you hold the
 handle, the illustration's handle lies against the mic. Tinktone can tell
 only whether the handle is held, not how far. While the tab is in
 front, the mic sends no shortcuts or dictation.

@@ -53,8 +53,8 @@ final class Setup: ObservableObject {
   @Published private(set) var back = false
   @Published private(set) var buttons = ButtonTest()
   @Published private(set) var pressed = Set<MicDrawing.Part>()
-  /// Whether the last tone on the button step had no mode LED, so the buttons are off.
-  @Published private(set) var heardButtonsOff = false
+  /// Whether the last tone on the button step had no mode LED, so the mic was in mode off.
+  @Published private(set) var heardModeOff = false
   @Published private(set) var level = LevelCheck()
   @Published private(set) var tonesInstalled = false
   @Published private(set) var transcript = ""
@@ -204,14 +204,14 @@ final class Setup: ObservableObject {
     baseline.formUnion(inputs)
   }
   private func hear(_ slot: Int) {
-    // "Buttons off" proves no button; it means the mic has no mode LED lit.
-    guard slot != buttonsOff else {
-      problem = "No mode LED is lit, so the buttons are off. Press Mode, then Execute."
-      heardButtonsOff = true
+    // "Mode off" proves no button; it means the mic has no mode LED lit.
+    guard slot != modeOff else {
+      problem = "No mode LED is lit, so the mic is in mode off. Press Mode, then Execute."
+      heardModeOff = true
       return
     }
     problem = ""
-    heardButtonsOff = false
+    heardModeOff = false
     let parts = buttons.hear(slot)
     pressed = parts
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -296,7 +296,7 @@ struct SetupView: View {
   private func drawing(held: Bool, glow: Double) -> some View {
     let heard = setup.buttons.heard.last ?? 0
     return MicDrawing(
-      bank: step != .buttons ? 0 : setup.heardButtonsOff ? nil : heard / 4,
+      bank: step != .buttons ? 0 : setup.heardModeOff ? nil : heard / 4,
       slot: step == .buttons ? heard % 4 : 0,
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })

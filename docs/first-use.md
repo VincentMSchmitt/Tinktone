@@ -22,7 +22,7 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
    Eject the mic’s disk and restart the mic. If the mic already has the
    Tinktone tones, skip this step.
 5. Test the buttons. Release the handle to press Mode or Slot, and squeeze
-   it to press Execute. With no mode LED lit the buttons are off, so press
+   it to press Execute. With no mode LED lit the mic is in mode off, so press
    Mode first. Press Execute, then Slot and Execute, then Mode and
    Execute. Each button lights up on the drawing when its tone is heard. No
    keys are sent during the test.

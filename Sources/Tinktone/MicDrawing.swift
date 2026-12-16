@@ -4,7 +4,7 @@ import SwiftUI
 /// and Slot labels become buttons when given an action.
 struct MicDrawing: View {
   enum Part: Hashable { case mode, slot, execute, handle, lineOut }
-  /// The mode: 0 for mode A, 1 for mode B, nil when the buttons are off.
+  /// The mode: 0 for mode A, 1 for mode B, nil in mode off.
   var bank: Int? = 0
   /// The slot, 0 to 3.
   var slot = 0
@@ -21,7 +21,7 @@ struct MicDrawing: View {
   private var orange: Color { Self.orange }
   /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top: the
   /// drawing lights the top one for mode A and the top two for mode B, and none with the
-  /// buttons off.
+  /// mode off.
   static func modeLEDs(bank: Int?) -> [Bool] { (0..<4).map { led in bank.map { led <= $0 } ?? false } }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
@@ -95,7 +95,7 @@ struct MicDrawing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
         .accessibilityValue(
-          slotTitle(bank.map { $0 * 4 + slot } ?? buttonsOff)
+          slotTitle(bank.map { $0 * 4 + slot } ?? modeOff)
             + (held ? ", handle held" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {

@@ -74,15 +74,15 @@ func eventText(_ events: [SpeechEvent]) -> String {
   }
 
   /// With no mode LED the mic plays the tone files unchanged. Each of those tones is heard once as
-  /// "buttons off", fires no slot, and is kept out of the dictation.
+  /// "mode off", fires no slot, and is kept out of the dictation.
   @Test(arguments: [1500.0, 2300, 3100, 3900])
-  func buttonsOffTonesFireNoSlot(modeA: Double) {
+  func modeOffTonesFireNoSlot(modeA: Double) {
     var detector = Detector([:])
-    let f = modeA * buttonsOffRatio
+    let f = modeA * modeOffRatio
     let signal = (0..<800).map { Int16(11000 * sin(2 * Double.pi * f * Double($0) / 16000)) }
     for i in 0..<18 {
       let (hit, events, _) = detector.process(signal)
-      #expect(hit == (i == 0 ? buttonsOff : nil))
+      #expect(hit == (i == 0 ? modeOff : nil))
       #expect(events.isEmpty)
     }
     #expect(!detector.isSpeaking)
@@ -142,9 +142,9 @@ func eventText(_ events: [SpeechEvent]) -> String {
     #expect(hits == [0, 0])
   }
 
-  @Test func buttonsOffIsShownAsSuch() {
-    #expect(slotTitle(buttonsOff) == "Buttons off")
-    #expect(testResult(buttonsOff) == "Buttons off · no mode LED")
+  @Test func modeOffIsShownAsSuch() {
+    #expect(slotTitle(modeOff) == "Mode off")
+    #expect(testResult(modeOff) == "Mode off · no mode LED")
     #expect(testResult(4) == "Verified Mode B · Slot 1")
   }
 

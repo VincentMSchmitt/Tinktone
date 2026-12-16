@@ -9,21 +9,21 @@ let frequencies = [1500, 2300, 3100, 3900, 2751, 4218, 5685, 7153]
 typealias Config = [String: Any]
 
 /// The slot the detector reports for a tone played with no mode LED lit. It fires no action, so
-/// with no mode LED the mic's buttons are off while dictation goes on.
-let buttonsOff = 8
+/// in mode off the mic's buttons send nothing while dictation goes on.
+let modeOff = 8
 /// With no mode LED the mic plays the tone files unchanged. They sit three semitones below
 /// mode A, and the presets for mode LEDs 1–4 raise them to mode A and mode B.
-let buttonsOffRatio = pow(2, -3.0 / 12)
+let modeOffRatio = pow(2, -3.0 / 12)
 
 /// How a slot (0–7) is shown: its mode and its place in the mode, such as "Mode B · Slot 1".
 func slotTitle(_ slot: Int) -> String {
-  if slot == buttonsOff { return "Buttons off" }
+  if slot == modeOff { return "Mode off" }
   return "Mode " + (slot < 4 ? "A" : "B") + " · Slot " + String(slot % 4 + 1)
 }
 
 /// What the button test shows for a tone it heard.
 func testResult(_ slot: Int) -> String {
-  slot == buttonsOff ? "Buttons off · no mode LED" : "Verified " + slotTitle(slot)
+  slot == modeOff ? "Mode off · no mode LED" : "Verified " + slotTitle(slot)
 }
 
 enum SpeechEvent {
@@ -57,7 +57,7 @@ struct Detector {
     let slots = frequencies.enumerated().map {
       tones[String($0.offset + 1)] ?? Double($0.element)
     }
-    let off = slots.prefix(4).map { $0 * buttonsOffRatio }
+    let off = slots.prefix(4).map { $0 * modeOffRatio }
     coefficients = (slots + off).map { 2 * cos(2 * Double.pi * $0 / 16000) }
   }
   func number(_ key: String, _ fallback: Double) -> Double { config[key] as? Double ?? fallback }
@@ -100,7 +100,7 @@ struct Detector {
       } else if tone && rms >= minimum && !waiting && last != i {
         held = true
         last = i
-        slot = i < frequencies.count ? i : buttonsOff
+        slot = i < frequencies.count ? i : modeOff
         cooldown = max(1, Int(number("tone_debounce_ms", 300) / 50))
       }
     }
