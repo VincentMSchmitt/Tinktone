@@ -14,6 +14,24 @@ _Avoid_: Tink, FX MIC, device
 The mic's push-to-talk grip; the mic passes voice only while it is held.
 _Avoid_: trigger, PTT button
 
+**Held**:
+The handle squeezed, however little. The mic passes voice only while the
+handle is held.
+_Avoid_: in, handle in, fully in, pressed
+
+**Released**:
+The handle at rest, not squeezed.
+_Avoid_: out, handle out, seated
+
+**Handle position**:
+How far the handle is squeezed, from released to fully squeezed.
+_Avoid_: handle pressure, handle value
+
+**Fully squeezed**:
+The handle squeezed all the way in, as far as it goes. A held handle need
+not be fully squeezed. Fully squeezing the handle switches the mic on.
+_Avoid_: fully in, handle in, seated
+
 **Tone**:
 A short pure sine played by the mic from one of its sample slots, which
 Tinktone hears as a button press.
@@ -31,6 +49,20 @@ _Avoid_: green button, selector
 **Execute button**:
 The mic's white button; it plays the selected slot's tone.
 _Avoid_: white button, trigger
+
+**Mode LEDs**:
+The mic's four red LEDs. They fill up from the top to show the mode; none
+is lit for mode off.
+_Avoid_: red LEDs, preset LEDs
+
+**Slot LEDs**:
+The mic's four white LEDs. They fill up from the top to show the slot.
+_Avoid_: white LEDs
+
+**Knob**:
+The round trim pot under the mic's lower lid. With the Tinktone firmware it
+sets the voice level only.
+_Avoid_: volume, trim pot, pot
 
 **Slot**:
 One of the eight numbered places a tone maps to, each with one action.
@@ -74,3 +106,23 @@ _Avoid_: blocked app, deny list
 The disk the mic shows on the Mac over USB-C, where its `config.json` and
 tone files live. It can appear as FX MIC DISK or TINGDISK.
 _Avoid_: mic storage, USB drive
+
+**Stock firmware**:
+The firmware Teenage Engineering ships on the mic. It plays tones, which
+Tinktone hears as button presses.
+_Avoid_: factory firmware, original firmware
+
+**Tinktone firmware**:
+Tinktone's own firmware for the mic, in `firmware/`. It replaces the stock
+firmware and sends the mic's controls as data above the voice.
+_Avoid_: custom firmware, our firmware
+
+**Pilot**:
+The high tone the mic plays with the Tinktone firmware while the handle is
+held.
+_Avoid_: carrier, handle tone
+
+**Message**:
+What the Tinktone firmware sends as data: an event, such as a press, and the
+mic's whole state at that moment.
+_Avoid_: packet, frame (a frame is how one message is coded on the line)

@@ -27,6 +27,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - The setup guide checks the mic’s firmware when you load the tones. Below
   1.1.2 the mic plays its factory sounds instead of the tones, so the guide
   asks you to update and links to the download.
+- The first Tinktone firmware for the mic, in `firmware/`. It sends every press,
+  the handle and the knob as data above the voice on the line-out. Tinktone
+  doesn't read that data yet, so keep the stock firmware on the mic for now.
 
 ### Changed
 

@@ -12,12 +12,16 @@ lint-ignore:
 # Naming the plugin folder of the swift that runs lets the compiler find it every time.
 # Expanded only when the test target runs, so other targets need no toolchain.
 testing_plugins = $(shell swift -print-target-info | sed -n 's/.*"runtimeResourcePath": "\(.*\)".*/\1/p')/host/plugins/testing
-test:
+test: test-firmware
 	$(if $(wildcard $(testing_plugins)),,$(error Swift Testing plugin folder not found: $(testing_plugins)))
 	swift test -Xswiftc -plugin-path -Xswiftc "$(testing_plugins)"
+
+# The mic firmware's logic and frame format, run with the Mac's Python 3 (no packages needed).
+test-firmware:
+	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=firmware python3 -m unittest discover -s firmware/tests
 
 # Test, build and sign the app into dist/swift.
 build:
 	packaging/build-swift.sh
 
-.PHONY: lint lint-ignore test build
+.PHONY: lint lint-ignore test test-firmware build

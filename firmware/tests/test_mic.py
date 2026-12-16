@@ -1,0 +1,152 @@
+import unittest
+
+import mic
+import protocol
+
+
+def drain(state):
+    messages = []
+    while True:
+        message = state.next_message()
+        if message is None:
+            return [protocol.decode_message(m) for m in messages]
+        messages.append(message)
+
+
+def settled():
+    state = mic.Mic()
+    drain(state)
+    return state
+
+
+class ModeAndSlotTests(unittest.TestCase):
+    def test_starts_in_mode_1_slot_1(self):
+        state = mic.Mic()
+        self.assertEqual((state.mode, state.slot), (1, 1))
+
+    def test_mode_button_cycles_through_four_modes_and_buttons_off(self):
+        state = mic.Mic()
+        seen = []
+        for _ in range(5):
+            state.press(protocol.MODE_BUTTON)
+            seen.append(state.mode)
+        self.assertEqual(seen, [2, 3, 4, 0, 1])
+
+    def test_slot_button_cycles_through_four_slots(self):
+        state = mic.Mic()
+        seen = []
+        for _ in range(4):
+            state.press(protocol.SLOT_BUTTON)
+            seen.append(state.slot)
+        self.assertEqual(seen, [2, 3, 4, 1])
+
+    def test_mode_leds_fill_up_and_buttons_off_lights_none(self):
+        state = mic.Mic()
+        state.mode = 3
+        self.assertEqual(state.red_leds(), (True, True, True, False))
+        state.mode = 0
+        self.assertEqual(state.red_leds(), (False, False, False, False))
+
+    def test_slot_leds_fill_up(self):
+        state = mic.Mic()
+        state.slot = 2
+        self.assertEqual(state.white_leds(), (True, True, False, False))
+
+
+class MessageTests(unittest.TestCase):
+    def test_sends_its_state_after_starting(self):
+        kinds = [m["kind"] for m in drain(mic.Mic())]
+        self.assertEqual(kinds, [protocol.STATE] * mic.STATE_REPEATS)
+
+    def test_says_nothing_while_nothing_changes(self):
+        self.assertIsNone(settled().next_message())
+
+    def test_execute_goes_out_twice_with_its_mode_and_slot(self):
+        state = settled()
+        state.press(protocol.SLOT_BUTTON)
+        state.release(protocol.SLOT_BUTTON)
+        drain(state)
+        state.press(protocol.EXECUTE_BUTTON)
+        state.press(protocol.MODE_BUTTON)  # changing mode right after doesn't change the Execute
+        messages = drain(state)
+        executes = [m for m in messages
+                    if m["kind"] == protocol.PRESS and m["control"] == protocol.EXECUTE_BUTTON]
+        self.assertEqual(len(executes), 2)
+        self.assertEqual(executes[0], executes[1])
+        self.assertEqual((executes[0]["mode"], executes[0]["slot"]), (1, 2))
+        self.assertTrue(executes[0]["switches"] & protocol.EXECUTE_DOWN)
+
+    def test_each_event_gets_a_new_number(self):
+        state = settled()
+        state.press(protocol.EXECUTE_BUTTON)
+        state.release(protocol.EXECUTE_BUTTON)
+        messages = drain(state)
+        press, release = messages[0], messages[2]
+        self.assertEqual(release["kind"], protocol.RELEASE)
+        self.assertEqual(release["number"], (press["number"] + 1) % 16)
+        self.assertFalse(release["switches"] & protocol.EXECUTE_DOWN)
+
+    def test_state_follows_events(self):
+        state = settled()
+        state.press(protocol.EXECUTE_BUTTON)
+        kinds = [m["kind"] for m in drain(state)]
+        self.assertEqual(kinds, [protocol.PRESS] * mic.EVENT_COPIES
+                         + [protocol.STATE] * mic.STATE_REPEATS)
+
+    def test_queue_keeps_the_newest_messages(self):
+        state = settled()
+        for _ in range(10):
+            state.press(protocol.SLOT_BUTTON)
+            state.release(protocol.SLOT_BUTTON)
+        messages = drain(state)
+        events = [m for m in messages if m["kind"] != protocol.STATE]
+        self.assertEqual(len(events), mic.QUEUE_LIMIT)
+        self.assertEqual(events[-1]["kind"], protocol.RELEASE)
+        self.assertEqual(messages[-1]["slot"], state.slot)
+
+    def test_holding_and_releasing_the_handle_send_the_state(self):
+        state = settled()
+        state.set_handle(True)
+        self.assertTrue(state.held)
+        messages = drain(state)
+        self.assertEqual(len(messages), mic.STATE_REPEATS)
+        self.assertTrue(messages[0]["switches"] & protocol.HELD)
+        state.set_handle(True)
+        self.assertEqual(drain(state), [])
+        state.set_handle(False)
+        self.assertFalse(drain(state)[0]["switches"] & protocol.HELD)
+
+
+class ReadingTests(unittest.TestCase):
+    def test_position_runs_from_released_to_the_end_of_travel(self):
+        self.assertEqual(mic.position_from_raw(mic.POSITION_REST), 0)
+        self.assertEqual(mic.position_from_raw(mic.POSITION_FULL), 255)
+        self.assertEqual(mic.position_from_raw(40000), 0)
+        self.assertEqual(mic.position_from_raw(20000), 255)
+
+    def test_small_position_noise_sends_nothing(self):
+        state = settled()
+        state.set_position(mic.POSITION_REST - 20)  # about 2 of 255
+        self.assertEqual(drain(state), [])
+
+    def test_position_change_sends_the_state(self):
+        state = settled()
+        state.set_position((mic.POSITION_REST + mic.POSITION_FULL) // 2)
+        messages = drain(state)
+        self.assertEqual(len(messages), mic.STATE_REPEATS)
+        self.assertEqual(messages[0]["position"], 127)
+
+    def test_knob_reports_whether_the_level_changed(self):
+        state = settled()
+        self.assertFalse(state.set_knob(256))
+        self.assertTrue(state.set_knob(65535))
+        self.assertEqual(drain(state)[0]["knob"], 255)
+
+    def test_knob_sets_the_voice_level(self):
+        self.assertEqual(mic.voice_level(0), 0.0)
+        self.assertAlmostEqual(mic.voice_level(255), 1.0)
+        self.assertAlmostEqual(mic.voice_level(128), 10 ** (-40 * 127 / 255 / 20))
+
+
+if __name__ == "__main__":
+    unittest.main()
