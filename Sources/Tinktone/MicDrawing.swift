@@ -4,14 +4,17 @@ import SwiftUI
 /// and Slot labels become buttons when given an action.
 struct MicDrawing: View {
   enum Part: Hashable { case mode, slot, execute, handle, lineOut }
-  /// The mode: 0 for mode A, 1 for mode B, nil in mode off.
-  var bank: Int? = 0
+  /// How many mode LEDs are lit, from the top: 0 in mode off, up to 4.
+  var mode = 1
   /// The slot, 0 to 3.
   var slot = 0
   var lit: Set<Part> = []
   var checked: Set<Part> = []
-  /// Whether the handle is held: it then lies against the mic, showing only its edge.
-  var held = false
+  /// How far the handle is squeezed, 0 released to 1 fully squeezed: fully squeezed, it lies
+  /// against the mic, showing only its edge.
+  var squeeze = 0.0
+  /// What VoiceOver says the mic shows, such as its mode and slot.
+  var title = ""
   /// How brightly the handle glows, 0 to 1.
   var glow = 0.0
   var onMode: (() -> Void)?
@@ -19,10 +22,11 @@ struct MicDrawing: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   static let orange = Color(red: 0.98, green: 0.33, blue: 0.055)
   private var orange: Color { Self.orange }
-  /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top: the
-  /// drawing lights the top one for mode A and the top two for mode B, and none with the
+  /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top, none in
   /// mode off.
-  static func modeLEDs(bank: Int?) -> [Bool] { (0..<4).map { led in bank.map { led <= $0 } ?? false } }
+  static func modeLEDs(_ mode: Int) -> [Bool] { (0..<4).map { $0 < mode } }
+  /// The mode LEDs lit for a tone's mode: the top one for mode A, the top two for mode B.
+  static func mode(bank: Int?) -> Int { bank.map { $0 + 1 } ?? 0 }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
   private var spring: Animation {
@@ -67,8 +71,8 @@ struct MicDrawing: View {
       RoundedRectangle(cornerRadius: 7).fill(orange.gradient).frame(width: 48, height: 132)
         .brightness(0.12 * glow)
         .shadow(color: orange.opacity(0.9 * glow), radius: 14 * glow)
-        .rotationEffect(.degrees(held ? 0 : -17)).offset(x: held ? 33 : 14, y: 24)
-        .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.45), value: held)
+        .rotationEffect(.degrees(-17 * (1 - squeeze))).offset(x: 14 + 19 * squeeze, y: 24)
+        .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.3), value: squeeze)
         .accessibilityHidden(true)
       VStack(spacing: 0) {
         Canvas { context, size in
@@ -94,15 +98,13 @@ struct MicDrawing: View {
       ).offset(x: 39, y: 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
-        .accessibilityValue(
-          slotTitle(bank.map { $0 * 4 + slot } ?? modeOff)
-            + (held ? ", handle held" : ""))
+        .accessibilityValue(title + (squeeze > 0 ? ", handle held" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
           ForEach(0..<4, id: \.self) { index in
             Circle().fill(
               row == 0
-                ? (Self.modeLEDs(bank: bank)[index] ? orange : Color(white: 0.25))
+                ? (Self.modeLEDs(mode)[index] ? orange : Color(white: 0.25))
                 : (Self.slotLEDs(slot: slot)[index] ? Color.white : Color(white: 0.25))
             ).frame(width: 8, height: 8)
           }
@@ -134,5 +136,21 @@ struct MicDrawing: View {
       hardware("Slot", .white, .slot, 101, onSlot)
       hardware("Execute", Color(white: 0.72), .execute, 186, nil)
     }.frame(width: 290, height: 280)
+  }
+}
+
+extension MicDrawing {
+  /// The least the handle is drawn squeezed while it is held, so a light squeeze still shows.
+  static let heldSqueeze = 0.25
+
+  /// The mic as the Tinktone firmware reports it: its mode and slot, the buttons held down, and
+  /// the handle, held while the pilot is heard and squeezed as far as its position says.
+  init(live message: MicMessage, pilot: Bool) {
+    let parts: [MicMessage.Control: Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
+    self.init(
+      mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
+      squeeze: pilot ? max(Double(message.position) / 255, Self.heldSqueeze) : 0,
+      title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
+        + ", slot " + String(message.slot))
   }
 }

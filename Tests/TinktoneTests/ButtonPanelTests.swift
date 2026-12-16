@@ -4,9 +4,28 @@ import Testing
 
 @Suite @MainActor struct ButtonPanelTests {
   @Test func modeLEDsFollowTheMic() {
-    #expect(MicDrawing.modeLEDs(bank: 0) == [true, false, false, false])
-    #expect(MicDrawing.modeLEDs(bank: 1) == [true, true, false, false])
-    #expect(MicDrawing.modeLEDs(bank: nil) == [false, false, false, false])
+    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: 0)) == [true, false, false, false])
+    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: 1)) == [true, true, false, false])
+    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: nil)) == [false, false, false, false])
+    #expect(MicDrawing.modeLEDs(4) == [true, true, true, true])
+  }
+
+  @Test func liveDrawingFollowsTheFirmware() throws {
+    // Execute pressed in mode 3, slot 2, with the handle a fifth of the way in.
+    let message = try #require(MicMessage([0x11, 0x02, 0x0B, 0x0C, 51, 0]))
+    let drawing = MicDrawing(live: message, pilot: true)
+    #expect(drawing.mode == 3)
+    #expect(drawing.slot == 1)
+    #expect(drawing.lit == [.execute])
+    #expect(drawing.squeeze == MicDrawing.heldSqueeze)
+    #expect(drawing.title == "Mode 3, slot 2")
+  }
+
+  @Test func liveHandleFollowsThePilotAndPosition() throws {
+    let squeezed = try #require(MicMessage([0x00, 0, 0x00, 0x08, 255, 0]))
+    #expect(MicDrawing(live: squeezed, pilot: true).squeeze == 1)
+    #expect(MicDrawing(live: squeezed, pilot: false).squeeze == 0)
+    #expect(MicDrawing(live: squeezed, pilot: true).title == "Mode off, slot 1")
   }
 
   @Test func slotLEDsFillUpToTheSlot() {

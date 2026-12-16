@@ -24,6 +24,10 @@ final class Controller: ObservableObject {
   @Published var level = 0.0
   /// Whether the mic's handle is held, judged from the input.
   @Published private(set) var handleHeld = false
+  /// The latest message from the Tinktone firmware since listening started, if any.
+  @Published private(set) var micMessage: MicMessage?
+  /// Whether the firmware's pilot is heard: the handle is held.
+  @Published private(set) var pilot = false
   @Published var gain = 0.0
   @Published var adjustable = false
   var adjustingGain = false
@@ -284,6 +288,8 @@ final class Controller: ObservableObject {
     capture = nil
     level = 0
     handleHeld = false
+    micMessage = nil
+    pilot = false
     icon?(false)
     connection = .failure
   }
@@ -295,6 +301,8 @@ final class Controller: ObservableObject {
     syncGain(selected)
     level = 0
     handleHeld = false
+    micMessage = nil
+    pilot = false
     icon?(false)
     guard enabled else {
       connection = .paused
@@ -313,6 +321,13 @@ final class Controller: ObservableObject {
       capture = source
       connection = .connecting
       lastBuffer = Date()
+      source.deliverData = { [weak self, weak source] messages, pilot in
+        DispatchQueue.main.async {
+          guard let self, let source, self.capture === source else { return }
+          if let message = messages.last { self.micMessage = message }
+          if self.pilot != pilot { self.pilot = pilot }
+        }
+      }
       source.deliver = { [weak self, weak source] slot, events, rms, active, held in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
