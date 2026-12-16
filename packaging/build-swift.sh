@@ -10,6 +10,8 @@ sdk="$(xcrun --sdk macosx --show-sdk-version)"
 release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 26.0 -Xlinker "$sdk")
 swift build "${release[@]}"
 bin="$(swift build "${release[@]}" --show-bin-path)"
+# Start from an empty bundle, so files left out of the app don't linger from an earlier build.
+rm -rf "$app"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
 cp packaging/Info.plist "$contents/"
