@@ -45,7 +45,7 @@ touches each code word once.
 | 3 | 2 | Execute button down |
 | 3 | 3 | handle held: squeezed, however little; 0 while it is released |
 | 3 | 7–4 | unused, 0 |
-| 4 | | handle position, 0 released to 255 fully squeezed |
+| 4 | | handle position, smoothed, from 0 to 255 fully squeezed; always 0 while released |
 | 5 | | knob, 0 turned fully down to 255 fully up |
 
 Every message carries the whole state at the moment of its event, so an Execute press says
@@ -58,7 +58,8 @@ which mode and slot it was pressed in.
 - After anything changes (a press, the handle, its position, the knob), the state goes out twice
   on its own after the events.
 - At most 8 messages wait. When more come, the oldest are dropped.
-- While nothing changes, the mic sends no data.
+- While nothing changes, the mic sends no data. The handle position counts only while the handle
+  is held, so the sensor's wobble at rest sends nothing.
 - Mode and Slot work whether the handle is held or released.
 
 ## Receiving
@@ -66,7 +67,8 @@ which mode and slot it was pressed in.
 Tinktone reads the input at 48 kHz. `MicDataReceiver` in `Sources/Tinktone/MicData.swift`
 waits for the lead-in, takes the exact timing from the sync word, and decodes the frame; it
 measures the noise at 13 and 14 kHz every 20 ms to set how strong the data must be. It counts the
-pilot as heard when it is 6 times stronger than that noise. Dictation gets the input at 16 kHz,
+pilot as heard when it is 3 times stronger than that noise and at least a third of its usual
+strength, which it learns as the pilot comes and goes. Dictation gets the input at 16 kHz,
 low-passed first so the pilot and the data stay out of it.
 
 `firmware/tests/data_fixture.py` makes the recording its tests replay from the firmware's own
