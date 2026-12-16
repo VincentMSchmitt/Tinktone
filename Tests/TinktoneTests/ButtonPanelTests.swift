@@ -5,7 +5,7 @@ import Testing
 @Suite @MainActor struct ButtonPanelTests {
   @Test func modeLEDsFollowTheMic() {
     #expect(MicDrawing.modeLEDs(bank: 0) == [true, false, false, false])
-    #expect(MicDrawing.modeLEDs(bank: 1) == [false, true, false, false])
+    #expect(MicDrawing.modeLEDs(bank: 1) == [true, true, false, false])
     #expect(MicDrawing.modeLEDs(bank: nil) == [false, false, false, false])
   }
 

@@ -10,7 +10,7 @@ struct MicDrawing: View {
   var slot = 0
   var lit: Set<Part> = []
   var checked: Set<Part> = []
-  /// Whether the handle is held: it then swings in toward the mic.
+  /// Whether the handle is held: it then lies against the mic, showing only its edge.
   var held = false
   /// How brightly the handle glows, 0 to 1.
   var glow = 0.0
@@ -19,10 +19,10 @@ struct MicDrawing: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   static let orange = Color(red: 0.98, green: 0.33, blue: 0.055)
   private var orange: Color { Self.orange }
-  /// Which of the four mode LEDs are lit. The mic lights the 1st or 3rd for mode A and the 2nd
-  /// or 4th for mode B; Tinktone can't tell them apart, so the drawing lights the 1st or 2nd.
-  /// With the buttons off no mode LED is lit.
-  static func modeLEDs(bank: Int?) -> [Bool] { (0..<4).map { $0 == bank } }
+  /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top: the
+  /// drawing lights the top one for mode A and the top two for mode B, and none with the
+  /// buttons off.
+  static func modeLEDs(bank: Int?) -> [Bool] { (0..<4).map { led in bank.map { led <= $0 } ?? false } }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
   private var spring: Animation {
@@ -67,8 +67,8 @@ struct MicDrawing: View {
       RoundedRectangle(cornerRadius: 7).fill(orange.gradient).frame(width: 48, height: 132)
         .brightness(0.12 * glow)
         .shadow(color: orange.opacity(0.9 * glow), radius: 14 * glow)
-        .rotationEffect(.degrees(held ? -6 : -17)).offset(x: held ? 20 : 14, y: 24)
-        .animation(spring, value: held)
+        .rotationEffect(.degrees(held ? 0 : -17)).offset(x: held ? 33 : 14, y: 24)
+        .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.45), value: held)
         .accessibilityHidden(true)
       VStack(spacing: 0) {
         Canvas { context, size in

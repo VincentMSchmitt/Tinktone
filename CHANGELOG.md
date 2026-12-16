@@ -38,8 +38,8 @@ All notable changes to Tinktone are recorded here. The format follows
 - Settings → Buttons listens to the mic while it is in front: press Execute
   and it selects the mode and slot the mic played, and lights Execute, and
   Mode or Slot when they changed. With no mode LED it says the buttons are
-  off. While you hold the handle, the drawing's handle swings in and glows
-  as you speak, here and in the setup guide. It replaces Test Button in
+  off. While you hold the handle, the drawing's handle lies against the
+  mic, here and in the setup guide. It replaces Test Button in
   Settings → Privacy.
 
 - Tinktone transcribes as you speak and types only the final text. It
@@ -55,10 +55,10 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Fixed
 
-- The mic in Settings → Buttons shows the LEDs the mic lights: the 1st mode
-  LED for mode A and the 2nd for mode B, and every slot LED up to the
-  selected slot. Before, it showed no LED for mode A, the 1st for mode B, and
-  one slot LED. The setup guide's button step now also shows no mode LED
+- The mic in Settings → Buttons fills its LEDs from the top like the mic:
+  the top mode LED for mode A, the top two for mode B, and every slot LED up
+  to the selected slot. Before, it showed no LED for mode A, the 1st for
+  mode B, and one slot LED. The setup guide's button step now also shows no mode LED
   when the buttons are off.
 
 - A quiet button tone no longer fires its slot twice. When the tone's level
