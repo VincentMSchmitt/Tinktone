@@ -53,8 +53,20 @@ final class Controller: ObservableObject {
     return .listening
   }
   @Published var last = "No input yet"
+  /// The slot (0–7) of the last tone the button test heard.
+  @Published var verifiedSlot: Int?
+  @Published var testPeak = 0.0
+  @Published var testTone: ToneProbe?
   @Published var verifying = false {
-    didSet { if verifying { cancelDictation() } }
+    didSet {
+      capture?.setProbing(verifying)
+      if verifying {
+        cancelDictation()
+        verifiedSlot = nil
+        testPeak = 0
+        testTone = nil
+      }
+    }
   }
   /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
   /// after the first tone.
@@ -247,9 +259,10 @@ final class Controller: ObservableObject {
     do {
       let source = try Capture(config, device: input)
       capture = source
+      source.setProbing(verifying)
       connection = .connecting
       lastBuffer = Date()
-      source.deliver = { [weak self, weak source] slot, events, rms, active in
+      source.deliver = { [weak self, weak source] slot, events, rms, active, probe in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
           if rms < 0 {
@@ -262,9 +275,16 @@ final class Controller: ObservableObject {
           if self.connection != .listening { self.connection = .listening }
           self.level = InputMeter.level(rms: rms, previous: self.level)
           self.icon?(active)
+          if self.verifying, let probe {
+            if rms > self.testPeak { self.testPeak = rms }
+            if probe.frequency != nil, rms > (self.testTone?.rms ?? 0) {
+              self.testTone = probe
+            }
+          }
           if let slot {
             if self.verifying {
-              self.last = "Verified button " + String(slot + 1)
+              self.verifiedSlot = slot
+              self.last = "Verified " + slotTitle(slot)
               if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
             } else {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])

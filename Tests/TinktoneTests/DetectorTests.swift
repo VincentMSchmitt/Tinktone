@@ -44,6 +44,13 @@ func eventText(_ events: [SpeechEvent]) -> String {
 }
 
 @Suite struct DetectorTests {
+  @Test(arguments: [
+    (0, "Mode A · Slot 1"), (3, "Mode A · Slot 4"), (4, "Mode B · Slot 1"), (7, "Mode B · Slot 4"),
+  ])
+  func slotsAreShownByModeAndSlot(slot: Int, title: String) {
+    #expect(slotTitle(slot) == title)
+  }
+
   @Test func recordedTonesFireTheFirstFourSlots() throws {
     #expect(try replay("tones").hits.prefix(4) == [1, 2, 3, 4])
   }

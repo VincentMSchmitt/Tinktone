@@ -34,7 +34,8 @@ _Avoid_: white button, trigger
 
 **Slot**:
 One of the eight numbered places a tone maps to, each with one action.
-Slots 1–4 belong to mode A, slots 5–8 to mode B.
+Slots 1–4 belong to mode A, slots 5–8 to mode B. The app shows a slot
+by its mode and its place in that mode, such as Mode B · Slot 1.
 _Avoid_: button, cue slot
 
 **Mode**:

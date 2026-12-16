@@ -86,7 +86,7 @@ struct MicDrawing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
         .accessibilityValue(
-          (bank == 1 ? "Mode B" : "Mode A") + ", slot " + String(bank * 4 + slot + 1)
+          slotTitle(bank * 4 + slot)
             + (glow > 0.05 ? ", handle squeezed" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
