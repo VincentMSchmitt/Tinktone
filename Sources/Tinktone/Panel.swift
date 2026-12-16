@@ -137,6 +137,13 @@ struct Panel: View {
         Spacer()
         Button("Load Tones…") { model.confirm = true }.disabled(!model.mounted)
       }
+      if let result = model.toneResult {
+        Label(
+          result.text,
+          systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+        ).foregroundStyle(result.ok ? Color.green : Color.orange)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       HStack {
         VStack(alignment: .leading, spacing: 3) {
           if model.verifying {

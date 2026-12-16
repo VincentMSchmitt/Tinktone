@@ -183,10 +183,11 @@ Create `config.json` at TINGDISK root. It **overrides presets and selects which 
 ---
 
 ## Firmware
-- Files: `ep2350_firmware_X_X_X.uf2`. Latest: **1.0.8** (2025-12-05) · 1.0.7 (JSON parsing/regression fixes) · 1.0.5.
-- Update mode: remove lower lid, attach USB-C, **hold the handle and double-click the small button above the USB port**. A disk **`TING BOOT`** appears (contains `INDEX.HTM`, `INFO_UF2.TXT`). Drag the `.uf2` on; **don't release the handle until it restarts**.
+- **Tinktone needs firmware 1.1.2 or newer.** Firmware 1.0.9 to 1.1.1 ignore the tone files that `config.json` lists: the presets apply, but every slot plays the factory sound (horn, claps, bell, bleep). Seen on hardware 2026-12-16: 1.0.9 played only factory sounds, 1.1.2 played all eight tones. TE's 1.1.2 notes: "fix regressions since 1.0.9 parsing user json file".
+- Version: macOS shows it as the USB product name, for example `EP-2350 1.1.2` (`ioreg`, key `kUSBProductString`); in update mode it is `EP-2350 Boot`. The setup guide reads it in the Load the Tones step and warns below 1.1.2.
+- Files: `ep-2350_fx_mic_firmware_X_X_X.uf2` for a mic whose disk is FX MIC DISK, `ep-2350_ting_firmware_X_X_X.uf2` for TINGDISK. Latest: **1.1.2** (2026-09-07) · 1.0.8 (2025-12-05) · 1.0.7 (JSON parsing/regression fixes) · 1.0.5.
+- Update mode: remove lower lid, attach USB-C, **hold the handle and double-click the small button above the USB port**. A single click turns the mic off. A disk **`FX MIC BOOT`** (or **`TING BOOT`**) appears (contains `INDEX.HTM`, `INFO_UF2.TXT`). Drag the `.uf2` there, not onto the mic disk, which is too small; **don't release the handle until it restarts**.
 - Download: https://teenage.engineering/downloads/ep-2350
-- ⚠️ JSON loading changed across 1.0.5→1.0.7 — confirm firmware before relying on config behavior.
 
 ---
 

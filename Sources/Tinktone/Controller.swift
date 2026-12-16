@@ -210,6 +210,8 @@ final class Controller: ObservableObject {
     let connected = MicDisk.connected()
     if connected != micDisk {
       confirm = false
+      // Ejecting after a load keeps its result; the next mic disk that appears clears it.
+      if connected != nil { toneResult = nil }
       micDisk = connected
     }
     let inputs = Capture.inputs
@@ -395,8 +397,11 @@ final class Controller: ObservableObject {
             .joined(separator: "\t") + "\n").utf8))
     } catch { last = error.localizedDescription }
   }
+  /// The outcome of the last Load Tones, shown in the Mic section until a mic disk appears again.
+  @Published var toneResult: (ok: Bool, text: String)?
   @discardableResult func installTones() -> Bool {
     let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
+    defer { toneResult = (last == Self.tonesCopied, last) }
     do {
       guard let disk = micDisk, disk == MicDisk.connected() else {
         throw Failure("Connect one Ting mic over USB-C and try again.")
@@ -404,7 +409,7 @@ final class Controller: ObservableObject {
       guard let root = Bundle.main.resourceURL else { throw Failure("Missing tone files") }
       try ToneInstaller.install(
         from: root.appendingPathComponent("ting-config"), to: disk.url, backup: backup)
-      last = "Copied · eject and restart the mic"
+      last = Self.tonesCopied
       return true
     } catch {
       last = error.localizedDescription
@@ -414,6 +419,7 @@ final class Controller: ObservableObject {
 }
 
 extension Controller {
+  static let tonesCopied = "Tones copied. Eject the mic’s disk to load them."
   func mapping(_ slot: Int) -> String { mappings[String(slot + 1)] ?? defaults[slot] }
   func assign(_ action: String, to slot: Int) {
     cancelRecording()
