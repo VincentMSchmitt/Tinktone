@@ -177,8 +177,9 @@ def apply_voice(state):
 
 state = mic_state.Mic()
 state.set_knob(knob.value)
-state.set_position(position.value)
+# The handle first, so a handle held at power-on doesn't teach the wrong rest position.
 read_handle(state)
+state.set_position(position.value)
 codec.dac_soft_mute = False
 codec.dac_volume = DAC_VOLUME_DB
 apply_voice(state)

@@ -60,6 +60,8 @@ which mode and slot it was pressed in.
 - At most 8 messages wait. When more come, the oldest are dropped.
 - While nothing changes, the mic sends no data. The handle position counts only while the handle
   is held, so the sensor's wobble at rest sends nothing.
+- The handle position counts from where the handle rests, which the mic learns while the handle
+  is released. Until it sees the handle squeezed further, 255 is the board file's span below that.
 - Mode and Slot work whether the handle is held or released.
 
 ## Receiving
