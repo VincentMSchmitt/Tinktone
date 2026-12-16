@@ -14,7 +14,7 @@ pull-up.
 | GP1 | `BUTTON_BOTTOM` | Execute button | False while pressed |
 | GP20 | `HANDLE_OUT` | Held | True while the handle is held, False when released |
 | GP19 | `HANDLE_IN` | Fully squeezed | False while the handle is fully squeezed |
-| GP28 | `HANDLE_POSITION`, `A2` | Handle position | Analog: about 32370 released, 29850 fully squeezed |
+| GP28 | `HANDLE_POSITION`, `A2` | Handle position | Analog, lower the further it is squeezed: about 32370 released and 29850 fully squeezed by the board file, about 31900 released on our mic. The firmware learns where it rests |
 | GP29 | `VOLUME`, `A3` | Knob | Analog: 0–3.3 V over its turn, higher clockwise |
 | GP16, GP24, GP18, GP17 | `LED_RED1`–`LED_RED4` | Mode LEDs | On when high, top to bottom |
 | GP0, GP6, GP4, GP5 | `LED_WHITE1`–`LED_WHITE4` | Slot LEDs | On when high, top to bottom |

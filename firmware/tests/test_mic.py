@@ -119,10 +119,11 @@ class MessageTests(unittest.TestCase):
 
 class ReadingTests(unittest.TestCase):
     def test_position_runs_from_released_to_the_end_of_travel(self):
-        self.assertEqual(mic.position_from_raw(mic.POSITION_REST), 0)
-        self.assertEqual(mic.position_from_raw(mic.POSITION_FULL), 255)
-        self.assertEqual(mic.position_from_raw(40000), 0)
-        self.assertEqual(mic.position_from_raw(20000), 255)
+        self.assertEqual(mic.position_from_raw(31900, 31900, 2520), 0)
+        self.assertEqual(mic.position_from_raw(30640, 31900, 2520), 127)
+        self.assertEqual(mic.position_from_raw(29380, 31900, 2520), 255)
+        self.assertEqual(mic.position_from_raw(40000, 31900, 2520), 0)
+        self.assertEqual(mic.position_from_raw(20000, 31900, 2520), 255)
 
     def test_small_position_noise_sends_nothing(self):
         state = settled()
@@ -178,6 +179,41 @@ class ReadingTests(unittest.TestCase):
         state.set_position(mic.POSITION_FULL)
         self.assertEqual(state.position, 0)
         self.assertEqual(drain(state)[-1]["position"], 0)
+
+    def test_the_position_counts_from_where_the_released_handle_rests(self):
+        # This mic rests near 31900, well below the board file's 32370.
+        state = settled()
+        state.set_position(31900)
+        state.set_handle(True)
+        for _ in range(300):
+            state.set_position(31900 - 20)
+        self.assertEqual(state.position, 0)
+        for _ in range(300):
+            state.set_position(31900 - 1260)
+        self.assertAlmostEqual(state.position, 127, delta=mic.POSITION_DEADBAND)
+
+    def test_the_rest_position_holds_while_the_released_sensor_wobbles(self):
+        state = settled()
+        for raw in self.wobble(31900):
+            state.set_position(raw)
+        state.set_handle(True)
+        for _ in range(300):
+            state.set_position(31900 - 20)
+        self.assertEqual(state.position, 0)
+
+    def test_squeezing_further_than_expected_widens_the_range(self):
+        state = settled()
+        state.set_position(31900)
+        state.set_handle(True)
+        for _ in range(300):
+            state.set_position(31900 - 3000)
+        self.assertEqual(state.position, 255)
+        state.set_handle(False)
+        state.set_position(31900)
+        state.set_handle(True)
+        for _ in range(300):
+            state.set_position(31900 - 1500)
+        self.assertAlmostEqual(state.position, 127, delta=mic.POSITION_DEADBAND)
 
     def test_knob_reports_whether_the_level_changed(self):
         state = settled()
