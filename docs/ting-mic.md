@@ -1,6 +1,6 @@
 # The Ting mic
 
-Hardware reference for the Teenage Engineering EP-2350 "Ting" as Tinktone uses it: a voice and button input device for AI coding agents. Why the buttons are tones is recorded in [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md).
+Hardware reference for the Teenage Engineering EP-2350 "Ting" as Tinktone uses it: a voice and button input device for AI coding agents. Why the buttons are tones is recorded in [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md). What each pin of its chip does is in [The mic's pins](mic-pins.md).
 Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with TE web docs. USB disk and file layout verified 2026-12-16.
 
 ---
