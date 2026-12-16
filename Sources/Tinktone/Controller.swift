@@ -70,7 +70,23 @@ final class Controller: ObservableObject {
   }
   /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
   /// after the first tone.
-  var heardTone: ((Int) -> Void)?
+  private(set) var heardTone: ((Int) -> Void)?
+  /// Who set `heardTone`, such as the setup guide or the Buttons tab.
+  private var listener: String?
+  /// Sends each tone to `hear` instead of firing its action, until `listener` stops listening.
+  /// A later listener takes over from an earlier one.
+  func listen(_ listener: String, _ hear: @escaping (Int) -> Void) {
+    self.listener = listener
+    heardTone = hear
+    verifying = true
+  }
+  /// Ends listening, unless another listener has taken over.
+  func stopListening(_ listener: String) {
+    guard self.listener == listener else { return }
+    self.listener = nil
+    heardTone = nil
+    verifying = false
+  }
   /// Gets each dictation instead of the app in front, so the setup guide can show it.
   var previewDictation: ((Result<String, Error>) -> Void)? {
     didSet { cancelDictation() }
@@ -78,7 +94,49 @@ final class Controller: ObservableObject {
   /// Opens the setup guide.
   var showSetup: (() -> Void)?
   @Published var confirm = false
-  @Published var selectedSlot = 0
+  @Published var selectedSlot = 0 {
+    didSet { buttonsOffShown = false }
+  }
+  /// Whether the Buttons tab shows the mic with its buttons off, after it heard such a tone.
+  @Published private(set) var buttonsOffShown = false
+  /// The parts of the mic the Buttons tab lights for a moment after it heard a tone.
+  @Published private(set) var pressed = Set<MicDrawing.Part>()
+  /// The Buttons tab listens to the mic while it is shown and its window is in front.
+  var buttonsTabShown = false {
+    didSet { listenOnButtonsTab() }
+  }
+  var buttonsTabActive = false {
+    didSet { listenOnButtonsTab() }
+  }
+  private func listenOnButtonsTab() {
+    if buttonsTabShown && buttonsTabActive {
+      if listener != "Buttons tab" { listen("Buttons tab") { [weak self] in self?.show($0) } }
+    } else {
+      stopListening("Buttons tab")
+    }
+  }
+  /// Shows a tone the Buttons tab heard (a slot 0–7, or `buttonsOff`): selects its slot, and
+  /// lights and returns the parts of the mic pressed to play it. Execute plays every tone; Mode
+  /// and Slot count when the tone's mode or slot differs from the one shown. A tone with the
+  /// buttons off tells no slot, so it keeps the slot shown.
+  @discardableResult func show(_ tone: Int) -> Set<MicDrawing.Part> {
+    var parts: Set<MicDrawing.Part> = [.execute]
+    if tone == buttonsOff {
+      if !buttonsOffShown { parts.insert(.mode) }
+      buttonsOffShown = true
+    } else {
+      if buttonsOffShown || tone / 4 != selectedSlot / 4 { parts.insert(.mode) }
+      if tone % 4 != selectedSlot % 4 { parts.insert(.slot) }
+      cancelRecording()
+      selectedSlot = tone
+    }
+    pressed = parts
+    AccessibilityNotification.Announcement(slotTitle(tone)).post()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+      if self?.pressed == parts { self?.pressed = [] }
+    }
+    return parts
+  }
   @Published var recordingSlot: Int?
   var keyMonitor: Any?
   var capture: Capture? {

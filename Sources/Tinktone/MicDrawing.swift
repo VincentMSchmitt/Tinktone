@@ -4,8 +4,8 @@ import SwiftUI
 /// and Slot labels become buttons when given an action.
 struct MicDrawing: View {
   enum Part: Hashable { case mode, slot, execute, handle, lineOut }
-  /// The lit mode LED: 0 for mode A (no LED), 1 for mode B.
-  var bank = 0
+  /// The mode: 0 for mode A, 1 for mode B, nil when the buttons are off.
+  var bank: Int? = 0
   /// The lit slot LED, 0 to 3.
   var slot = 0
   var lit: Set<Part> = []
@@ -17,6 +17,10 @@ struct MicDrawing: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   static let orange = Color(red: 0.98, green: 0.33, blue: 0.055)
   private var orange: Color { Self.orange }
+  /// Which of the four mode LEDs are lit. The mic lights the 1st or 3rd for mode A and the 2nd
+  /// or 4th for mode B; Tinktone can't tell them apart, so the drawing lights the 1st or 2nd.
+  /// With the buttons off no mode LED is lit.
+  static func modeLEDs(bank: Int?) -> [Bool] { (0..<4).map { $0 == bank } }
   private var spring: Animation {
     reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.45)
   }
@@ -86,14 +90,14 @@ struct MicDrawing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
         .accessibilityValue(
-          slotTitle(bank * 4 + slot)
+          slotTitle(bank.map { $0 * 4 + slot } ?? buttonsOff)
             + (glow > 0.05 ? ", handle squeezed" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
           ForEach(0..<4, id: \.self) { index in
             Circle().fill(
               row == 0
-                ? (bank == 1 && index == 0 ? orange : Color(white: 0.25))
+                ? (Self.modeLEDs(bank: bank)[index] ? orange : Color(white: 0.25))
                 : (index == slot ? Color.white : Color(white: 0.25))
             ).frame(width: 8, height: 8)
           }

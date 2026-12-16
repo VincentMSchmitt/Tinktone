@@ -150,8 +150,7 @@ final class Setup: ObservableObject {
     case .level:
       levelWatcher = model.$level.sink { [weak self] in self?.level.hear($0) }
     case .buttons:
-      model.verifying = true
-      model.heardTone = { [weak self] in self?.hear($0) }
+      model.listen("setup guide") { [weak self] in self?.hear($0) }
     case .accessibility where !AXIsProcessTrusted():
       timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
         guard let self, AXIsProcessTrusted() else { return }
@@ -183,8 +182,7 @@ final class Setup: ObservableObject {
     timer = nil
     levelWatcher = nil
     if step == .buttons {
-      model.verifying = false
-      model.heardTone = nil
+      model.stopListening("setup guide")
     }
     if step == .trial { model.previewDictation = nil }
   }

@@ -1,12 +1,29 @@
 import SwiftUI
 
+/// The Buttons tab. While it is in front, it listens to the mic: each tone selects the mode and
+/// slot that played it and lights the parts of the drawing that were pressed, instead of firing
+/// the slot's action.
 struct ButtonPanel: View {
   @ObservedObject var model: Controller
+  @Environment(\.appearsActive) private var appearsActive
   private var slot: Int { model.selectedSlot }
   private var bank: Int { slot / 4 }
   private func select(_ index: Int) {
     model.cancelRecording()
     model.selectedSlot = index
+  }
+  @ViewBuilder private var hint: some View {
+    if model.connection != .listening {
+      Label("Not listening to the mic · " + model.connection.rawValue, systemImage: "waveform.slash")
+    } else if model.buttonsOffShown {
+      Label(
+        "No mode LED is lit, so the mic’s buttons are off. Press Mode to turn them on.",
+        systemImage: "speaker.slash.fill")
+    } else {
+      Label(
+        "Press Execute on the mic to show its mode and slot here. While this tab is in front, "
+          + "the mic sends no shortcuts or dictation.", systemImage: "waveform")
+    }
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
@@ -16,7 +33,9 @@ struct ButtonPanel: View {
       }.labelsHidden().pickerStyle(.segmented).frame(width: 210).frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         MicDrawing(
-          bank: bank, slot: slot % 4, onMode: { select((slot + 4) % 8) },
+          bank: model.buttonsOffShown ? nil : bank, slot: slot % 4, lit: model.pressed,
+          // From buttons off, the mic's Mode button turns on mode A.
+          onMode: { select(model.buttonsOffShown ? slot % 4 : (slot + 4) % 8) },
           onSlot: { select(bank * 4 + (slot + 1) % 4) })
         GroupBox {
           VStack(spacing: 9) {
@@ -90,8 +109,14 @@ struct ButtonPanel: View {
           }.padding(.vertical, 8)
         }
       }
-    }.padding(24).onDisappear {
+      hint.font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }.padding(24).onAppear {
+      model.buttonsTabShown = true
+    }.onDisappear {
+      model.buttonsTabShown = false
       model.cancelRecording()
+    }.onChange(of: appearsActive, initial: true) { _, active in
+      model.buttonsTabActive = active
     }
   }
 }

@@ -35,9 +35,10 @@ All notable changes to Tinktone are recorded here. The format follows
   With no mode LED lit, the buttons are off: Tinktone sends nothing, and
   dictation works as usual. The tone files are new; old files on the mic
   make mode A and B sound wrong.
-- Test Button in Settings → Privacy shows the mode and slot it heard, such
-  as Mode B · Slot 1, instead of a button number from 1 to 8. With no mode
-  LED it shows Buttons off.
+- Settings → Buttons listens to the mic while it is in front: press Execute
+  and it selects the mode and slot the mic played, and lights Execute, and
+  Mode or Slot when they changed. With no mode LED it says the buttons are
+  off. It replaces Test Button in Settings → Privacy.
 
 - Tinktone transcribes as you speak and types only the final text. It
   retains quiet syllables and pauses and silences detected button tones.
@@ -51,6 +52,10 @@ All notable changes to Tinktone are recorded here. The format follows
   there, and grant Microphone and Accessibility again.
 
 ### Fixed
+
+- The mic in Settings → Buttons shows the mode LEDs the mic lights: the 1st
+  for mode A and the 2nd for mode B. Before, it showed no LED for mode A and
+  the 1st for mode B.
 
 - A quiet button tone no longer fires its slot twice. When the tone's level
   dipped for a moment, Tinktone counted the rest of it as a second press
