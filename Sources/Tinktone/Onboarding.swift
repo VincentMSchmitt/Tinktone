@@ -5,32 +5,20 @@ import SwiftUI
 
 /// The steps of the setup guide, in order.
 enum SetupStep: Int, CaseIterable {
-  case welcome, connect, microphone, level, tones, buttons, language, accessibility, trial, done
+  case welcome, connect, microphone, level, buttons, language, accessibility, trial, done
   /// Steps that need the mic at hand can be skipped.
-  var skippable: Bool { [.connect, .level, .tones, .buttons, .trial].contains(self) }
+  var skippable: Bool { [.connect, .level, .buttons, .trial].contains(self) }
 }
 
-/// Which mic buttons the button test has proved. The mic plays a tone only for Execute, so a
-/// tone proves Execute, a tone of another slot proves Slot, and one of the other mode proves Mode.
+/// Which mic buttons the button test has proved: each press the mic reports proves its button.
 struct ButtonTest {
-  private(set) var heard = [Int]()
-  var proved: Set<MicDrawing.Part> {
-    var parts = Set<MicDrawing.Part>()
-    if !heard.isEmpty { parts.insert(.execute) }
-    if Set(heard.map { $0 % 4 }).count > 1 { parts.insert(.slot) }
-    if Set(heard.map { $0 / 4 }).count > 1 { parts.insert(.mode) }
-    return parts
-  }
+  private(set) var proved = Set<MicDrawing.Part>()
   var passed: Bool { proved.count == 3 }
-  /// Records a tone and returns the buttons pressed to play it.
-  @discardableResult mutating func hear(_ slot: Int) -> Set<MicDrawing.Part> {
-    var pressed: Set<MicDrawing.Part> = [.execute]
-    if let last = heard.last {
-      if last % 4 != slot % 4 { pressed.insert(.slot) }
-      if last / 4 != slot / 4 { pressed.insert(.mode) }
+  mutating func hear(_ message: MicMessage) {
+    let parts: [MicMessage.Control: MicDrawing.Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
+    if message.kind == .press, let control = message.control, let part = parts[control] {
+      proved.insert(part)
     }
-    heard.append(slot)
-    return pressed
   }
 }
 
@@ -52,11 +40,7 @@ final class Setup: ObservableObject {
   @Published private(set) var step = SetupStep.welcome
   @Published private(set) var back = false
   @Published private(set) var buttons = ButtonTest()
-  @Published private(set) var pressed = Set<MicDrawing.Part>()
-  /// Whether the last tone on the button step had no mode LED, so the mic was in mode off.
-  @Published private(set) var heardModeOff = false
   @Published private(set) var level = LevelCheck()
-  @Published private(set) var tonesInstalled = false
   @Published private(set) var transcript = ""
   @Published private(set) var problem = ""
   @Published private(set) var welcomeLit: MicDrawing.Part?
@@ -85,7 +69,7 @@ final class Setup: ObservableObject {
       model.$mic.map { _ in }.eraseToAnyPublisher(),
       model.$access.map { _ in }.eraseToAnyPublisher(),
       model.$speechLanguages.map { _ in }.eraseToAnyPublisher(),
-      model.$micDisk.map { _ in }.eraseToAnyPublisher(),
+      model.$micMessage.map { _ in }.eraseToAnyPublisher(),
       model.$login.map { _ in }.eraseToAnyPublisher(),
       model.$gain.map { _ in }.eraseToAnyPublisher(),
       model.$adjustable.map { _ in }.eraseToAnyPublisher(),
@@ -103,16 +87,12 @@ final class Setup: ObservableObject {
     case .connect: return model.devices.contains(model.device)
     case .microphone: return model.mic
     case .level: return level.passed
-    case .tones: return tonesInstalled && !firmwareOutdated
     case .buttons: return buttons.passed
     case .language: return model.speechReady
     case .accessibility: return model.access
     case .trial: return !transcript.isEmpty
     }
   }
-  /// True when the connected mic's firmware is known to play its factory sounds instead of the
-  /// tones. An unreadable version doesn't count, so it never blocks the guide.
-  var firmwareOutdated: Bool { model.micDisk?.firmware.map { !$0.playsTones } ?? false }
   func forward() {
     guard let next = SetupStep(rawValue: step.rawValue + 1) else {
       close()
@@ -152,7 +132,7 @@ final class Setup: ObservableObject {
     case .level:
       levelWatcher = model.$level.sink { [weak self] in self?.level.hear($0) }
     case .buttons:
-      model.listen("setup guide") { [weak self] in self?.hear($0) }
+      model.listen("setup guide") { [weak self] in self?.buttons.hear($0) }
     case .accessibility where !AXIsProcessTrusted():
       timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
         guard let self, AXIsProcessTrusted() else { return }
@@ -203,26 +183,6 @@ final class Setup: ObservableObject {
     if let input = Self.newInput(inputs, since: baseline) { model.set("device_name", input) }
     baseline.formUnion(inputs)
   }
-  private func hear(_ slot: Int) {
-    // "Mode off" proves no button; it means the mic has no mode LED lit.
-    guard slot != modeOff else {
-      problem = "No mode LED is lit, so the mic is in mode off. Press Mode, then Execute."
-      heardModeOff = true
-      return
-    }
-    problem = ""
-    heardModeOff = false
-    let parts = buttons.hear(slot)
-    pressed = parts
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-      if self?.pressed == parts { self?.pressed = [] }
-    }
-  }
-
-  func installTones() {
-    tonesInstalled = model.installTones()
-    problem = tonesInstalled ? "" : model.last
-  }
   func allowMicrophone() {
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined else {
       return openPrivacySettings("Microphone")
@@ -237,9 +197,6 @@ final class Setup: ObservableObject {
     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
   }
 }
-
-/// Teenage Engineering's firmware downloads for the EP-2350.
-let firmwareDownloads = URL(string: "https://teenage.engineering/downloads/ep-2350")!
 
 /// A status line whose circle turns into a checkmark when its condition is met.
 struct StatusLine: View {
@@ -294,20 +251,21 @@ struct SetupView: View {
     }
   }
   private func drawing(held: Bool, glow: Double) -> some View {
-    let heard = setup.buttons.heard.last ?? 0
-    let bank = step != .buttons ? 0 : setup.heardModeOff ? nil : heard / 4
-    let slot = step == .buttons ? heard % 4 : 0
-    return MicDrawing(
-      mode: MicDrawing.mode(bank: bank),
-      slot: slot,
+    var drawing = MicDrawing(
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })
-        : step == .connect ? [.lineOut] : step == .buttons ? setup.pressed : [],
-      checked: step == .buttons ? setup.buttons.proved : [],
+        : step == .connect ? [.lineOut] : [],
       squeeze: held ? 1 : 0,
-      title: slotTitle(bank.map { $0 * 4 + slot } ?? modeOff),
+      title: slotTitle(0),
       glow: glow
     )
+    // On the button step the drawing follows the mic.
+    if step == .buttons, let message = model.micMessage {
+      drawing = MicDrawing(live: message, held: held)
+      drawing.glow = glow
+    }
+    if step == .buttons { drawing.checked = setup.buttons.proved }
+    return drawing
     .opacity(setup.appeared ? 1 : 0)
     .scaleEffect(setup.appeared || reduceMotion ? 1 : 0.94)
     .animation(.easeOut(duration: 0.6), value: setup.appeared)
@@ -325,9 +283,10 @@ struct SetupView: View {
     }
   }
   private var nextButton: String {
-    let proved = setup.buttons.proved
-    if proved.isEmpty { return "Waiting for a tone…" }
-    return "Now press " + (proved.contains(.slot) ? "Mode" : "Slot") + ", then Execute."
+    guard model.micMessage != nil else { return "Waiting for the mic’s Tinktone firmware…" }
+    let names: [(MicDrawing.Part, String)] = [(.mode, "Mode"), (.slot, "Slot"), (.execute, "Execute")]
+    let left = names.filter { !setup.buttons.proved.contains($0.0) }.map(\.1)
+    return "Now press " + ListFormatter.localizedString(byJoining: left) + "."
   }
   /// What the capture is doing, when it is not listening.
   private var listening: String? {
@@ -340,7 +299,6 @@ struct SetupView: View {
     case .connect: return "Connect the Mic"
     case .microphone: return "Allow Microphone Access"
     case .level: return "Check the Level"
-    case .tones: return "Load the Tones"
     case .buttons: return "Test the Buttons"
     case .language: return "Choose a Language"
     case .accessibility: return "Allow Accessibility"
@@ -355,14 +313,11 @@ struct SetupView: View {
         "Squeeze the handle and talk to type in any app. Press the mic’s buttons to send keys."
     case .connect: return "The mic sends its sound through a USB audio adapter."
     case .microphone:
-      return "Tinktone listens to the mic to hear your speech and the button tones."
+      return "Tinktone listens to the mic to hear your speech and its buttons."
     case .level:
       return "Squeeze the handle and say a few words. Aim for the middle of the meter."
-    case .tones:
-      return "Tinktone hears the mic’s buttons as short tones. Put them on the mic once."
     case .buttons:
-      return
-        "Press Execute. Then press Slot and Execute. Then press Mode and Execute. No keys are sent."
+      return "Press Mode, Slot and Execute on the mic. No keys are sent."
     case .language: return "Choose a language installed on this Mac for speech recognition."
     case .accessibility:
       return "Tinktone needs Accessibility access to type your dictation and send keys."
@@ -415,38 +370,6 @@ struct SetupView: View {
       StatusLine(
         done: setup.level.passed,
         text: setup.level.passed ? "Your voice comes through clearly" : listening ?? "Listening…")
-    case .tones:
-      if !model.mounted {
-        numbered(["Connect the mic to your Mac with USB-C.", "Wait for the mic’s disk to appear."])
-      }
-      StatusLine(
-        done: model.mounted, text: model.connectedDiskLabel ?? "Waiting for the mic’s disk…")
-      if let firmware = model.micDisk?.firmware {
-        if firmware.playsTones {
-          StatusLine(done: true, text: "Firmware " + firmware.description)
-        } else {
-          Label(
-            "Firmware " + firmware.description + " · update to " + MicFirmware.minimum.description
-              + " or newer",
-            systemImage: "exclamationmark.triangle.fill"
-          ).symbolRenderingMode(.multicolor)
-          Text(
-            "This firmware plays the mic’s own sounds instead of the tones. Hold the handle, double-click the button above USB-C, and drag the new firmware onto the BOOT disk."
-          ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          Link("Download Firmware", destination: firmwareDownloads)
-        }
-      }
-      if setup.tonesInstalled {
-        StatusLine(done: true, text: "Tones installed")
-        Text("Eject the mic’s disk, then turn the mic off and on again.")
-          .fixedSize(horizontal: false, vertical: true)
-      } else {
-        Button("Back Up and Install", action: setup.installTones).disabled(!model.mounted)
-        if !setup.firmwareOutdated {
-          Button("My mic already has the Tinktone tones", action: setup.forward)
-            .buttonStyle(.link)
-        }
-      }
     case .buttons:
       StatusLine(
         done: setup.buttons.passed,
@@ -517,7 +440,7 @@ struct SetupView: View {
       HStack {
         if step != .welcome { Button("Back", action: setup.backward) }
         Spacer()
-        if step.skippable && step != .tones && !setup.isComplete(step) {
+        if step.skippable && !setup.isComplete(step) {
           Button("Skip", action: setup.forward)
         }
         Button(step == .done ? "Finish" : "Continue", action: setup.forward)

@@ -130,22 +130,6 @@ struct Panel: View {
       }
     }
   }
-  var hardware: some View {
-    Section("Mic · EP-2350") {
-      HStack {
-        Text(model.connectedDiskLabel ?? "Connect USB-C to load tones")
-        Spacer()
-        Button("Load Tones…") { model.confirm = true }.disabled(!model.mounted)
-      }
-      if let result = model.toneResult {
-        Label(
-          result.text,
-          systemImage: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-        ).foregroundStyle(result.ok ? Color.green : Color.orange)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-    }
-  }
   var service: some View {
     Section {
       HStack(alignment: .top, spacing: 12) {
@@ -306,7 +290,6 @@ struct Panel: View {
               return true
             }
           }
-          hardware
           permissions
         }.formStyle(.grouped).toggleStyle(.switch)
       } else {
@@ -319,8 +302,6 @@ struct Panel: View {
           }
         }.formStyle(.grouped).toggleStyle(.switch)
       }
-    }.confirmationDialog(
-      "Back up and replace the mic's configuration and four tone files?", isPresented: $model.confirm
-    ) { Button("Back up and install") { model.installTones() } }
+    }
   }
 }

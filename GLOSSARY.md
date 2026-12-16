@@ -32,13 +32,8 @@ The handle squeezed all the way in, as far as it goes. A held handle need
 not be fully squeezed. Fully squeezing the handle switches the mic on.
 _Avoid_: fully in, handle in, seated
 
-**Tone**:
-A short pure sine played by the mic from one of its sample slots, which
-Tinktone hears as a button press.
-_Avoid_: cue, beep, sample
-
 **Mode button**:
-The mic's orange button; in Tinktone it switches between mode A and mode B.
+The mic's orange button; it moves to the next mode, and after mode 4 to mode off.
 _Avoid_: orange button, preset button
 
 **Slot button**:
@@ -47,7 +42,7 @@ current mode.
 _Avoid_: green button, selector
 
 **Execute button**:
-The mic's white button; it plays the selected slot's tone.
+The mic's white button; Tinktone sends the action of the slot it is pressed in.
 _Avoid_: white button, trigger
 
 **Mode LEDs**:
@@ -65,23 +60,24 @@ sets the voice level only.
 _Avoid_: volume, trim pot, pot
 
 **Slot**:
-One of the eight numbered places a tone maps to, each with one action.
-Slots 1–4 belong to mode A, slots 5–8 to mode B. The app shows a slot
-by its mode and its place in that mode, such as Mode B · Slot 1.
+One of the four places in each mode, each with one action, so sixteen in
+all. The app shows a slot by its mode and its place in that mode, such as
+Mode 2, slot 1.
 _Avoid_: button, cue slot
 
 **Mode**:
-The group of four slots that the mode button selects: the 1st or 3rd mode
-LED is mode A, the 2nd or 4th is mode B, which plays the tones higher.
+The group of four slots that the mode button selects, 1 to 4. The mode
+LEDs fill up from the top to the mode: one LED for mode 1, all four for
+mode 4.
 _Avoid_: bank, page, preset
 
 **Mode off**:
-The mic with no mode LED lit. It plays its tones lower than mode A, and
-Tinktone sends nothing for them; dictation works as usual.
+The mic with no mode LED lit. Execute sends nothing; dictation works as
+usual.
 _Avoid_: mute, disabled mode, buttons off
 
 **Action**:
-What Tinktone does when a slot's tone is heard: a keystroke, a key
+What Tinktone does when Execute is pressed in a slot: a keystroke, a key
 combination or a macro.
 _Avoid_: command, binding
 
@@ -103,13 +99,14 @@ An app that never receives dictation or actions from Tinktone.
 _Avoid_: blocked app, deny list
 
 **Mic disk**:
-The disk the mic shows on the Mac over USB-C, where its `config.json` and
-tone files live. It can appear as FX MIC DISK or TINGDISK.
+The disk the mic shows on the Mac over USB-C, where its firmware's files
+live. With the Tinktone firmware it is CIRCUITPY; with the stock firmware
+it can appear as FX MIC DISK or TINGDISK.
 _Avoid_: mic storage, USB drive
 
 **Stock firmware**:
-The firmware Teenage Engineering ships on the mic. It plays tones, which
-Tinktone hears as button presses.
+The firmware Teenage Engineering ships on the mic. Tinktone doesn't work
+with it.
 _Avoid_: factory firmware, original firmware
 
 **Tinktone firmware**:

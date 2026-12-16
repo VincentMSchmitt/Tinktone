@@ -10,11 +10,11 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   private var downsampler = Downsampler()
   private var receiver = MicDataReceiver()
   private var pilot = false
-  /// Gets each block's tone, speech events, RMS, whether speech is on, and whether the handle
-  /// is held. An RMS below 0 means the input's format is unsupported.
-  var deliver: ((Int?, [SpeechEvent], Double, Bool, Bool) -> Void)?
+  /// Gets each block's speech events, RMS and whether speech is on. An RMS below 0 means the
+  /// input's format is unsupported.
+  var deliver: (([SpeechEvent], Double, Bool) -> Void)?
   /// Gets the new messages from the Tinktone firmware and whether its pilot is heard, whenever
-  /// either changes. Nothing is decoded while it is nil.
+  /// either changes.
   var deliverData: (([MicMessage], Bool) -> Void)?
   static var inputs: [AVCaptureDevice] {
     AVCaptureDevice.DiscoverySession(
@@ -45,7 +45,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       let format = buffer.formatDescription?.audioStreamBasicDescription,
       format.mSampleRate == Double(MicData.rate), format.mBytesPerFrame == 2, format.mChannelsPerFrame == 1
     else {
-      deliver?(nil, [], -1, false, false)
+      deliver?([], -1, false)
       return
     }
     guard data.dataLength > 0, data.dataLength % 2 == 0 else { return }
@@ -55,19 +55,17 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
     }
     guard status == 0 else { return }
-    if let deliverData {
-      let messages = receiver.process(chunk)
-      if !messages.isEmpty || receiver.pilot != pilot {
-        pilot = receiver.pilot
-        deliverData(messages, pilot)
-      }
+    let messages = receiver.process(chunk)
+    if !messages.isEmpty || receiver.pilot != pilot {
+      pilot = receiver.pilot
+      deliverData?(messages, pilot)
     }
     samples += downsampler.process(chunk)
     while samples.count >= 800 {
       let block = Array(samples.prefix(800))
-      let (slot, events, rms) = detector.process(block)
+      let (events, rms) = detector.process(block)
       samples.removeFirst(800)
-      deliver?(slot, events, rms, detector.isSpeaking, detector.handleHeld)
+      deliver?(events, rms, detector.isSpeaking)
     }
   }
 }

@@ -4,8 +4,7 @@ CircuitPython 11 firmware for the mic ([ADR 8](../docs/adr/0008-send-the-mic-con
 It sends every press, the handle and the knob as data above the voice on the line-out;
 [the mic's data protocol](../docs/mic-data-protocol.md) describes the signal.
 
-Tinktone doesn't read the data yet: with this firmware on the mic, Tinktone hears no tones and
-the buttons do nothing. Flash it only to work on the firmware.
+Tinktone works only with this firmware on the mic.
 
 | File | What it does |
 |---|---|
@@ -16,8 +15,7 @@ the buttons do nothing. Flash it only to work on the firmware.
 
 ## Put it on the mic
 
-Flashing erases the mic disk: the tone files and `config.json` (the repository has both in
-`ting-config/`).
+Flashing erases the mic disk and the files on it.
 
 1. Download Teenage Engineering's firmware 1.1.2 from
    <https://teenage.engineering/downloads/ep-2350>, unzip it and keep the `.uf2` file: it
@@ -42,4 +40,5 @@ The serial console (`screen /dev/tty.usbmodem*`) prints `overflow` when the audi
 ## Restore the stock firmware
 
 Repeat steps 4–5, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
-restart. Then load the tones again with Tinktone's Load Tones.
+restart. This hasn't been tried with this mic yet, and Tinktone doesn't work with the stock
+firmware.
