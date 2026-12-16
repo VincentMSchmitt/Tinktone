@@ -13,10 +13,11 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
 2. Allow Microphone access.
 3. Squeeze the handle and speak until the level meter shows your voice
    clearly. Adjust the input volume if needed.
-4. Load the tones. Connect the mic over USB-C, wait for TINGDISK and click
-   Back Up and Install. Tinktone backs up the files it replaces under
-   `~/.tinktone/backup-…`. Eject TINGDISK and restart the mic. If the mic
-   already has the Tinktone tones, skip this step.
+4. Load the tones. Connect the mic over USB-C and wait for its disk name
+   (for example, FX MIC DISK or TINGDISK). Click Back Up and Install.
+   Tinktone backs up the files it replaces under `~/.tinktone/backup-…`.
+   Eject the mic’s disk and restart the mic. If the mic already has the
+   Tinktone tones, skip this step.
 5. Test the buttons. Press Execute, then Slot and Execute, then Mode and
    Execute. Each button lights up on the drawing when its tone is heard. No
    keys are sent during the test.

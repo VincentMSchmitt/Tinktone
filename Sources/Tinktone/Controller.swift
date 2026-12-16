@@ -2,7 +2,6 @@ import AVFoundation
 import Speech
 import SwiftUI
 
-let disk = URL(fileURLWithPath: "/Volumes/TINGDISK")
 let loginLabel = "io.github.vincentmschmitt.tinktone"
 let loginFile = home.appendingPathComponent("Library/LaunchAgents/" + loginLabel + ".plist")
 
@@ -18,7 +17,9 @@ final class Controller: ObservableObject {
   @Published var mic = false
   @Published var access = false
   @Published var speechLanguages: [String]?
-  @Published var mounted = false
+  @Published var micDisk: MicDisk?
+  var mounted: Bool { micDisk != nil }
+  var connectedDiskLabel: String? { micDisk.map { $0.name + " connected" } }
   @Published var login = fm.fileExists(atPath: loginFile.path)
   @Published var level = 0.0
   @Published var gain = 0.0
@@ -194,7 +195,11 @@ final class Controller: ObservableObject {
     let was = mic
     mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     access = AXIsProcessTrusted()
-    mounted = fm.fileExists(atPath: disk.path)
+    let connected = MicDisk.connected()
+    if connected != micDisk {
+      confirm = false
+      micDisk = connected
+    }
     let inputs = Capture.inputs
     devices = inputs.map { $0.localizedName }
     if was != mic || old.contains(device) != devices.contains(device) || connection == .starting {
@@ -372,27 +377,13 @@ final class Controller: ObservableObject {
   }
   @discardableResult func installTones() -> Bool {
     let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
-    let files = ["config.json"] + (1...4).map { "samples/" + String($0) + ".wav" }
     do {
-      guard mounted, fm.fileExists(atPath: disk.path), let root = Bundle.main.resourceURL else {
-        throw Failure("Connect TINGDISK")
+      guard let disk = micDisk, disk == MicDisk.connected() else {
+        throw Failure("Connect one Ting mic over USB-C and try again.")
       }
-      try fm.createDirectory(
-        at: backup.appendingPathComponent("samples"), withIntermediateDirectories: true)
-      for name in files {
-        let url = disk.appendingPathComponent(name)
-        if fm.fileExists(atPath: url.path) {
-          try fm.copyItem(at: url, to: backup.appendingPathComponent(name))
-        }
-      }
-      try fm.createDirectory(
-        at: disk.appendingPathComponent("samples"), withIntermediateDirectories: true)
-      for name in files {
-        let data = try Data(contentsOf: root.appendingPathComponent("ting-config/" + name))
-        let url = disk.appendingPathComponent(name)
-        try data.write(to: url)
-        guard try Data(contentsOf: url) == data else { throw Failure("Verification failed") }
-      }
+      guard let root = Bundle.main.resourceURL else { throw Failure("Missing tone files") }
+      try ToneInstaller.install(
+        from: root.appendingPathComponent("ting-config"), to: disk.url, backup: backup)
       last = "Copied · eject and restart the mic"
       return true
     } catch {

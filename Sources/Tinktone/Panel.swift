@@ -133,7 +133,7 @@ struct Panel: View {
   var hardware: some View {
     Section("Mic · EP-2350") {
       HStack {
-        Text(model.mounted ? "TINGDISK connected" : "Connect USB-C to load tones")
+        Text(model.connectedDiskLabel ?? "Connect USB-C to load tones")
         Spacer()
         Button("Load Tones…") { model.confirm = true }.disabled(!model.mounted)
       }

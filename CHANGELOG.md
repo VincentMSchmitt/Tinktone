@@ -40,6 +40,10 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Fixed
 
+- Load Tones recognizes the EP-2350 over USB even when its disk is named
+  FX MIC DISK. The four WAV files now go to the disk root, matching
+  the paths in the mic’s configuration.
+
 - Each Settings tab is now as tall as its content, and the window resizes
   when you switch tabs or a tab's content changes. General was far too tall
   before.

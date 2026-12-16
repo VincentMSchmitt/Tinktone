@@ -1,13 +1,13 @@
 # The Ting mic
 
 Hardware reference for the Teenage Engineering EP-2350 "Ting" as Tinktone uses it: a voice and button input device for AI coding agents. Why the buttons are tones is recorded in [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md).
-Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with TE web docs. Last verified: 2026-06-27.
+Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with TE web docs. USB disk and file layout verified 2026-12-16.
 
 ---
 
 ## TL;DR
 
-1. **The mic is NOT a USB audio interface.** Its USB-C port only does **power + file management** (mounts as a disk; on this Mac it appears as `/Volumes/TINGDISK`). Audio does **not** travel over USB.
+1. **The mic is NOT a USB audio interface.** Its USB-C port only does **power + file management** (mounts as a disk; for example, `/Volumes/FX MIC DISK` or `/Volumes/TINGDISK`). Audio does **not** travel over USB.
 2. **Audio reaches the Mac via the analog line-out → Ugreen USB adapter.** A C-Media adapter shows up in macOS as **`USB Audio Device`** (1 input channel, 48 kHz).
 3. **The buttons send NO data to the computer.** Orange/green/white buttons + the handle are *purely on-device* — no HID, MIDI, or keyboard. There is no data channel for button state.
    - ⇒ "press a button to approve (send Enter)" **cannot be wired directly.** It must be **inferred from the audio stream**: assign a button a distinct tone via `config.json` sample, detect that tone in the capture, synthesize the keystroke. See [ADR 1](adr/0001-detect-mic-buttons-as-audio-tones.md).
@@ -65,9 +65,17 @@ Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with 
    └──────────────────┘          └──────────────┘
 ```
 
-- **Edit config/samples:** USB-C + power on → `/Volumes/TINGDISK` mounts. Then **restart unit** to apply.
+- **Edit config/samples:** USB-C + power on → the mic disk mounts. Then **restart unit** to apply.
 - **Capture voice:** read the `USB Audio Device` input (the Ugreen). Mic only passes audio while handle is pushed.
 - Both cables can be connected at once (USB-C for power/files, line-out→Ugreen for audio).
+
+### USB disk identification
+
+Firmware 1.0.9 mounts as FX MIC DISK on the tested EP-2350. Tinktone
+checks the USB hardware identity and requires one writable mic disk.
+The disk name can vary. The installer copies `config.json` and `1.wav`
+through `4.wav` to the root, matching the paths in the configuration.
+Factory files such as `4_.wav` and older `samples/` folders are left alone.
 
 ### Verified (2026-06-27)
 - `/Volumes/TINGDISK` mounts when powered on. Default contents: `1_.wav` (factory sample), `readme.pdf`, `System Volume Information/`. **No `config.json` by default — you create it.**

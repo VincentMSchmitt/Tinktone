@@ -83,7 +83,7 @@ final class Setup: ObservableObject {
       model.$mic.map { _ in }.eraseToAnyPublisher(),
       model.$access.map { _ in }.eraseToAnyPublisher(),
       model.$speechLanguages.map { _ in }.eraseToAnyPublisher(),
-      model.$mounted.map { _ in }.eraseToAnyPublisher(),
+      model.$micDisk.map { _ in }.eraseToAnyPublisher(),
       model.$login.map { _ in }.eraseToAnyPublisher(),
       model.$gain.map { _ in }.eraseToAnyPublisher(),
       model.$adjustable.map { _ in }.eraseToAnyPublisher(),
@@ -396,12 +396,12 @@ struct SetupView: View {
         done: setup.level.passed,
         text: setup.level.passed ? "Your voice comes through clearly" : listening ?? "Listening…")
     case .tones:
-      numbered(["Connect the mic to your Mac with USB-C.", "Wait for TINGDISK to appear."])
+      numbered(["Connect the mic to your Mac with USB-C.", "Wait for the mic’s disk to appear."])
       StatusLine(
-        done: model.mounted, text: model.mounted ? "TINGDISK connected" : "Waiting for TINGDISK…")
+        done: model.mounted, text: model.connectedDiskLabel ?? "Waiting for the mic’s disk…")
       if setup.tonesInstalled {
         StatusLine(done: true, text: "Tones installed")
-        Text("Eject TINGDISK, then turn the mic off and on again.")
+        Text("Eject the mic’s disk, then turn the mic off and on again.")
           .fixedSize(horizontal: false, vertical: true)
       } else {
         Button("Back Up and Install", action: setup.installTones).disabled(!model.mounted)
