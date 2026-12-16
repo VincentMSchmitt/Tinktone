@@ -12,7 +12,7 @@ the buttons do nothing. Flash it only to work on the firmware.
 | `code.py` | Runs on the mic: audio, pins and LEDs. |
 | `mic.py` | Mode, slot, LEDs, voice level and which message goes next, without the hardware. |
 | `protocol.py` | The message and frame format. |
-| `tests/` | `make test-firmware` runs them with the Mac's Python 3. |
+| `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
 
 ## Put it on the mic
 
