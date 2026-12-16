@@ -17,8 +17,16 @@ import Testing
     #expect(drawing.mode == 3)
     #expect(drawing.slot == 1)
     #expect(drawing.lit == [.execute])
-    #expect(drawing.squeeze == MicDrawing.heldSqueeze)
+    #expect(drawing.squeeze == 0.2)
     #expect(drawing.title == "Mode 3, slot 2")
+  }
+
+  @Test func lightlyHeldHandleIsDrawnWhereItIs() throws {
+    let lightly = try #require(MicMessage([0x00, 0, 0x01, 0x08, 0, 0]))
+    let drawing = MicDrawing(live: lightly, held: true)
+    #expect(drawing.squeeze == 0)
+    #expect(drawing.held)
+    #expect(!MicDrawing(live: lightly, held: false).held)
   }
 
   @Test func liveHandleFollowsThePilotAndPosition() throws {

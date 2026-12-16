@@ -10,6 +10,8 @@ struct MicDrawing: View {
   var slot = 0
   var lit: Set<Part> = []
   var checked: Set<Part> = []
+  /// Whether the handle is held, however little it is squeezed.
+  var held = false
   /// How far the handle is squeezed, 0 released to 1 fully squeezed: fully squeezed, it lies
   /// against the mic, showing only its edge.
   var squeeze = 0.0
@@ -96,7 +98,7 @@ struct MicDrawing: View {
       ).offset(x: 39, y: 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
-        .accessibilityValue(title + (squeeze > 0 ? ", handle held" : ""))
+        .accessibilityValue(title + (held ? ", handle held" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
           ForEach(0..<4, id: \.self) { index in
@@ -138,16 +140,13 @@ struct MicDrawing: View {
 }
 
 extension MicDrawing {
-  /// The least the handle is drawn squeezed while it is held, so a light squeeze still shows.
-  static let heldSqueeze = 0.25
-
   /// The mic as the Tinktone firmware reports it: its mode and slot, the buttons held down, and
   /// the handle, held while the pilot is heard and squeezed as far as its position says.
   init(live message: MicMessage, held: Bool) {
     let parts: [MicMessage.Control: Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
     self.init(
       mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
-      squeeze: held ? max(Double(message.position) / 255, Self.heldSqueeze) : 0,
+      held: held, squeeze: held ? Double(message.position) / 255 : 0,
       title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
         + ", slot " + String(message.slot))
   }

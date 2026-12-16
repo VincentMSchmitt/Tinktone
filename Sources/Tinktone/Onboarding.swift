@@ -255,7 +255,7 @@ struct SetupView: View {
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })
         : step == .connect ? [.lineOut] : [],
-      squeeze: held ? 1 : 0,
+      held: held, squeeze: held ? 1 : 0,
       title: slotTitle(0),
       glow: glow
     )
