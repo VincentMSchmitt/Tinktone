@@ -4,8 +4,8 @@ import Testing
 
 @testable import Tinktone
 
-/// Feeds a recorded fixture through a fresh detector in 50 ms blocks and returns the speech it
-/// passed on.
+/// Feeds a recorded fixture through a fresh detector in 50 ms blocks, with the handle held
+/// throughout, and returns the speech it passed on.
 func replay(_ name: String) throws -> [[Int16]] {
   let url = try #require(
     Bundle.module.url(forResource: name, withExtension: "wav", subdirectory: "Fixtures"))
@@ -17,7 +17,7 @@ func replay(_ name: String) throws -> [[Int16]] {
     try file.read(into: block, frameCount: 800)
     let channel = try #require(block.int16ChannelData)
     let samples = Array(UnsafeBufferPointer(start: channel[0], count: 800))
-    let (events, _) = detector.process(samples)
+    let (events, _) = detector.process(samples, held: true)
     for event in events {
       switch event {
       case .start(let samples), .audio(let samples): clips.append(samples)
@@ -29,6 +29,7 @@ func replay(_ name: String) throws -> [[Int16]] {
 }
 
 let silence = [Int16](repeating: 0, count: 800)
+let voiced = [Int16](repeating: 2000, count: 800)
 
 func eventText(_ events: [SpeechEvent]) -> String {
   events.map {
@@ -56,49 +57,75 @@ func eventText(_ events: [SpeechEvent]) -> String {
     #expect(defaults.count == 16)
   }
 
-  @Test func recordedSpeechProducesStreamingSpeechEvents() throws {
+  @Test func recordedSpeechStreamsWhileTheHandleIsHeld() throws {
     #expect(try replay("speech").flatMap { $0 }.count > 80000)
   }
 
-  @Test func speechKeepsQuietBlocksAndFinishesAfterConfiguredHangover() {
+  @Test func nothingIsDictatedWhileTheHandleIsReleased() {
     var detector = Detector([:])
-    let voiced = [Int16](repeating: 2000, count: 800)
-    #expect(eventText(detector.process(voiced).0) == "start")
-    for _ in 0..<7 { _ = detector.process(voiced) }
-    #expect(eventText(detector.process(silence).0) == "audio")
-    for _ in 0..<14 { #expect(eventText(detector.process(silence).0) == "audio") }
-    #expect(eventText(detector.process(silence).0) == "audio,finish")
+    for _ in 0..<40 { #expect(detector.process(voiced, held: false).0.isEmpty) }
     #expect(!detector.isSpeaking)
   }
 
-  @Test func minimumDurationUsesVoicedSamplesPrecisely() {
-    var detector = Detector(["min_utterance_ms": 400.0, "vad_hangover_ms": 50.0])
-    _ = detector.process([Int16](repeating: 2000, count: 6399))
-    #expect(eventText(detector.process([Int16](repeating: 2000, count: 1)).0) == "audio")
-    #expect(eventText(detector.process([Int16](repeating: 0, count: 800)).0) == "audio,finish")
+  @Test func pausesDontEndADictationWhileTheHandleIsHeld() {
+    var detector = Detector([:])
+    #expect(eventText(detector.process(voiced, held: true).0) == "start")
+    for _ in 0..<9 { _ = detector.process(voiced, held: true) }
+    for _ in 0..<60 { #expect(eventText(detector.process(silence, held: true).0) == "audio") }
+    #expect(detector.isSpeaking)
+  }
 
-    var short = Detector(["min_utterance_ms": 400.0, "vad_hangover_ms": 50.0])
-    _ = short.process([Int16](repeating: 2000, count: 6399))
-    #expect(eventText(short.process([Int16](repeating: 0, count: 800)).0) == "audio,discard")
+  @Test func releasingTheHandleEndsTheDictationAfter100Ms() {
+    var detector = Detector([:])
+    for _ in 0..<10 { _ = detector.process(voiced, held: true) }
+    #expect(eventText(detector.process(silence, held: false).0) == "audio")
+    #expect(eventText(detector.process(silence, held: false).0) == "audio,finish")
+    #expect(!detector.isSpeaking)
+  }
+
+  @Test func oneMissedPilotBlockDoesntSplitADictation() {
+    var detector = Detector([:])
+    for _ in 0..<10 { _ = detector.process(voiced, held: true) }
+    #expect(eventText(detector.process(voiced, held: false).0) == "audio")
+    #expect(eventText(detector.process(voiced, held: true).0) == "audio")
+    #expect(eventText(detector.process(voiced, held: false).0) == "audio")
+    #expect(detector.isSpeaking)
+  }
+
+  @Test func aSqueezeWithoutSpeechIsDiscarded() {
+    var detector = Detector([:])
+    #expect(eventText(detector.process(silence, held: true).0) == "start")
+    for _ in 0..<20 { _ = detector.process(silence, held: true) }
+    _ = detector.process(silence, held: false)
+    #expect(eventText(detector.process(silence, held: false).0) == "audio,discard")
+  }
+
+  @Test func minimumDurationUsesVoicedSamplesPrecisely() {
+    let release = [Int16](repeating: 0, count: 1600)
+    var detector = Detector([:])
+    _ = detector.process([Int16](repeating: 2000, count: 6399), held: true)
+    #expect(eventText(detector.process([Int16](repeating: 2000, count: 1), held: true).0) == "audio")
+    #expect(eventText(detector.process(release, held: false).0) == "audio,finish")
+
+    var short = Detector([:])
+    _ = short.process([Int16](repeating: 2000, count: 6399), held: true)
+    #expect(eventText(short.process(release, held: false).0) == "audio,discard")
   }
 
   @Test func preRollIsBounded() {
     var detector = Detector([:])
-    for _ in 0..<8 { _ = detector.process([Int16](repeating: 100, count: 800)) }
-    let (start, _) = detector.process([Int16](repeating: 2000, count: 800))
+    for _ in 0..<8 { _ = detector.process([Int16](repeating: 100, count: 800), held: false) }
+    let (start, _) = detector.process(voiced, held: true)
     guard case .start(let samples)? = start.first else { Issue.record("expected start event"); return }
     #expect(samples.count == 4800)
     #expect(samples.prefix(4000).allSatisfy { $0 == 100 })
     #expect(samples.suffix(800).allSatisfy { $0 == 2000 })
   }
 
-  @Test func maximumUtteranceIsCappedBySamples() {
+  @Test func longDictationIsSplitAndGoesOnWhileHeld() {
     var detector = Detector(["max_utterance_ms": 100.0, "min_utterance_ms": 10.0])
-    let (first, _) = detector.process([Int16](repeating: 2000, count: 800))
-    #expect(eventText(first) == "start")
-    let (end, _) = detector.process([Int16](repeating: 2000, count: 800))
-    #expect(eventText(end) == "audio,finish")
-    #expect(!detector.isSpeaking)
+    #expect(eventText(detector.process(voiced, held: true).0) == "start")
+    #expect(eventText(detector.process(voiced, held: true).0) == "audio,finish")
+    #expect(eventText(detector.process(voiced, held: true).0) == "start")
   }
-
 }

@@ -3,12 +3,7 @@ import AVFoundation
 final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let session = AVCaptureSession()
   let queue = DispatchQueue(label: "Tinktone audio")
-  var samples = [Int16]()
-  var detector: Detector
-  /// The input comes at 48 kHz, so the data of the Tinktone firmware arrives; the detector and
-  /// dictation get it at 16 kHz.
-  private var downsampler = Downsampler()
-  private var receiver = MicDataReceiver()
+  private var pipeline: InputPipeline
   private var pilot = false
   /// Gets each block's speech events, RMS and whether speech is on. An RMS below 0 means the
   /// input's format is unsupported.
@@ -22,7 +17,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     ).devices
   }
   init(_ config: Config, device: AVCaptureDevice) throws {
-    detector = Detector(config)
+    pipeline = InputPipeline(Detector(config))
     super.init()
     let input = try AVCaptureDeviceInput(device: device)
     let output = AVCaptureAudioDataOutput()
@@ -55,18 +50,40 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
     }
     guard status == 0 else { return }
-    let messages = receiver.process(chunk)
-    if !messages.isEmpty || receiver.pilot != pilot {
-      pilot = receiver.pilot
+    let (messages, blocks) = pipeline.process(chunk)
+    if !messages.isEmpty || pipeline.pilot != pilot {
+      pilot = pipeline.pilot
       deliverData?(messages, pilot)
     }
+    for block in blocks { deliver?(block.events, block.rms, block.speaking) }
+  }
+}
+
+/// What the 48 kHz input gives: the firmware's messages and whether its pilot is heard, and for
+/// every 50 ms block at 16 kHz the speech events, RMS and whether a dictation is open. The
+/// dictation follows the pilot (ADR 9).
+struct InputPipeline {
+  struct Block {
+    let events: [SpeechEvent]
+    let rms: Double
+    let speaking: Bool
+  }
+  private var detector: Detector
+  private var downsampler = Downsampler()
+  private var receiver = MicDataReceiver()
+  private var samples = [Int16]()
+  var pilot: Bool { receiver.pilot }
+  init(_ detector: Detector) { self.detector = detector }
+  mutating func process(_ chunk: [Int16]) -> (messages: [MicMessage], blocks: [Block]) {
+    let messages = receiver.process(chunk)
     samples += downsampler.process(chunk)
+    var blocks = [Block]()
     while samples.count >= 800 {
-      let block = Array(samples.prefix(800))
-      let (events, rms) = detector.process(block)
+      let (events, rms) = detector.process(Array(samples.prefix(800)), held: receiver.pilot)
       samples.removeFirst(800)
-      deliver?(events, rms, detector.isSpeaking)
+      blocks.append(Block(events: events, rms: rms, speaking: detector.isSpeaking))
     }
+    return (messages, blocks)
   }
 }
 struct Failure: LocalizedError {
