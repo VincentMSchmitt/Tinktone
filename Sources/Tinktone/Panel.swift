@@ -156,8 +156,13 @@ struct Panel: View {
               Text(peak + " · No clear tone yet").font(.callout)
             }
           } else if let slot = model.verifiedSlot {
-            Label("Verified " + slotTitle(slot), systemImage: "checkmark.circle.fill")
-              .foregroundStyle(.green)
+            if slot == buttonsOff {
+              Label(testResult(slot), systemImage: "speaker.slash.fill")
+                .foregroundStyle(.secondary)
+            } else {
+              Label(testResult(slot), systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            }
           } else {
             Text("After restarting the mic, test a tone")
           }

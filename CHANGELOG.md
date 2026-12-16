@@ -30,8 +30,14 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- **Breaking:** Load the tones again. Each press of the mic's Mode button
+  now switches between mode A (1st or 3rd mode LED) and mode B (2nd or 4th).
+  With no mode LED lit, the buttons are off: Tinktone sends nothing, and
+  dictation works as usual. The tone files are new; old files on the mic
+  make mode A and B sound wrong.
 - Test Button in Settings → Privacy shows the mode and slot it heard, such
-  as Mode B · Slot 1, instead of a button number from 1 to 8.
+  as Mode B · Slot 1, instead of a button number from 1 to 8. With no mode
+  LED it shows Buttons off.
 
 - Tinktone transcribes as you speak and types only the final text. It
   retains quiet syllables and pauses and silences detected button tones.
