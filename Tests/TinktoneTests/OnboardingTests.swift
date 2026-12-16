@@ -108,6 +108,14 @@ import Testing
     #expect(model.heardTone == nil)
   }
 
+  @Test func loadTonesShowsWhyItFailed() {
+    let model = Controller(settings: [:])
+    #expect(model.toneResult == nil)
+    #expect(!model.installTones())
+    #expect(model.toneResult?.ok == false)
+    #expect(model.toneResult?.text == "Connect one Ting mic over USB-C and try again.")
+  }
+
   @Test func trialShowsTheDictationAndLetsGoWhenClosed() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)

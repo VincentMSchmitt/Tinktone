@@ -40,6 +40,9 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Fixed
 
+- Load Tones shows in Settings → Privacy whether the tones were copied, or
+  why not. Before, the result appeared only in the menu bar status.
+
 - Load Tones recognizes the EP-2350 over USB even when its disk is named
   FX MIC DISK. The four WAV files now go to the disk root, matching
   the paths in the mic’s configuration.
