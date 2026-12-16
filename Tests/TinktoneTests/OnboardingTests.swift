@@ -130,17 +130,17 @@ import Testing
     #expect(model.toneResult?.text == "Connect one Ting mic over USB-C and try again.")
   }
 
-  @Test func buttonStepExplainsButtonsOff() {
+  @Test func buttonStepExplainsModeOff() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)
     while setup.step != .buttons { setup.forward() }
-    model.heardTone?(buttonsOff)
+    model.heardTone?(modeOff)
     #expect(setup.buttons.heard.isEmpty)
     #expect(setup.problem.contains("Press Mode"))
-    #expect(setup.heardButtonsOff)
+    #expect(setup.heardModeOff)
     model.heardTone?(0)
     #expect(setup.problem.isEmpty)
-    #expect(!setup.heardButtonsOff)
+    #expect(!setup.heardModeOff)
     #expect(setup.buttons.heard == [0])
   }
 

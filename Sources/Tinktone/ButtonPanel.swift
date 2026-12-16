@@ -15,9 +15,9 @@ struct ButtonPanel: View {
   @ViewBuilder private var hint: some View {
     if model.connection != .listening {
       Label("Not listening to the mic · " + model.connection.rawValue, systemImage: "waveform.slash")
-    } else if model.buttonsOffShown {
+    } else if model.modeOffShown {
       Label(
-        "No mode LED is lit, so the mic’s buttons are off. Press Mode to turn them on.",
+        "No mode LED is lit, so the mic is in mode off. Press Mode to turn on mode A.",
         systemImage: "speaker.slash.fill")
     } else {
       Label(
@@ -33,10 +33,10 @@ struct ButtonPanel: View {
       }.labelsHidden().pickerStyle(.segmented).frame(width: 210).frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         MicDrawing(
-          bank: model.buttonsOffShown ? nil : bank, slot: slot % 4, lit: model.pressed,
+          bank: model.modeOffShown ? nil : bank, slot: slot % 4, lit: model.pressed,
           held: model.handleHeld,
-          // From buttons off, the mic's Mode button turns on mode A.
-          onMode: { select(model.buttonsOffShown ? slot % 4 : (slot + 4) % 8) },
+          // From mode off, the mic's Mode button turns on mode A.
+          onMode: { select(model.modeOffShown ? slot % 4 : (slot + 4) % 8) },
           onSlot: { select(bank * 4 + (slot + 1) % 4) })
         GroupBox {
           VStack(spacing: 9) {

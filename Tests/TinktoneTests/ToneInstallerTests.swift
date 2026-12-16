@@ -98,7 +98,7 @@ import Testing
     }
   }
 
-  /// The shipped files are the "buttons off" tones, and the presets raise them to exactly the
+  /// The shipped files are the "mode off" tones, and the presets raise them to exactly the
   /// mode A and mode B tones the detector listens for.
   @Test func shippedTonesBecomeModeAAndModeBThroughThePresets() throws {
     let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -118,7 +118,7 @@ import Testing
       let samples = data[start...].withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
       let block = Array(samples[3000..<3800])
       var detector = Detector([:])
-      #expect(detector.process(block).0 == buttonsOff)
+      #expect(detector.process(block).0 == modeOff)
       let played = try #require(ToneProbe.measure(block).frequency)
       let a = Double(frequencies[number - 1]), b = Double(frequencies[number + 3])
       #expect(abs(played * pow(2, modeA / 12) - a) < 5)

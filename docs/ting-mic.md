@@ -41,12 +41,12 @@ Authoritative source: the on-device `readme.pdf` (TINGDISK), cross-checked with 
 > **Tinktone uses the mode button to switch modes.** The mode button has five positions: no
 > LED ("no effect") and the four mode LEDs, which hold the presets `pos` 0–3 of `config.json`.
 > With no effect the mic plays the tone files unchanged. Tinktone's files are three semitones
-> below mode A, and Tinktone hears them as **buttons off**: no key is sent, and dictation goes
+> below mode A, and Tinktone hears them as **mode off**: no key is sent, and dictation goes
 > on. `ting-config/config.json` ships a `SAMPLE`-only preset for each LED, alternating:
 >
 > | Mode LED | Preset pitch | Tones (slots 1–4) |
 > |---|---|---|
-> | none | no effect | 1261, 1934, 2607, 3279 Hz: buttons off |
+> | none | no effect | 1261, 1934, 2607, 3279 Hz: mode off |
 > | 1st, 3rd | +3 | 1500, 2300, 3100, 3900 Hz: **mode A** |
 > | 2nd, 4th | +13.5 | 2751, 4218, 5685, 7153 Hz: **mode B** |
 >

@@ -43,10 +43,10 @@ The group of four slots that the mode button selects: the 1st or 3rd mode
 LED is mode A, the 2nd or 4th is mode B, which plays the tones higher.
 _Avoid_: bank, page, preset
 
-**Buttons off**:
+**Mode off**:
 The mic with no mode LED lit. It plays its tones lower than mode A, and
 Tinktone sends nothing for them; dictation works as usual.
-_Avoid_: mute, disabled mode
+_Avoid_: mute, disabled mode, buttons off
 
 **Action**:
 What Tinktone does when a slot's tone is heard: a keystroke, a key

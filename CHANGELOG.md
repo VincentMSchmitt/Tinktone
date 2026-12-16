@@ -30,15 +30,17 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- The mic with no mode LED lit is now called mode off, in Settings → Buttons,
+  the setup guide and the docs. Before, Tinktone said its buttons were off.
 - **Breaking:** Load the tones again. Each press of the mic's Mode button
   now switches between mode A (1st or 3rd mode LED) and mode B (2nd or 4th).
-  With no mode LED lit, the buttons are off: Tinktone sends nothing, and
+  With no mode LED lit, the mic is in mode off: Tinktone sends nothing, and
   dictation works as usual. The tone files are new; old files on the mic
   make mode A and B sound wrong.
 - Settings → Buttons listens to the mic while it is in front: press Execute
   and it selects the mode and slot the mic played, and lights Execute, and
-  Mode or Slot when they changed. With no mode LED it says the buttons are
-  off. While you hold the handle, the drawing's handle lies against the
+  Mode or Slot when they changed. With no mode LED it says the mic is in
+  mode off. While you hold the handle, the drawing's handle lies against the
   mic, here and in the setup guide. It replaces Test Button in
   Settings → Privacy.
 
@@ -59,7 +61,7 @@ All notable changes to Tinktone are recorded here. The format follows
   the top mode LED for mode A, the top two for mode B, and every slot LED up
   to the selected slot. Before, it showed no LED for mode A, the 1st for
   mode B, and one slot LED. The setup guide's button step now also shows no mode LED
-  when the buttons are off.
+  in mode off.
 
 - A quiet button tone no longer fires its slot twice. When the tone's level
   dipped for a moment, Tinktone counted the rest of it as a second press

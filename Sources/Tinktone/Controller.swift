@@ -87,10 +87,10 @@ final class Controller: ObservableObject {
   var showSetup: (() -> Void)?
   @Published var confirm = false
   @Published var selectedSlot = 0 {
-    didSet { buttonsOffShown = false }
+    didSet { modeOffShown = false }
   }
-  /// Whether the Buttons tab shows the mic with its buttons off, after it heard such a tone.
-  @Published private(set) var buttonsOffShown = false
+  /// Whether the Buttons tab shows the mic in mode off, after it heard such a tone.
+  @Published private(set) var modeOffShown = false
   /// The parts of the mic the Buttons tab lights for a moment after it heard a tone.
   @Published private(set) var pressed = Set<MicDrawing.Part>()
   /// The Buttons tab listens to the mic while it is shown and its window is in front.
@@ -107,17 +107,17 @@ final class Controller: ObservableObject {
       stopListening("Buttons tab")
     }
   }
-  /// Shows a tone the Buttons tab heard (a slot 0–7, or `buttonsOff`): selects its slot, and
+  /// Shows a tone the Buttons tab heard (a slot 0–7, or `modeOff`): selects its slot, and
   /// lights and returns the parts of the mic pressed to play it. Execute plays every tone; Mode
   /// and Slot count when the tone's mode or slot differs from the one shown. A tone with the
-  /// buttons off tells no slot, so it keeps the slot shown.
+  /// mode off tells no slot, so it keeps the slot shown.
   @discardableResult func show(_ tone: Int) -> Set<MicDrawing.Part> {
     var parts: Set<MicDrawing.Part> = [.execute]
-    if tone == buttonsOff {
-      if !buttonsOffShown { parts.insert(.mode) }
-      buttonsOffShown = true
+    if tone == modeOff {
+      if !modeOffShown { parts.insert(.mode) }
+      modeOffShown = true
     } else {
-      if buttonsOffShown || tone / 4 != selectedSlot / 4 { parts.insert(.mode) }
+      if modeOffShown || tone / 4 != selectedSlot / 4 { parts.insert(.mode) }
       if tone % 4 != selectedSlot % 4 { parts.insert(.slot) }
       cancelRecording()
       selectedSlot = tone
@@ -331,7 +331,7 @@ final class Controller: ObservableObject {
             if self.verifying {
               self.last = testResult(slot)
               if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
-            } else if slot != buttonsOff {
+            } else if slot != modeOff {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
             }
           }
