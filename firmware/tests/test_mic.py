@@ -145,7 +145,10 @@ class ReadingTests(unittest.TestCase):
     def test_knob_sets_the_voice_level(self):
         self.assertEqual(mic.voice_level(0), 0.0)
         self.assertAlmostEqual(mic.voice_level(255), 1.0)
-        self.assertAlmostEqual(mic.voice_level(128), 10 ** (-40 * 127 / 255 / 20))
+        self.assertAlmostEqual(mic.voice_level(255), 1.0)
+        # The knob at 120 made the voice -21 dB with the old curve, too quiet to dictate.
+        self.assertGreater(mic.voice_level(120), 10 ** (-7 / 20))
+        self.assertLess(mic.voice_level(60), mic.voice_level(120))
 
 
 if __name__ == "__main__":

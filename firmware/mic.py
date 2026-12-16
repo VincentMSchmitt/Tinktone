@@ -20,8 +20,8 @@ POSITION_FULL = 29850
 POSITION_DEADBAND = 4
 KNOB_DEADBAND = 3
 
-# The knob sets the voice level from VOICE_MIN_DB to 0 dB, and turned fully down it mutes it.
-VOICE_MIN_DB = -40
+# The knob sets the voice level in proportion to how far it is turned, so halfway is about
+# -6 dB. Turned fully down it mutes the voice.
 KNOB_MUTE = 3
 
 
@@ -40,8 +40,7 @@ def voice_level(knob):
     """The voice's mixer level (0.0-1.0) for a knob value."""
     if knob < KNOB_MUTE:
         return 0.0
-    db = VOICE_MIN_DB * (255 - knob) / 255
-    return 10 ** (db / 20)
+    return knob / 255
 
 
 class Mic:
