@@ -24,6 +24,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - A setup guide on first launch that walks you through connecting the mic,
   the permissions, the tones, a button test and a first dictation. Settings
   → General can show it again.
+- The setup guide checks the mic’s firmware when you load the tones. Below
+  1.1.2 the mic plays its factory sounds instead of the tones, so the guide
+  asks you to update and links to the download.
 
 ### Changed
 
@@ -52,6 +55,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - A quiet button tone no longer fires its slot twice. When the tone's level
   dipped for a moment, Tinktone counted the rest of it as a second press
   and could let the quiet part into the dictation.
+
+- Load Tones shows in Settings → Privacy whether the tones were copied, or
+  why not. Before, the result appeared only in the menu bar status.
 
 - Load Tones recognizes the EP-2350 over USB even when its disk is named
   FX MIC DISK. The four WAV files now go to the disk root, matching

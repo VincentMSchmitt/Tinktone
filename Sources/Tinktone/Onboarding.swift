@@ -101,13 +101,16 @@ final class Setup: ObservableObject {
     case .connect: return model.devices.contains(model.device)
     case .microphone: return model.mic
     case .level: return level.passed
-    case .tones: return tonesInstalled
+    case .tones: return tonesInstalled && !firmwareOutdated
     case .buttons: return buttons.passed
     case .language: return model.speechReady
     case .accessibility: return model.access
     case .trial: return !transcript.isEmpty
     }
   }
+  /// True when the connected mic's firmware is known to play its factory sounds instead of the
+  /// tones. An unreadable version doesn't count, so it never blocks the guide.
+  var firmwareOutdated: Bool { model.micDisk?.firmware.map { !$0.playsTones } ?? false }
   func forward() {
     guard let next = SetupStep(rawValue: step.rawValue + 1) else {
       close()
@@ -232,6 +235,9 @@ final class Setup: ObservableObject {
     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
   }
 }
+
+/// Teenage Engineering's firmware downloads for the EP-2350.
+let firmwareDownloads = URL(string: "https://teenage.engineering/downloads/ep-2350")!
 
 /// A status line whose circle turns into a checkmark when its condition is met.
 struct StatusLine: View {
@@ -402,17 +408,36 @@ struct SetupView: View {
         done: setup.level.passed,
         text: setup.level.passed ? "Your voice comes through clearly" : listening ?? "Listening…")
     case .tones:
-      numbered(["Connect the mic to your Mac with USB-C.", "Wait for the mic’s disk to appear."])
+      if !model.mounted {
+        numbered(["Connect the mic to your Mac with USB-C.", "Wait for the mic’s disk to appear."])
+      }
       StatusLine(
         done: model.mounted, text: model.connectedDiskLabel ?? "Waiting for the mic’s disk…")
+      if let firmware = model.micDisk?.firmware {
+        if firmware.playsTones {
+          StatusLine(done: true, text: "Firmware " + firmware.description)
+        } else {
+          Label(
+            "Firmware " + firmware.description + " · update to " + MicFirmware.minimum.description
+              + " or newer",
+            systemImage: "exclamationmark.triangle.fill"
+          ).symbolRenderingMode(.multicolor)
+          Text(
+            "This firmware plays the mic’s own sounds instead of the tones. Hold the handle, double-click the button above USB-C, and drag the new firmware onto the BOOT disk."
+          ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          Link("Download Firmware", destination: firmwareDownloads)
+        }
+      }
       if setup.tonesInstalled {
         StatusLine(done: true, text: "Tones installed")
         Text("Eject the mic’s disk, then turn the mic off and on again.")
           .fixedSize(horizontal: false, vertical: true)
       } else {
         Button("Back Up and Install", action: setup.installTones).disabled(!model.mounted)
-        Button("My mic already has the Tinktone tones", action: setup.forward)
-          .buttonStyle(.link)
+        if !setup.firmwareOutdated {
+          Button("My mic already has the Tinktone tones", action: setup.forward)
+            .buttonStyle(.link)
+        }
       }
     case .buttons:
       StatusLine(

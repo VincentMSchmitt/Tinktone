@@ -86,6 +86,20 @@ import Testing
     }
   }
 
+  @Test func outdatedFirmwareHoldsTheTonesStep() {
+    let model = Controller(settings: [:])
+    let setup = Setup(model: model)
+    let url = URL(fileURLWithPath: "/Volumes/FX MIC DISK", isDirectory: true)
+    #expect(!setup.firmwareOutdated)
+    model.micDisk = MicDisk(url: url, name: "FX MIC DISK")
+    #expect(!setup.firmwareOutdated)
+    model.micDisk = MicDisk(url: url, name: "FX MIC DISK", firmware: MicFirmware(product: "EP-2350 1.0.9"))
+    #expect(setup.firmwareOutdated)
+    #expect(!setup.isComplete(.tones))
+    model.micDisk = MicDisk(url: url, name: "FX MIC DISK", firmware: MicFirmware(product: "EP-2350 1.1.2"))
+    #expect(!setup.firmwareOutdated)
+  }
+
   @Test func languageStepFollowsSpeechReadiness() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)
@@ -106,6 +120,14 @@ import Testing
     setup.forward()
     #expect(!model.verifying)
     #expect(model.heardTone == nil)
+  }
+
+  @Test func loadTonesShowsWhyItFailed() {
+    let model = Controller(settings: [:])
+    #expect(model.toneResult == nil)
+    #expect(!model.installTones())
+    #expect(model.toneResult?.ok == false)
+    #expect(model.toneResult?.text == "Connect one Ting mic over USB-C and try again.")
   }
 
   @Test func buttonStepExplainsButtonsOff() {
