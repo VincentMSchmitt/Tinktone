@@ -88,6 +88,42 @@ func eventText(_ events: [SpeechEvent]) -> String {
     #expect(!detector.isSpeaking)
   }
 
+  private func sine(_ amplitude: Double, _ frequency: Double = 1500) -> [Int16] {
+    (0..<800).map { Int16(amplitude * sin(2 * Double.pi * frequency * Double($0) / 16000)) }
+  }
+
+  /// A quiet tone can dip just under `tone_rms_min` for one block, as recorded on the mic. It stays
+  /// one press, and the quiet block is kept out of the dictation.
+  @Test func toneThatDipsBelowTheMinimumFiresOnce() {
+    var detector = Detector([:])
+    let loud = sine(1600), dip = sine(1350)  // RMS about 1131 and 955
+    var hits = [Int]()
+    for block in [loud, loud, dip] + Array(repeating: loud, count: 9) {
+      let (hit, events, _) = detector.process(block)
+      if let hit { hits.append(hit) }
+      #expect(events.isEmpty)
+    }
+    #expect(hits == [0])
+    #expect(!detector.isSpeaking)
+  }
+
+  /// Two presses of the same slot, with the mic's noise floor between them, are two presses.
+  @Test func samePressedTwiceWithAGapFiresTwice() {
+    var detector = Detector([:])
+    var state: UInt32 = 1
+    let noise = (0..<800).map { _ -> Int16 in
+      state = 1664525 &* state &+ 1013904223
+      return Int16(Int32(state >> 16) % 2000 - 1000)  // RMS about 577, under vad_rms_start
+    }
+    var hits = [Int]()
+    for block in Array(repeating: sine(1600), count: 10) + Array(repeating: noise, count: 4)
+      + Array(repeating: sine(1600), count: 10)
+    {
+      if let hit = detector.process(block).0 { hits.append(hit) }
+    }
+    #expect(hits == [0, 0])
+  }
+
   @Test func buttonsOffIsShownAsSuch() {
     #expect(slotTitle(buttonsOff) == "Buttons off")
     #expect(testResult(buttonsOff) == "Buttons off · no mode LED")

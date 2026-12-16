@@ -37,6 +37,9 @@ struct Detector {
   let config: Config
   let coefficients: [Double]
   var cooldown = 0, last: Int?
+  /// Blocks in a row without the held tone (`last`); the tone counts as released after
+  /// `tone_release_ms` of them.
+  private var absent = 0
   private(set) var isSpeaking = false
   private var preRoll = [Int16]()
   private var quietSamples = 0
@@ -60,9 +63,11 @@ struct Detector {
     var slot: Int?
     let waiting = cooldown > 0
     cooldown = max(0, cooldown - 1)
-    if rms < number("tone_rms_min", 1000) {
-      last = nil
-    } else {
+    // A new tone needs `tone_rms_min`. A held tone is followed down to half of it, so a quiet
+    // block in the middle of a tone neither ends it nor leaks into the dictation.
+    let minimum = number("tone_rms_min", 1000)
+    var held = false
+    if rms >= minimum || (last != nil && rms >= minimum / 2) {
       let powers = coefficients.map { c -> Double in
         var a = 0.0
         var b = 0.0
@@ -77,12 +82,17 @@ struct Detector {
       tone =
         powers[i] >= number("tone_dominance_min", 0.9) * powers.reduce(0, +)
         && powers[i] >= number("tone_tonality_min", 0.5) * energy * Double(block.count) / 2
-      if tone && !waiting && last != i {
+      if tone && i == last {
+        held = true
+      } else if tone && rms >= minimum && !waiting && last != i {
+        held = true
         last = i
         slot = i < frequencies.count ? i : buttonsOff
         cooldown = max(1, Int(number("tone_debounce_ms", 300) / 50))
       }
     }
+    absent = held ? 0 : absent + 1
+    if Double(absent * 50) >= number("tone_release_ms", 150) { last = nil }
     // Keep at most 250 ms before onset. Tone samples are zeroed before entering the
     // pre-roll so a button press cannot leak into a later speech event.
     let clean = tone ? [Int16](repeating: 0, count: block.count) : block
