@@ -113,8 +113,13 @@ struct MicDataReceiver {
   /// The weakest data counted, as a sine's amplitude, and how far above the noise it must be.
   private static let minAmplitude = 30.0
   private static let margin = 3.0
-  /// The pilot must be this many times stronger than the noise in the band.
-  private static let pilotMargin = 6.0
+  /// The pilot must be this many times stronger than the noise in the band, and at least this
+  /// share of its usual strength, so a short blip doesn't count while loud speech, which raises
+  /// the noise, doesn't drown it.
+  private static let pilotMargin = 3.0
+  private static let pilotFloor = 1.0 / 3
+  /// How fast the usual strength follows the pilot, per 20 ms: about a second to settle.
+  private static let pilotLearning = 0.05
   /// How far the sync word may move the timing found from the lead-in, in samples.
   private static let slack = 24
   private static let afterLead = MicData.sync.count + MicData.payloadBits
@@ -125,6 +130,9 @@ struct MicDataReceiver {
   /// The pilot's amplitude and the noise in the band in the latest 20 ms, for the diagnostic log.
   private(set) var pilotLevel = 0.0
   private(set) var noiseLevel = 0.0
+  /// The pilot's usual strength, learned from every block where it clears the noise, so it
+  /// follows the input volume down as well as up. 0 until the pilot is first heard.
+  private(set) var usualPilot = 0.0
   /// Frames whose CRC held, and frames found but beyond repair.
   private(set) var intactFrames = 0
   private(set) var damagedFrames = 0
@@ -257,7 +265,11 @@ struct MicDataReceiver {
     let noise = Self.noiseHz.map { Self.amplitude(block, $0) }.max()!
     noiseLevel = noise
     pilotLevel = Self.amplitude(block, MicData.pilotHz)
-    pilot = pilotLevel > max(noise, Self.minAmplitude) * Self.pilotMargin
+    let clearsNoise = pilotLevel > max(noise, Self.minAmplitude) * Self.pilotMargin
+    if clearsNoise {
+      usualPilot = usualPilot == 0 ? pilotLevel : usualPilot + (pilotLevel - usualPilot) * Self.pilotLearning
+    }
+    pilot = clearsNoise && pilotLevel >= usualPilot * Self.pilotFloor
     let windowNoise = (Double(Self.block) / Double(Self.n)).squareRoot()
     threshold = max(noise * windowNoise, Self.minAmplitude) * Self.margin * Double(Self.n) / 2
   }

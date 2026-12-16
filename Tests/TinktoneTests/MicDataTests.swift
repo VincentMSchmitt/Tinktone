@@ -176,3 +176,50 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(notes.contains("message: press Execute in mode 1, slot 2; handle held; position 0; knob 0"))
   }
 }
+
+@Suite struct PilotTests {
+  /// 20 ms blocks at 48 kHz: the pilot at `pilot`, and tones at 13 and 14 kHz, where the noise
+  /// is measured, at `noise`.
+  func blocks(_ count: Int, pilot: Double, noise: Double = 0) -> [Int16] {
+    (0..<(960 * count)).map { i in
+      let t = Double(i) / 48000
+      return Int16(
+        pilot * sin(2 * .pi * 18000 * t) + noise * sin(2 * .pi * 13000 * t)
+          + noise * sin(2 * .pi * 14000 * t))
+    }
+  }
+
+  @Test func aShortBlipFarBelowTheUsualPilotDoesntCount() {
+    var receiver = MicDataReceiver()
+    _ = receiver.process(blocks(50, pilot: 1900))
+    #expect(receiver.pilot)
+    _ = receiver.process(blocks(10, pilot: 0))
+    #expect(!receiver.pilot)
+    // As in the log: a pilot of 190 for 20 ms while the handle was released.
+    _ = receiver.process(blocks(1, pilot: 190))
+    #expect(!receiver.pilot)
+  }
+
+  @Test func loudSpeechDoesntDrownThePilot() {
+    var receiver = MicDataReceiver()
+    _ = receiver.process(blocks(50, pilot: 1900))
+    // As in the log: while speaking, the pilot at 1083 and the noise at 195.
+    _ = receiver.process(blocks(5, pilot: 1083, noise: 195))
+    #expect(receiver.pilot)
+  }
+
+  @Test func theFloorFollowsALowerInputVolume() {
+    var receiver = MicDataReceiver()
+    _ = receiver.process(blocks(50, pilot: 1900))
+    _ = receiver.process(blocks(10, pilot: 0))
+    // The input volume turned down to a quarter: the pilot counts again within half a second.
+    _ = receiver.process(blocks(25, pilot: 475))
+    #expect(receiver.pilot)
+  }
+
+  @Test func thePilotCountsFromTheFirstSqueeze() {
+    var receiver = MicDataReceiver()
+    _ = receiver.process(blocks(1, pilot: 400))
+    #expect(receiver.pilot)
+  }
+}
