@@ -17,17 +17,12 @@ final class Controller: ObservableObject {
   @Published var mic = false
   @Published var access = false
   @Published var speechLanguages: [String]?
-  @Published var micDisk: MicDisk?
-  var mounted: Bool { micDisk != nil }
-  var connectedDiskLabel: String? { micDisk.map { $0.name + " connected" } }
   @Published var login = fm.fileExists(atPath: loginFile.path)
   @Published var level = 0.0
-  /// Whether the mic's handle is held, judged from the input.
+  /// Whether the mic's handle is held: the firmware's pilot is heard.
   @Published private(set) var handleHeld = false
   /// The latest message from the Tinktone firmware since listening started, if any.
   @Published private(set) var micMessage: MicMessage?
-  /// Whether the firmware's pilot is heard: the handle is held.
-  @Published private(set) var pilot = false
   @Published var gain = 0.0
   @Published var adjustable = false
   var adjustingGain = false
@@ -64,23 +59,22 @@ final class Controller: ObservableObject {
       if verifying { cancelDictation() }
     }
   }
-  /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
-  /// after the first tone.
-  private(set) var heardTone: ((Int) -> Void)?
-  /// Who set `heardTone`, such as the setup guide or the Buttons tab.
+  /// While verifying, gets each new message from the mic instead of firing actions.
+  private(set) var heardMessage: ((MicMessage) -> Void)?
+  /// Who set `heardMessage`, such as the setup guide or the Buttons tab.
   private var listener: String?
-  /// Sends each tone to `hear` instead of firing its action, until `listener` stops listening.
+  /// Sends each message to `hear` instead of firing actions, until `listener` stops listening.
   /// A later listener takes over from an earlier one.
-  func listen(_ listener: String, _ hear: @escaping (Int) -> Void) {
+  func listen(_ listener: String, _ hear: @escaping (MicMessage) -> Void) {
     self.listener = listener
-    heardTone = hear
+    heardMessage = hear
     verifying = true
   }
   /// Ends listening, unless another listener has taken over.
   func stopListening(_ listener: String) {
     guard self.listener == listener else { return }
     self.listener = nil
-    heardTone = nil
+    heardMessage = nil
     verifying = false
   }
   /// Gets each dictation instead of the app in front, so the setup guide can show it.
@@ -89,14 +83,8 @@ final class Controller: ObservableObject {
   }
   /// Opens the setup guide.
   var showSetup: (() -> Void)?
-  @Published var confirm = false
-  @Published var selectedSlot = 0 {
-    didSet { modeOffShown = false }
-  }
-  /// Whether the Buttons tab shows the mic in mode off, after it heard such a tone.
-  @Published private(set) var modeOffShown = false
-  /// The parts of the mic the Buttons tab lights for a moment after it heard a tone.
-  @Published private(set) var pressed = Set<MicDrawing.Part>()
+  /// The slot (0–15) the Buttons tab shows.
+  @Published var selectedSlot = 0
   /// The Buttons tab listens to the mic while it is shown and its window is in front.
   var buttonsTabShown = false {
     didSet { listenOnButtonsTab() }
@@ -111,27 +99,14 @@ final class Controller: ObservableObject {
       stopListening("Buttons tab")
     }
   }
-  /// Shows a tone the Buttons tab heard (a slot 0–7, or `modeOff`): selects its slot, and
-  /// lights and returns the parts of the mic pressed to play it. Execute plays every tone; Mode
-  /// and Slot count when the tone's mode or slot differs from the one shown. A tone with the
-  /// mode off tells no slot, so it keeps the slot shown.
-  @discardableResult func show(_ tone: Int) -> Set<MicDrawing.Part> {
-    var parts: Set<MicDrawing.Part> = [.execute]
-    if tone == modeOff {
-      if !modeOffShown { parts.insert(.mode) }
-      modeOffShown = true
-    } else {
-      if modeOffShown || tone / 4 != selectedSlot / 4 { parts.insert(.mode) }
-      if tone % 4 != selectedSlot % 4 { parts.insert(.slot) }
-      cancelRecording()
-      selectedSlot = tone
-    }
-    pressed = parts
-    AccessibilityNotification.Announcement(slotTitle(tone)).post()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-      if self?.pressed == parts { self?.pressed = [] }
-    }
-    return parts
+  /// Shows a message the Buttons tab heard: Execute pressed in a mode selects its slot.
+  func show(_ message: MicMessage) {
+    guard message.kind == .press, message.control == .execute,
+      let slot = slotIndex(mode: message.mode, slot: message.slot)
+    else { return }
+    cancelRecording()
+    selectedSlot = slot
+    AccessibilityNotification.Announcement(slotTitle(slot)).post()
   }
   @Published var recordingSlot: Int?
   var keyMonitor: Any?
@@ -261,13 +236,6 @@ final class Controller: ObservableObject {
     let was = mic
     mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     access = AXIsProcessTrusted()
-    let connected = MicDisk.connected()
-    if connected != micDisk {
-      confirm = false
-      // Ejecting after a load keeps its result; the next mic disk that appears clears it.
-      if connected != nil { toneResult = nil }
-      micDisk = connected
-    }
     let inputs = Capture.inputs
     devices = inputs.map { $0.localizedName }
     if was != mic || old.contains(device) != devices.contains(device) || connection == .starting {
@@ -289,7 +257,6 @@ final class Controller: ObservableObject {
     level = 0
     handleHeld = false
     micMessage = nil
-    pilot = false
     icon?(false)
     connection = .failure
   }
@@ -302,7 +269,6 @@ final class Controller: ObservableObject {
     level = 0
     handleHeld = false
     micMessage = nil
-    pilot = false
     icon?(false)
     guard enabled else {
       connection = .paused
@@ -324,11 +290,11 @@ final class Controller: ObservableObject {
       source.deliverData = { [weak self, weak source] messages, pilot in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
-          if let message = messages.last { self.micMessage = message }
-          if self.pilot != pilot { self.pilot = pilot }
+          if self.handleHeld != pilot { self.handleHeld = pilot }
+          for message in messages { self.hear(message) }
         }
       }
-      source.deliver = { [weak self, weak source] slot, events, rms, active, held in
+      source.deliver = { [weak self, weak source] events, rms, active in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
           if rms < 0 {
@@ -341,15 +307,6 @@ final class Controller: ObservableObject {
           if self.connection != .listening { self.connection = .listening }
           self.level = InputMeter.level(rms: rms, previous: self.level)
           self.icon?(active)
-          if self.handleHeld != held { self.handleHeld = held }
-          if let slot {
-            if self.verifying {
-              self.last = testResult(slot)
-              if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
-            } else if slot != modeOff {
-              self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
-            }
-          }
           if !self.verifying {
             for event in events { self.handleSpeech(event) }
           }
@@ -364,6 +321,18 @@ final class Controller: ObservableObject {
     } catch {
       last = error.localizedDescription
       recover()
+    }
+  }
+  /// Acts on a new message from the mic: a listener gets it, and otherwise Execute pressed in a
+  /// mode fires its slot's action.
+  func hear(_ message: MicMessage) {
+    micMessage = message
+    if verifying {
+      heardMessage?(message)
+    } else if message.kind == .press, message.control == .execute,
+      let slot = slotIndex(mode: message.mode, slot: message.slot)
+    {
+      output(mapping(slot))
     }
   }
   private func cancelDictation() {
@@ -457,29 +426,9 @@ final class Controller: ObservableObject {
             .joined(separator: "\t") + "\n").utf8))
     } catch { last = error.localizedDescription }
   }
-  /// The outcome of the last Load Tones, shown in the Mic section until a mic disk appears again.
-  @Published var toneResult: (ok: Bool, text: String)?
-  @discardableResult func installTones() -> Bool {
-    let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
-    defer { toneResult = (last == Self.tonesCopied, last) }
-    do {
-      guard let disk = micDisk, disk == MicDisk.connected() else {
-        throw Failure("Connect one Ting mic over USB-C and try again.")
-      }
-      guard let root = Bundle.main.resourceURL else { throw Failure("Missing tone files") }
-      try ToneInstaller.install(
-        from: root.appendingPathComponent("ting-config"), to: disk.url, backup: backup)
-      last = Self.tonesCopied
-      return true
-    } catch {
-      last = error.localizedDescription
-      return false
-    }
-  }
 }
 
 extension Controller {
-  static let tonesCopied = "Tones copied. Eject the mic’s disk to load them."
   func mapping(_ slot: Int) -> String { mappings[String(slot + 1)] ?? defaults[slot] }
   func assign(_ action: String, to slot: Int) {
     cancelRecording()

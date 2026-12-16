@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The Buttons tab. While it is in front, it listens to the mic: each tone selects the mode and
-/// slot that played it and lights the parts of the drawing that were pressed, instead of firing
-/// the slot's action.
+/// The Buttons tab. While it is in front, it listens to the mic instead of firing actions: the
+/// drawing follows the mic, and Execute selects the slot it was pressed in.
 struct ButtonPanel: View {
   @ObservedObject var model: Controller
   @Environment(\.appearsActive) private var appearsActive
   private var slot: Int { model.selectedSlot }
-  private var bank: Int { slot / 4 }
+  private var bank: Int { slot / slotsPerMode }
   private func select(_ index: Int) {
     model.cancelRecording()
     model.selectedSlot = index
@@ -15,43 +14,42 @@ struct ButtonPanel: View {
   @ViewBuilder private var hint: some View {
     if model.connection != .listening {
       Label("Not listening to the mic · " + model.connection.rawValue, systemImage: "waveform.slash")
+    } else if model.micMessage?.mode == 0 {
+      Label(
+        "No mode LED is lit, so the mic is in mode off and sends no shortcuts. Press Mode to "
+          + "choose mode 1.", systemImage: "speaker.slash.fill")
     } else if model.micMessage != nil {
       Label(
-        "The drawing follows the mic as you use it. While this tab is in front, the mic sends "
-          + "no shortcuts or dictation.", systemImage: "waveform")
-    } else if model.modeOffShown {
-      Label(
-        "No mode LED is lit, so the mic is in mode off. Press Mode to turn on mode A.",
-        systemImage: "speaker.slash.fill")
+        "The drawing follows the mic. Press Execute to select its mode and slot here. While this "
+          + "tab is in front, the mic sends no shortcuts or dictation.", systemImage: "waveform")
     } else {
       Label(
-        "Press Execute on the mic to show its mode and slot here. While this tab is in front, "
-          + "the mic sends no shortcuts or dictation.", systemImage: "waveform")
+        "Press a button on the mic to show it here. The mic needs the Tinktone firmware.",
+        systemImage: "waveform")
     }
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
-      Picker("Mode", selection: Binding(get: { bank }, set: { select($0 * 4 + slot % 4) })) {
-        Text("Mode A").tag(0)
-        Text("Mode B").tag(1)
-      }.labelsHidden().pickerStyle(.segmented).frame(width: 210).frame(maxWidth: .infinity)
+      Picker(
+        "Mode",
+        selection: Binding(
+          get: { bank }, set: { select($0 * slotsPerMode + slot % slotsPerMode) })
+      ) {
+        ForEach(0..<modes, id: \.self) { Text("Mode " + String($0 + 1)).tag($0) }
+      }.labelsHidden().pickerStyle(.segmented).frame(width: 320).frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         if let message = model.micMessage {
-          MicDrawing(live: message, pilot: model.pilot)
+          MicDrawing(live: message, held: model.handleHeld)
         } else {
-          let shown: Int? = model.modeOffShown ? nil : bank
           MicDrawing(
-            mode: MicDrawing.mode(bank: shown), slot: slot % 4, lit: model.pressed,
-            squeeze: model.handleHeld ? 1 : 0,
-            title: slotTitle(shown.map { $0 * 4 + slot % 4 } ?? modeOff),
-            // From mode off, the mic's Mode button turns on mode A.
-            onMode: { select(model.modeOffShown ? slot % 4 : (slot + 4) % 8) },
-            onSlot: { select(bank * 4 + (slot + 1) % 4) })
+            mode: bank + 1, slot: slot % slotsPerMode, title: slotTitle(slot),
+            onMode: { select((slot + slotsPerMode) % (modes * slotsPerMode)) },
+            onSlot: { select(bank * slotsPerMode + (slot + 1) % slotsPerMode) })
         }
         GroupBox {
           VStack(spacing: 9) {
             ForEach(0..<4, id: \.self) { i in
-              let index = bank * 4 + i
+              let index = bank * slotsPerMode + i
               let name = actionTitle(model.mapping(index))
               let listening = model.recordingSlot == index
               HStack {

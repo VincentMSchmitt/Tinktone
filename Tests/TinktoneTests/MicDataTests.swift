@@ -33,6 +33,18 @@ struct DataFixture {
   }
 }
 
+/// A message as the firmware would send it.
+func micMessage(
+  _ kind: MicMessage.Kind, _ control: MicMessage.Control? = nil, number: Int = 0, mode: Int = 1,
+  slot: Int = 1, held: Bool = false, position: Int = 0
+) -> MicMessage {
+  let down: UInt8 = kind == .press ? 1 << (control?.rawValue ?? 0) : 0
+  return MicMessage([
+    kind.rawValue << 4 | UInt8(number), control?.rawValue ?? 0,
+    UInt8(mode) | UInt8(slot - 1) << 3, down | (held ? 0x08 : 0), UInt8(position), 0,
+  ])!
+}
+
 func bytes(hex: String) -> [UInt8]? {
   let digits = Array(hex)
   guard digits.count % 2 == 0 else { return nil }

@@ -25,8 +25,6 @@ struct MicDrawing: View {
   /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top, none in
   /// mode off.
   static func modeLEDs(_ mode: Int) -> [Bool] { (0..<4).map { $0 < mode } }
-  /// The mode LEDs lit for a tone's mode: the top one for mode A, the top two for mode B.
-  static func mode(bank: Int?) -> Int { bank.map { $0 + 1 } ?? 0 }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
   private var spring: Animation {
@@ -145,11 +143,11 @@ extension MicDrawing {
 
   /// The mic as the Tinktone firmware reports it: its mode and slot, the buttons held down, and
   /// the handle, held while the pilot is heard and squeezed as far as its position says.
-  init(live message: MicMessage, pilot: Bool) {
+  init(live message: MicMessage, held: Bool) {
     let parts: [MicMessage.Control: Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
     self.init(
       mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
-      squeeze: pilot ? max(Double(message.position) / 255, Self.heldSqueeze) : 0,
+      squeeze: held ? max(Double(message.position) / 255, Self.heldSqueeze) : 0,
       title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
         + ", slot " + String(message.slot))
   }

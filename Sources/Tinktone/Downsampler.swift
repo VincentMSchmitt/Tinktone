@@ -1,12 +1,11 @@
 import Accelerate
 
-/// Turns the 48 kHz input into the 16 kHz that the tone detector and dictation use. It
-/// low-passes first, so the pilot and the data of the Tinktone firmware (15–18 kHz) don't fold
-/// down into the voice and the tones.
+/// Turns the 48 kHz input into the 16 kHz that dictation uses. It low-passes first, so the
+/// pilot and the data of the Tinktone firmware (15–18 kHz) don't fold down into the voice.
 struct Downsampler {
   static let factor = 3
-  /// A windowed sinc (Blackman), cut off at 8.2 kHz: the highest tone, 7153 Hz, passes, and
-  /// everything from about 9 kHz up is at least 70 dB down.
+  /// A windowed sinc (Blackman), cut off at 8.2 kHz: the voice, which the firmware low-passes
+  /// at 7 kHz, passes unchanged, and everything from 9 kHz up is at least 75 dB down.
   static let filter: [Float] = {
     let length = 241
     let cutoff = 8200.0 / 48000

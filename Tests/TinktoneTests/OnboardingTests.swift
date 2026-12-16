@@ -4,24 +4,18 @@ import Testing
 @testable import Tinktone
 
 @Suite @MainActor struct OnboardingTests {
-  @Test func buttonTestProvesEachButtonFromTheTones() {
+  @Test func buttonTestProvesEachButtonItHearsPressed() {
     var test = ButtonTest()
     #expect(test.proved.isEmpty)
-    #expect(test.hear(0) == [.execute])
-    #expect(test.hear(0) == [.execute])
-    #expect(test.proved == [.execute])
-    #expect(test.hear(1) == [.execute, .slot])
+    test.hear(micMessage(.state))
+    test.hear(micMessage(.release, .mode))
+    #expect(test.proved.isEmpty)
+    test.hear(micMessage(.press, .execute))
+    test.hear(micMessage(.press, .slot))
     #expect(test.proved == [.execute, .slot])
     #expect(!test.passed)
-    #expect(test.hear(5) == [.execute, .mode])
+    test.hear(micMessage(.press, .mode, mode: 0))
     #expect(test.passed)
-  }
-
-  @Test func modeIsProvedByAToneOfTheOtherMode() {
-    var test = ButtonTest()
-    test.hear(2)
-    #expect(test.hear(6) == [.execute, .mode])
-    #expect(test.proved == [.execute, .mode])
   }
 
   @Test func levelCheckNeedsASecondOfHealthySpeechInARow() {
@@ -77,27 +71,13 @@ import Testing
     #expect(!setup.isComplete(.accessibility))
     model.access = true
     #expect(setup.isComplete(.accessibility))
-    for step in [SetupStep.level, .tones, .buttons, .trial] {
+    for step in [SetupStep.level, .buttons, .trial] {
       #expect(!setup.isComplete(step))
       #expect(step.skippable)
     }
     for step in [SetupStep.welcome, .microphone, .language, .accessibility, .done] {
       #expect(!step.skippable)
     }
-  }
-
-  @Test func outdatedFirmwareHoldsTheTonesStep() {
-    let model = Controller(settings: [:])
-    let setup = Setup(model: model)
-    let url = URL(fileURLWithPath: "/Volumes/FX MIC DISK", isDirectory: true)
-    #expect(!setup.firmwareOutdated)
-    model.micDisk = MicDisk(url: url, name: "FX MIC DISK")
-    #expect(!setup.firmwareOutdated)
-    model.micDisk = MicDisk(url: url, name: "FX MIC DISK", firmware: MicFirmware(product: "EP-2350 1.0.9"))
-    #expect(setup.firmwareOutdated)
-    #expect(!setup.isComplete(.tones))
-    model.micDisk = MicDisk(url: url, name: "FX MIC DISK", firmware: MicFirmware(product: "EP-2350 1.1.2"))
-    #expect(!setup.firmwareOutdated)
   }
 
   @Test func languageStepFollowsSpeechReadiness() {
@@ -108,40 +88,18 @@ import Testing
     #expect(setup.isComplete(.language))
   }
 
-  @Test func buttonStepHearsTonesOnlyWhileOpen() {
+  @Test func buttonStepHearsTheMicOnlyWhileOpen() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)
+    model.hear(micMessage(.press, .mode))
     while setup.step != .buttons { setup.forward() }
+    #expect(setup.buttons.proved.isEmpty)
     #expect(model.verifying)
-    model.heardTone?(0)
-    model.heardTone?(1)
-    model.heardTone?(4)
+    for control in [MicMessage.Control.mode, .slot, .execute] { model.hear(micMessage(.press, control)) }
     #expect(setup.isComplete(.buttons))
     setup.forward()
     #expect(!model.verifying)
-    #expect(model.heardTone == nil)
-  }
-
-  @Test func loadTonesShowsWhyItFailed() {
-    let model = Controller(settings: [:])
-    #expect(model.toneResult == nil)
-    #expect(!model.installTones())
-    #expect(model.toneResult?.ok == false)
-    #expect(model.toneResult?.text == "Connect one Ting mic over USB-C and try again.")
-  }
-
-  @Test func buttonStepExplainsModeOff() {
-    let model = Controller(settings: [:])
-    let setup = Setup(model: model)
-    while setup.step != .buttons { setup.forward() }
-    model.heardTone?(modeOff)
-    #expect(setup.buttons.heard.isEmpty)
-    #expect(setup.problem.contains("Press Mode"))
-    #expect(setup.heardModeOff)
-    model.heardTone?(0)
-    #expect(setup.problem.isEmpty)
-    #expect(!setup.heardModeOff)
-    #expect(setup.buttons.heard == [0])
+    #expect(model.heardMessage == nil)
   }
 
   @Test func trialShowsTheDictationAndLetsGoWhenClosed() {

@@ -4,16 +4,16 @@ import Testing
 
 @Suite @MainActor struct ButtonPanelTests {
   @Test func modeLEDsFollowTheMic() {
-    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: 0)) == [true, false, false, false])
-    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: 1)) == [true, true, false, false])
-    #expect(MicDrawing.modeLEDs(MicDrawing.mode(bank: nil)) == [false, false, false, false])
+    #expect(MicDrawing.modeLEDs(1) == [true, false, false, false])
+    #expect(MicDrawing.modeLEDs(2) == [true, true, false, false])
+    #expect(MicDrawing.modeLEDs(0) == [false, false, false, false])
     #expect(MicDrawing.modeLEDs(4) == [true, true, true, true])
   }
 
   @Test func liveDrawingFollowsTheFirmware() throws {
     // Execute pressed in mode 3, slot 2, with the handle a fifth of the way in.
     let message = try #require(MicMessage([0x11, 0x02, 0x0B, 0x0C, 51, 0]))
-    let drawing = MicDrawing(live: message, pilot: true)
+    let drawing = MicDrawing(live: message, held: true)
     #expect(drawing.mode == 3)
     #expect(drawing.slot == 1)
     #expect(drawing.lit == [.execute])
@@ -23,9 +23,9 @@ import Testing
 
   @Test func liveHandleFollowsThePilotAndPosition() throws {
     let squeezed = try #require(MicMessage([0x00, 0, 0x00, 0x08, 255, 0]))
-    #expect(MicDrawing(live: squeezed, pilot: true).squeeze == 1)
-    #expect(MicDrawing(live: squeezed, pilot: false).squeeze == 0)
-    #expect(MicDrawing(live: squeezed, pilot: true).title == "Mode off, slot 1")
+    #expect(MicDrawing(live: squeezed, held: true).squeeze == 1)
+    #expect(MicDrawing(live: squeezed, held: false).squeeze == 0)
+    #expect(MicDrawing(live: squeezed, held: true).title == "Mode off, slot 1")
   }
 
   @Test func slotLEDsFillUpToTheSlot() {
@@ -34,33 +34,24 @@ import Testing
     #expect(MicDrawing.slotLEDs(slot: 3) == [true, true, true, true])
   }
 
-  @Test func aToneSelectsItsSlotAndLightsWhatChanged() {
+  @Test func executeSelectsTheSlotItWasPressedIn() {
     let model = Controller(settings: ["enabled": false])
-    #expect(model.show(0) == [.execute])
-    #expect(model.show(2) == [.execute, .slot])
-    #expect(model.selectedSlot == 2)
-    #expect(model.show(6) == [.execute, .mode])
-    #expect(model.selectedSlot == 6)
-    #expect(model.show(1) == [.execute, .mode, .slot])
-    #expect(model.selectedSlot == 1)
+    model.show(micMessage(.press, .execute, mode: 3, slot: 2))
+    #expect(model.selectedSlot == 9)
+    model.show(micMessage(.press, .slot, mode: 1, slot: 3))
+    model.show(micMessage(.release, .execute, mode: 1, slot: 3))
+    model.show(micMessage(.press, .execute, mode: 0, slot: 3))
+    #expect(model.selectedSlot == 9)
   }
 
-  @Test func modeOffChangesOnlyTheMode() {
+  @Test func messagesGoToTheListenerInsteadOfActions() {
     let model = Controller(settings: ["enabled": false])
-    model.selectedSlot = 5
-    #expect(model.show(modeOff) == [.execute, .mode])
-    #expect(model.modeOffShown)
-    #expect(model.selectedSlot == 5)
-    #expect(model.show(modeOff) == [.execute])
-    #expect(model.show(5) == [.execute, .mode])
-    #expect(!model.modeOffShown)
-  }
-
-  @Test func choosingASlotEndsModeOff() {
-    let model = Controller(settings: ["enabled": false])
-    model.show(modeOff)
-    model.selectedSlot = 4
-    #expect(!model.modeOffShown)
+    var heard = [MicMessage]()
+    model.listen("setup guide") { heard.append($0) }
+    let press = micMessage(.press, .execute, mode: 2, slot: 1)
+    model.hear(press)
+    #expect(heard == [press])
+    #expect(model.micMessage == press)
   }
 
   @Test func buttonsTabListensOnlyWhileShownAndInFront() {
@@ -69,9 +60,8 @@ import Testing
     #expect(!model.verifying)
     model.buttonsTabActive = true
     #expect(model.verifying)
-    model.heardTone?(6)
+    model.hear(micMessage(.press, .execute, mode: 2, slot: 3))
     #expect(model.selectedSlot == 6)
-    #expect(model.pressed == [.execute, .mode, .slot])
     model.buttonsTabActive = false
     #expect(!model.verifying)
     model.buttonsTabActive = true
@@ -83,25 +73,27 @@ import Testing
     let model = Controller(settings: ["enabled": false])
     model.buttonsTabShown = true
     model.buttonsTabActive = true
-    var heard = [Int]()
+    var heard = [MicMessage]()
     model.listen("setup guide") { heard.append($0) }
     model.buttonsTabActive = false
     #expect(model.verifying)
-    model.heardTone?(1)
-    #expect(heard == [1])
+    let press = micMessage(.press, .slot)
+    model.hear(press)
+    #expect(heard == [press])
   }
 
   @Test func onlyTheListenerThatStartedStopsListening() {
     let model = Controller(settings: ["enabled": false])
-    var heard = [Int]()
+    var heard = [MicMessage]()
     model.listen("Buttons tab") { heard.append($0) }
     #expect(model.verifying)
     model.stopListening("setup guide")
     #expect(model.verifying)
-    model.heardTone?(3)
-    #expect(heard == [3])
+    let press = micMessage(.press, .mode)
+    model.hear(press)
+    #expect(heard == [press])
     model.stopListening("Buttons tab")
     #expect(!model.verifying)
-    #expect(model.heardTone == nil)
+    #expect(model.heardMessage == nil)
   }
 }

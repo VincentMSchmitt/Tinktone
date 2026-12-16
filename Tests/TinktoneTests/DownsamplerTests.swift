@@ -20,8 +20,8 @@ func rms(_ samples: some Collection<Int16>) -> Double {
     return 20 * log10(max(rms(output.dropFirst(200)), 1e-9) / rms(input))
   }
 
-  @Test(arguments: [1261.0, 1500, 3900, 7153])
-  func tonesPass(frequency: Double) {
+  @Test(arguments: [300.0, 1500, 3900, 7000])
+  func voicePasses(frequency: Double) {
     #expect(abs(gain(frequency)) < 0.5)
   }
 
@@ -48,17 +48,5 @@ func rms(_ samples: some Collection<Int16>) -> Double {
       at += size
     }
     #expect(output == expected)
-  }
-
-  @Test func firmwareDataFiresNoTone() throws {
-    let fixture = try DataFixture()
-    var downsampler = Downsampler()
-    var detector = Detector([:])
-    var hits = [Int]()
-    let samples = downsampler.process(fixture.samples)
-    for start in stride(from: 0, to: samples.count - 800, by: 800) {
-      if let hit = detector.process(Array(samples[start..<start + 800])).0 { hits.append(hit) }
-    }
-    #expect(hits.isEmpty)
   }
 }

@@ -10,5 +10,5 @@
 <key>CFBundleIconFile</key><string>Tinktone.icns</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Listen for speech and tones from the mic on your selected input.</string>
+<key>NSMicrophoneUsageDescription</key><string>Listen for speech and the buttons of the mic on your selected input.</string>
 </dict></plist>

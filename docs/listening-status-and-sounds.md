@@ -20,9 +20,9 @@ Open Settings for missing permissions. The menu bar shows the last activity.
 
 Tinktone starts transcribing on this Mac while you speak. It keeps up to
 250 ms before speech starts to catch quiet beginnings. Short pauses stay
-in the audio. Detected button tones are replaced with silence.
+in the audio.
 
-The handle sends no release signal. By default, 800 ms of quiet ends a
+Dictation doesn't follow the handle yet. By default, 800 ms of quiet ends a
 dictation, even if you are still holding the handle. Tinktone ignores
 bursts with less than 400 ms of speech and splits long dictation after
 30 seconds. Only final text is typed. If another app is in front when

@@ -4,11 +4,11 @@ Tinktone turns a Teenage Engineering EP-2350 "Ting" mic into a voice and
 button controller for AI coding agents such as Claude Code and Codex.
 
 Hold the handle, talk, let go, and the dictation is typed into the app in
-front. The mic's buttons send no data to the Mac, so Tinktone puts short
-tones on the mic, hears them in the same audio as your voice, and turns each
-one into a keystroke or a text macro: Enter to approve, Escape to reject,
-Control-C to interrupt, up to eight slots in two modes. It is a native macOS
-menu bar app written in Swift.
+front. Tinktone's own firmware for the mic sends every button press as data
+above your voice on the line-out, and Tinktone turns Execute into a keystroke
+or a text macro: Enter to approve, Escape to reject, Control-C to interrupt,
+up to sixteen slots in four modes. It is a native macOS menu bar app written
+in Swift.
 
 Tinktone is a personal side project in early development (0.x). It started
 as a fork of [tink-agent](https://github.com/tajchert/tink-agent) by Michal
@@ -18,8 +18,9 @@ Swift.
 ## Install
 
 You need macOS 26 or newer on a Mac with SpeechTranscriber support, Apple's command line tools
-(`xcode-select --install`), the Ting mic and a USB audio adapter for its
-line-out.
+(`xcode-select --install`), the Ting mic with the Tinktone firmware, and a
+USB audio adapter for its line-out. [firmware/README.md](firmware/README.md)
+says how to put the firmware on the mic.
 
 ```sh
 git clone https://github.com/VincentMSchmitt/Tinktone.git
@@ -51,15 +52,14 @@ within the current dictation. It falls back to Natural if unavailable. See [dict
 A microphone appears in the menu bar. [First use](docs/first-use.md) walks
 you from the permissions to the first dictation and button press.
 
-- [Assign shortcuts](docs/assign-shortcuts.md) to the eight slots.
+- [Assign shortcuts](docs/assign-shortcuts.md) to the sixteen slots.
 - [Listening status and sounds](docs/listening-status-and-sounds.md) lists
   what the status row, the menu and the alert sounds mean.
-- [The Ting mic](docs/ting-mic.md) describes the hardware and its
-  `config.json`.
+- [The Ting mic](docs/ting-mic.md) describes the hardware.
 
 Version numbers cover the settings file `~/.tinktone/config.json` and the
-tone files in `ting-config/`. A change that makes an existing settings file
-or the tones on a mic stop working is a breaking change.
+Tinktone firmware's data. A change that makes an existing settings file or
+the firmware on a mic stop working is a breaking change.
 
 ## Contributing
 
