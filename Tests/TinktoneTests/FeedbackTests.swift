@@ -22,6 +22,6 @@ import Testing
   func statusColorAndPermission(state: ListeningState) {
     if state == .paused { #expect(state.color == .systemRed) }
     #expect(
-      (state.permission != nil) == [.microphone, .accessibility, .recognition].contains(state))
+      (state.permission != nil) == [.microphone, .accessibility].contains(state))
   }
 }

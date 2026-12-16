@@ -20,9 +20,9 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
 5. Test the buttons. Press Execute, then Slot and Execute, then Mode and
    Execute. Each button lights up on the drawing when its tone is heard. No
    keys are sent during the test.
-6. Choose an engine. Apple Speech also needs Speech Recognition access.
-   whisper.cpp needs a model file. A custom command is set in
-   `config.json` and stays in Settings.
+6. Choose an installed speech language. If your language is missing,
+   install its speech assets in macOS and refresh the list. You can change
+   the language later in Settings → Audio.
 7. Allow Accessibility, so Tinktone can type and send keys.
 8. Try it: squeeze the handle, speak and let go. The dictation appears in
    the guide.

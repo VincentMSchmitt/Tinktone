@@ -127,8 +127,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
     if controller.config["onboarding_done"] as? Bool != true {
       showSetup()
-    } else if (controller.backend == "apple" && !controller.speech) || !controller.mic
-      || !controller.access
+    } else if !controller.mic || !controller.access
     {
       show(nil)
     }

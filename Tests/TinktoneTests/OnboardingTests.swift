@@ -81,27 +81,17 @@ import Testing
       #expect(!setup.isComplete(step))
       #expect(step.skippable)
     }
-    for step in [SetupStep.welcome, .microphone, .engine, .accessibility, .done] {
+    for step in [SetupStep.welcome, .microphone, .language, .accessibility, .done] {
       #expect(!step.skippable)
     }
   }
 
-  @Test func engineStepChecksWhatTheEngineNeeds() {
-    let model = Controller(settings: ["stt_backend": "apple"])
+  @Test func languageStepFollowsSpeechReadiness() {
+    let model = Controller(settings: [:])
     let setup = Setup(model: model)
-    #expect(!setup.isComplete(.engine))
-    model.speech = true
-    #expect(setup.isComplete(.engine))
-    model.config = ["stt_backend": "whisper-cpp", "stt_model": "/missing/ggml-base.bin"]
-    #expect(!setup.isComplete(.engine))
-    model.config["stt_model"] = "/bin/sh"
-    #expect(setup.isComplete(.engine))
-    model.config = ["stt_backend": "macwhisper", "mw_binary": "/missing/mw"]
-    #expect(!setup.isComplete(.engine))
-    model.config["mw_binary"] = "/bin/sh"
-    #expect(setup.isComplete(.engine))
-    model.config = ["stt_backend": "openai-whisper"]
-    #expect(setup.isComplete(.engine) == (findTool("whisper") != nil))
+    #expect(!setup.isComplete(.language))
+    model.speechLanguages = [model.speechLocale]
+    #expect(setup.isComplete(.language))
   }
 
   @Test func buttonStepHearsTonesOnlyWhileOpen() {

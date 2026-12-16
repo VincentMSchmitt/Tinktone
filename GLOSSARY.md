@@ -57,8 +57,7 @@ front.
 _Avoid_: prompt, transcript
 
 **Engine**:
-The speech recognizer that turns speech into dictation: Apple Speech,
-MacWhisper, whisper.cpp, openai-whisper or a custom command.
+Apple SpeechAnalyzer uses SpeechTranscriber to turn speech into dictation on this Mac.
 _Avoid_: STT, model
 
 **Excluded app**:
