@@ -32,57 +32,52 @@ enum SpeechEvent {
   case discard
 }
 
-/// Finds stretches of speech in the 16 kHz input and turns them into speech events.
+/// Turns the 16 kHz input into dictations that follow the handle (ADR 9): one starts when the
+/// handle is held and ends when it is released.
 struct Detector {
   let config: Config
+  /// Whether a dictation is open.
   private(set) var isSpeaking = false
   private var preRoll = [Int16]()
-  private var quietSamples = 0
-  private var activeSamples = 0
+  private var voicedSamples = 0
   private var elapsedSamples = 0
+  private var releasedSamples = 0
   init(_ settings: Config) {
     config = settings
   }
   func number(_ key: String, _ fallback: Double) -> Double { config[key] as? Double ?? fallback }
-  /// The speech events for a block, and its RMS.
-  mutating func process(_ block: [Int16]) -> ([SpeechEvent], Double) {
+  /// The speech events for a block heard while the handle was `held` or not, and its RMS.
+  mutating func process(_ block: [Int16], held: Bool) -> ([SpeechEvent], Double) {
     guard !block.isEmpty else { return ([], 0) }
     let energy = block.reduce(0.0) { $0 + Double($1) * Double($1) }
     let rms = sqrt(energy / Double(block.count))
-    // Keep at most 250 ms before onset.
-    let starting = !isSpeaking && rms >= number("vad_rms_start", 800)
-    if !isSpeaking && !starting {
+    guard isSpeaking || held else {
+      // Keep at most 250 ms before the handle is held.
       preRoll += block
       if preRoll.count > 4000 { preRoll.removeFirst(preRoll.count - 4000) }
       return ([], rms)
     }
 
     var events = [SpeechEvent]()
-    if starting {
+    if isSpeaking {
+      events.append(.audio(block))
+    } else {
       isSpeaking = true
       events.append(.start(preRoll + block))
       preRoll.removeAll(keepingCapacity: true)
-    } else {
-      events.append(.audio(block))
     }
-
-    // Only voiced samples qualify a dictation. Elapsed time includes pauses
-    // from onset onward, so silence can't extend a stream indefinitely.
+    // Only voiced samples qualify a dictation.
     elapsedSamples += block.count
-    if starting || rms >= number("vad_rms_end", 500) {
-      activeSamples += block.count
-      quietSamples = 0
-    } else {
-      quietSamples += block.count
-    }
-    if Double(elapsedSamples) >= 16 * number("max_utterance_ms", 30000)
-      || Double(quietSamples) >= 16 * number("vad_hangover_ms", 800)
+    if rms >= number("voice_rms_min", 500) { voicedSamples += block.count }
+    releasedSamples = held ? 0 : releasedSamples + block.count
+    if Double(releasedSamples) >= 16 * number("handle_release_ms", 100)
+      || Double(elapsedSamples) >= 16 * number("max_utterance_ms", 30000)
     {
-      events.append(Double(activeSamples) >= 16 * number("min_utterance_ms", 400) ? .finish : .discard)
+      events.append(Double(voicedSamples) >= 16 * number("min_utterance_ms", 400) ? .finish : .discard)
       isSpeaking = false
-      quietSamples = 0
-      activeSamples = 0
+      voicedSamples = 0
       elapsedSamples = 0
+      releasedSamples = 0
     }
     return (events, rms)
   }

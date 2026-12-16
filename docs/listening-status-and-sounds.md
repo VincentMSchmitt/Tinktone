@@ -18,14 +18,13 @@ Open Settings for missing permissions. The menu bar shows the last activity.
 
 ## When dictation appears
 
-Tinktone starts transcribing on this Mac while you speak. It keeps up to
-250 ms before speech starts to catch quiet beginnings. Short pauses stay
-in the audio.
+A dictation starts when you hold the handle and ends when you let go.
+Tinktone transcribes on this Mac while you speak, and pauses don't end the
+dictation. It keeps up to 250 ms from before you held the handle.
 
-Dictation doesn't follow the handle yet. By default, 800 ms of quiet ends a
-dictation, even if you are still holding the handle. Tinktone ignores
-bursts with less than 400 ms of speech and splits long dictation after
-30 seconds. Only final text is typed. If another app is in front when
+Tinktone ignores a dictation with less than 400 ms of speech, so a squeeze
+without speaking types nothing, and it splits a dictation after 30 seconds.
+Only final text is typed. If another app is in front when
 the result arrives, Tinktone skips it. Pausing or reconnecting cancels
 unfinished dictation.
 
@@ -46,8 +45,8 @@ in the setup guide. Button actions and macros stay unchanged.
   become “Make the button green”. With “Delete the file. No, don't do that.”
   the result can be empty, so Tinktone types nothing.
 
-Keep the correction in the same dictation. If you pause long enough to end
-it, “scratch that” cannot undo earlier typing. Intelligent can take a few
+Keep the correction in the same dictation, before you let go of the handle.
+After that, “scratch that” cannot undo earlier typing. Intelligent can take a few
 extra seconds. It skips passages with quoted examples, multiple correction
 cues or more than 1,200 characters. It can miss or misinterpret a correction.
 Use Verbatim when exact phrasing matters.

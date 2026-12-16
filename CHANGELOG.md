@@ -42,6 +42,8 @@ All notable changes to Tinktone are recorded here. The format follows
 
 - Tinktone transcribes as you speak and types only the final text. It
   retains quiet syllables and pauses.
+- A dictation follows the handle: it starts when you hold the handle and
+  ends when you let go. Pauses no longer end it.
 
 - **Breaking:** Requires macOS 26 or newer and SpeechTranscriber support.
   The previous Apple recognizer and external engines have been removed.

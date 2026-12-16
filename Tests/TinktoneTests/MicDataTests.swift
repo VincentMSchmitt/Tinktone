@@ -128,3 +128,31 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(wrong.isEmpty)
   }
 }
+
+@Suite struct InputPipelineTests {
+  /// The firmware's recording holds the handle from 0.8 to 5.0 s, with loud speech in between.
+  @Test func dictationFollowsThePilotInTheRecording() throws {
+    let fixture = try DataFixture()
+    var pipeline = InputPipeline(Detector([:]))
+    var events = [(String, Double)]()
+    var at = 0
+    for chunk in stride(from: 0, to: fixture.samples.count, by: 1024) {
+      let end = min(chunk + 1024, fixture.samples.count)
+      for block in pipeline.process(Array(fixture.samples[chunk..<end])).blocks {
+        at += 800
+        for event in block.events {
+          switch event {
+          case .start: events.append(("start", Double(at) / 16000))
+          case .finish: events.append(("finish", Double(at) / 16000))
+          case .discard: events.append(("discard", Double(at) / 16000))
+          case .audio: break
+          }
+        }
+      }
+    }
+    #expect(events.map(\.0) == ["start", "finish"])
+    let start = try #require(events.first?.1), finish = try #require(events.last?.1)
+    #expect(abs(start - fixture.held.lowerBound) < 0.1)
+    #expect(abs(finish - fixture.held.upperBound - 0.1) < 0.1)
+  }
+}
