@@ -9,6 +9,12 @@ import Testing
     #expect(MicDrawing.modeLEDs(bank: nil) == [false, false, false, false])
   }
 
+  @Test func slotLEDsFillUpToTheSlot() {
+    #expect(MicDrawing.slotLEDs(slot: 0) == [true, false, false, false])
+    #expect(MicDrawing.slotLEDs(slot: 1) == [true, true, false, false])
+    #expect(MicDrawing.slotLEDs(slot: 3) == [true, true, true, true])
+  }
+
   @Test func aToneSelectsItsSlotAndLightsWhatChanged() {
     let model = Controller(settings: ["enabled": false])
     #expect(model.show(0) == [.execute])

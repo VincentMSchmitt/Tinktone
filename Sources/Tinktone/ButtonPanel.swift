@@ -34,6 +34,7 @@ struct ButtonPanel: View {
       HStack(spacing: 12) {
         MicDrawing(
           bank: model.buttonsOffShown ? nil : bank, slot: slot % 4, lit: model.pressed,
+          held: model.handleHeld, glow: model.handleHeld ? model.level : 0,
           // From buttons off, the mic's Mode button turns on mode A.
           onMode: { select(model.buttonsOffShown ? slot % 4 : (slot + 4) % 8) },
           onSlot: { select(bank * 4 + (slot + 1) % 4) })

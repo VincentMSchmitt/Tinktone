@@ -22,6 +22,8 @@ final class Controller: ObservableObject {
   var connectedDiskLabel: String? { micDisk.map { $0.name + " connected" } }
   @Published var login = fm.fileExists(atPath: loginFile.path)
   @Published var level = 0.0
+  /// Whether the mic's handle is held, judged from the input.
+  @Published private(set) var handleHeld = false
   @Published var gain = 0.0
   @Published var adjustable = false
   var adjustingGain = false
@@ -53,19 +55,9 @@ final class Controller: ObservableObject {
     return .listening
   }
   @Published var last = "No input yet"
-  /// The slot (0–7, or `buttonsOff`) of the last tone the button test heard.
-  @Published var verifiedSlot: Int?
-  @Published var testPeak = 0.0
-  @Published var testTone: ToneProbe?
   @Published var verifying = false {
     didSet {
-      capture?.setProbing(verifying)
-      if verifying {
-        cancelDictation()
-        verifiedSlot = nil
-        testPeak = 0
-        testTone = nil
-      }
+      if verifying { cancelDictation() }
     }
   }
   /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
@@ -291,6 +283,7 @@ final class Controller: ObservableObject {
     if let old = capture { audio.async { old.session.stopRunning() } }
     capture = nil
     level = 0
+    handleHeld = false
     icon?(false)
     connection = .failure
   }
@@ -301,6 +294,7 @@ final class Controller: ObservableObject {
     let selected = Capture.inputs.first { $0.localizedName == device }
     syncGain(selected)
     level = 0
+    handleHeld = false
     icon?(false)
     guard enabled else {
       connection = .paused
@@ -317,10 +311,9 @@ final class Controller: ObservableObject {
     do {
       let source = try Capture(config, device: input)
       capture = source
-      source.setProbing(verifying)
       connection = .connecting
       lastBuffer = Date()
-      source.deliver = { [weak self, weak source] slot, events, rms, active, probe in
+      source.deliver = { [weak self, weak source] slot, events, rms, active, held in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
           if rms < 0 {
@@ -333,15 +326,9 @@ final class Controller: ObservableObject {
           if self.connection != .listening { self.connection = .listening }
           self.level = InputMeter.level(rms: rms, previous: self.level)
           self.icon?(active)
-          if self.verifying, let probe {
-            if rms > self.testPeak { self.testPeak = rms }
-            if probe.frequency != nil, rms > (self.testTone?.rms ?? 0) {
-              self.testTone = probe
-            }
-          }
+          if self.handleHeld != held { self.handleHeld = held }
           if let slot {
             if self.verifying {
-              self.verifiedSlot = slot
               self.last = testResult(slot)
               if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
             } else if slot != buttonsOff {

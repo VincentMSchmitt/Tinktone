@@ -41,6 +41,12 @@ struct Detector {
   /// `tone_release_ms` of them.
   private var absent = 0
   private(set) var isSpeaking = false
+  /// Whether the mic's handle is held. The mic passes audio only then; released, the input
+  /// carries just the adapter's own noise, far below even a quiet room heard through the mic.
+  private(set) var handleHeld = false
+  /// Blocks in a row below `handle_rms_min`; the handle counts as released after
+  /// `handle_release_ms` of them.
+  private var handleQuiet = 0
   private var preRoll = [Int16]()
   private var quietSamples = 0
   private var activeSamples = 0
@@ -59,6 +65,13 @@ struct Detector {
     guard !block.isEmpty else { return (nil, [], 0) }
     let energy = block.reduce(0.0) { $0 + Double($1) * Double($1) }
     let rms = sqrt(energy / Double(block.count))
+    if rms >= number("handle_rms_min", 10) {
+      handleQuiet = 0
+      handleHeld = true
+    } else {
+      handleQuiet += 1
+      if Double(handleQuiet * 50) >= number("handle_release_ms", 300) { handleHeld = false }
+    }
     var tone = false
     var slot: Int?
     let waiting = cooldown > 0

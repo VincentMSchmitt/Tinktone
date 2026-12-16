@@ -137,8 +137,10 @@ import Testing
     model.heardTone?(buttonsOff)
     #expect(setup.buttons.heard.isEmpty)
     #expect(setup.problem.contains("Press Mode"))
+    #expect(setup.heardButtonsOff)
     model.heardTone?(0)
     #expect(setup.problem.isEmpty)
+    #expect(!setup.heardButtonsOff)
     #expect(setup.buttons.heard == [0])
   }
 

@@ -19,13 +19,16 @@ works as usual. Release the handle to press Mode or Slot, and squeeze it to
 press Execute.
 
 On the illustration, Mode switches between mode A and B, Slot cycles the
-four slots, and Execute only labels the mic's Execute button. The illustration
-lights the 1st mode LED for mode A and the 2nd for mode B.
+four slots, and Execute only labels the mic's Execute button. Like the mic,
+the illustration lights the 1st mode LED for mode A and the 2nd for mode B,
+and the slot LEDs up to the selected slot: slot 3 lights the first three.
 The diagram follows Teenage Engineering's [EP-2350 guide](https://teenage.engineering/guides/ep-2350).
 
 While the Buttons tab is in front, it listens to the mic. Press Execute and
 the tab selects the mode and slot the mic played, and the illustration lights
 what you pressed: Execute, and Mode or Slot when they changed. Tinktone hears
 only the tone Execute plays, so pressing Mode or Slot alone shows nothing.
-With no mode LED lit, the tab says the buttons are off. While the tab is in
+With no mode LED lit, the tab says the buttons are off. While you hold the
+handle, the illustration's handle swings in and glows as you speak. Tinktone
+can tell only whether the handle is held, not how far. While the tab is in
 front, the mic sends no shortcuts or dictation.
