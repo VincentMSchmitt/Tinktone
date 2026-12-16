@@ -295,14 +295,18 @@ struct SetupView: View {
   }
   private func drawing(held: Bool, glow: Double) -> some View {
     let heard = setup.buttons.heard.last ?? 0
+    let bank = step != .buttons ? 0 : setup.heardModeOff ? nil : heard / 4
+    let slot = step == .buttons ? heard % 4 : 0
     return MicDrawing(
-      bank: step != .buttons ? 0 : setup.heardModeOff ? nil : heard / 4,
-      slot: step == .buttons ? heard % 4 : 0,
+      mode: MicDrawing.mode(bank: bank),
+      slot: slot,
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })
         : step == .connect ? [.lineOut] : step == .buttons ? setup.pressed : [],
       checked: step == .buttons ? setup.buttons.proved : [],
-      held: held, glow: glow
+      squeeze: held ? 1 : 0,
+      title: slotTitle(bank.map { $0 * 4 + slot } ?? modeOff),
+      glow: glow
     )
     .opacity(setup.appeared ? 1 : 0)
     .scaleEffect(setup.appeared || reduceMotion ? 1 : 0.94)

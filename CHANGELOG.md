@@ -27,9 +27,16 @@ All notable changes to Tinktone are recorded here. The format follows
 - The setup guide checks the mic’s firmware when you load the tones. Below
   1.1.2 the mic plays its factory sounds instead of the tones, so the guide
   asks you to update and links to the download.
+- The first Tinktone firmware for the mic, in `firmware/`. It sends every press,
+  the handle and the knob as data above the voice on the line-out. Tinktone
+  doesn't read that data yet, so keep the stock firmware on the mic for now.
 
 ### Changed
 
+- Tinktone reads the mic's input at 48 kHz instead of 16 kHz, so it can hear
+  the data of the Tinktone firmware. With that firmware on the mic, the
+  drawing in Settings → Buttons follows the mic live: its mode and slot LEDs,
+  the buttons while they are down, and how far the handle is squeezed.
 - The mic with no mode LED lit is now called mode off, in Settings → Buttons,
   the setup guide and the docs. Before, Tinktone said its buttons were off.
 - **Breaking:** Load the tones again. Each press of the mic's Mode button

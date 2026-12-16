@@ -5,6 +5,8 @@
 Accepted (2026-06-27). Taken over from tink-agent, where the idea was first
 built and tested.
 
+Superseded by ADR-0008 (2026-12-16).
+
 ## Context
 
 The Ting's buttons have no data link to the Mac. Its USB-C port carries only

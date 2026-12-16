@@ -31,5 +31,10 @@ what you pressed: Execute, and Mode or Slot when they changed. Tinktone hears
 only the tone Execute plays, so pressing Mode or Slot alone shows nothing.
 With no mode LED lit, the tab says the mic is in mode off. While you hold the
 handle, the illustration's handle lies against the mic. Tinktone can tell
-only whether the handle is held, not how far. While the tab is in
-front, the mic sends no shortcuts or dictation.
+only whether the handle is held, not how far.
+
+With the Tinktone firmware on the mic, the illustration instead follows the
+mic as you use it: its mode and slot LEDs, each button while it is down, and
+how far the handle is squeezed.
+
+While the tab is in front, the mic sends no shortcuts or dictation.
