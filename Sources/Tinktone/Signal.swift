@@ -8,6 +8,11 @@ let defaults = ["enter", "escape", "ctrl_c", "shift_tab", "up", "down", "noop", 
 let frequencies = [1500, 2300, 3100, 3900, 2751, 4218, 5685, 7153]
 typealias Config = [String: Any]
 
+/// How a slot (0–7) is shown: its mode and its place in the mode, such as "Mode B · Slot 1".
+func slotTitle(_ slot: Int) -> String {
+  "Mode " + (slot < 4 ? "A" : "B") + " · Slot " + String(slot % 4 + 1)
+}
+
 enum SpeechEvent {
   case start([Int16])
   case audio([Int16])

@@ -149,7 +149,7 @@ struct Panel: View {
               Text(peak + " · No clear tone yet").font(.callout)
             }
           } else if let slot = model.verifiedSlot {
-            Label("Verified button " + String(slot), systemImage: "checkmark.circle.fill")
+            Label("Verified " + slotTitle(slot), systemImage: "checkmark.circle.fill")
               .foregroundStyle(.green)
           } else {
             Text("After restarting the mic, test a tone")

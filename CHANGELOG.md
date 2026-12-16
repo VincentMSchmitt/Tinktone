@@ -27,6 +27,9 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Test Button in Settings → Privacy shows the mode and slot it heard, such
+  as Mode B · Slot 1, instead of a button number from 1 to 8.
+
 - Tinktone transcribes as you speak and types only the final text. It
   retains quiet syllables and pauses and silences detected button tones.
 
