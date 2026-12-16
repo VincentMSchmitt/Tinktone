@@ -127,9 +127,6 @@ struct MicDataReceiver {
 
   /// Whether the pilot was in the latest 20 ms: the handle is held.
   private(set) var pilot = false
-  /// The pilot's amplitude and the noise in the band in the latest 20 ms, for the diagnostic log.
-  private(set) var pilotLevel = 0.0
-  private(set) var noiseLevel = 0.0
   /// The pilot's usual strength, learned from every block where it clears the noise, so it
   /// follows the input volume down as well as up. 0 until the pilot is first heard.
   private(set) var usualPilot = 0.0
@@ -263,8 +260,7 @@ struct MicDataReceiver {
 
   private mutating func measure(_ block: [Double]) {
     let noise = Self.noiseHz.map { Self.amplitude(block, $0) }.max()!
-    noiseLevel = noise
-    pilotLevel = Self.amplitude(block, MicData.pilotHz)
+    let pilotLevel = Self.amplitude(block, MicData.pilotHz)
     let clearsNoise = pilotLevel > max(noise, Self.minAmplitude) * Self.pilotMargin
     if clearsNoise {
       usualPilot = usualPilot == 0 ? pilotLevel : usualPilot + (pilotLevel - usualPilot) * Self.pilotLearning

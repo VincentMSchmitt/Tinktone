@@ -157,26 +157,6 @@ func bytes(hex: String) -> [UInt8]? {
   }
 }
 
-@Suite struct DiagnosticsTests {
-  @Test func recordingGivesOneTypedDictationAndThePilotAroundIt() throws {
-    let fixture = try DataFixture()
-    var pipeline = InputPipeline(Detector([:]))
-    var notes = [String]()
-    for chunk in stride(from: 0, to: fixture.samples.count, by: 1024) {
-      _ = pipeline.process(Array(fixture.samples[chunk..<min(chunk + 1024, fixture.samples.count)]))
-      notes += pipeline.diagnostics.take()
-    }
-    #expect(notes.filter { $0.hasPrefix("pilot on") }.count == 1)
-    #expect(notes.filter { $0.hasPrefix("pilot off") }.count == 1)
-    let dictations = notes.filter { $0.hasPrefix("dictation") }
-    #expect(dictations.count == 1)
-    #expect(dictations.first?.hasPrefix("dictation typed") == true)
-    #expect(dictations.first?.contains("0 pilot gaps") == true)
-    #expect(dictations.first?.contains("because the handle was released") == true)
-    #expect(notes.contains("message: press Execute in mode 1, slot 2; handle held; position 0; knob 0"))
-  }
-}
-
 @Suite struct PilotTests {
   /// 20 ms blocks at 48 kHz: the pilot at `pilot`, and tones at 13 and 14 kHz, where the noise
   /// is measured, at `noise`.

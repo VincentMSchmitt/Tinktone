@@ -56,7 +56,6 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       deliverData?(messages, pilot)
     }
     for block in blocks { deliver?(block.events, block.rms, block.speaking) }
-    DiagnosticLog.write(pipeline.diagnostics.take())
   }
 }
 
@@ -73,23 +72,16 @@ struct InputPipeline {
   private var downsampler = Downsampler()
   private var receiver = MicDataReceiver()
   private var samples = [Int16]()
-  /// What happened around each squeeze, for the diagnostic log.
-  var diagnostics = DictationDiagnostics()
   var pilot: Bool { receiver.pilot }
   init(_ detector: Detector) { self.detector = detector }
   mutating func process(_ chunk: [Int16]) -> (messages: [MicMessage], blocks: [Block]) {
     let messages = receiver.process(chunk)
-    diagnostics.pilot(receiver.pilot, level: receiver.pilotLevel, noise: receiver.noiseLevel)
-    for message in messages { diagnostics.message(message) }
     samples += downsampler.process(chunk)
     var blocks = [Block]()
     while samples.count >= 800 {
       let (events, rms) = detector.process(Array(samples.prefix(800)), held: receiver.pilot)
       samples.removeFirst(800)
       blocks.append(Block(events: events, rms: rms, speaking: detector.isSpeaking))
-      diagnostics.block(
-        events, rms: rms, held: receiver.pilot, pilotLevel: receiver.pilotLevel,
-        noise: receiver.noiseLevel, voiceMin: detector.number("voice_rms_min", 500))
     }
     return (messages, blocks)
   }
