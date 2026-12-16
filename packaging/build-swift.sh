@@ -5,9 +5,9 @@ app="dist/swift/Tinktone.app"
 contents="$app/Contents"
 make test
 # SwiftPM links with the deployment target as the SDK version, which
-# makes AppKit keep the look of macOS 14. Record the real SDK instead.
+# makes AppKit keep the look of the deployment target. Record the real SDK instead.
 sdk="$(xcrun --sdk macosx --show-sdk-version)"
-release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk")
+release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 26.0 -Xlinker "$sdk")
 swift build "${release[@]}"
 bin="$(swift build "${release[@]}" --show-bin-path)"
 mkdir -p "$contents/MacOS" "$contents/Resources"

@@ -6,7 +6,7 @@ import Testing
 // The panes are measured offscreen: the window is never shown, and the controller is
 // built from settings in memory, so no config file is read or written and no audio starts.
 @Suite @MainActor struct SettingsTests {
-  let model = Controller(settings: ["stt_backend": "apple", "enabled": false])
+  let model = Controller(settings: ["enabled": false])
 
   func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
 
@@ -17,6 +17,26 @@ import Testing
         host.view.layoutSubtreeIfNeeded()
         return (item.label, host.preferredContentSize.height)
       })
+  }
+
+  @Test func cleanupPreferenceDefaultsToNatural() {
+    let controller = Controller(settings: ["enabled": false])
+    #expect(controller.cleanup == .natural)
+  }
+
+  @Test func cleanupPreferenceReadsSavedVerbatim() {
+    let controller = Controller(settings: ["enabled": false, "dictation_cleanup": "verbatim"])
+    #expect(controller.cleanup == .verbatim)
+  }
+
+  @Test func cleanupPreferenceReadsSavedIntelligent() {
+    let controller = Controller(settings: ["enabled": false, "dictation_cleanup": "intelligent"])
+    #expect(controller.cleanup == .intelligent)
+  }
+
+  @Test func malformedCleanupPreferenceFallsBackToNatural() {
+    let controller = Controller(settings: ["enabled": false, "dictation_cleanup": "unknown"])
+    #expect(controller.cleanup == .natural)
   }
 
   @Test func eachPaneIsAsTallAsItsContent() {
@@ -34,7 +54,7 @@ import Testing
   @Test func paneFollowsChangingContent() {
     let tabs = SettingsTabs(model: model)
     let before = heights(tabs)["Audio"]!
-    model.config["stt_backend"] = "whisper-cpp"
+    model.speechLanguages = []
     settle()
     let after = heights(tabs)["Audio"]!
     print("Audio pane", before, "->", after)

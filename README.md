@@ -17,7 +17,7 @@ Swift.
 
 ## Install
 
-You need macOS 14 or newer, Apple's command line tools
+You need macOS 26 or newer on a Mac with SpeechTranscriber support, Apple's command line tools
 (`xcode-select --install`), the Ting mic and a USB audio adapter for its
 line-out.
 
@@ -34,7 +34,19 @@ for this Mac's architecture. `TINKTONE_SIGN_IDENTITY=-` signs it ad hoc;
 leave it out to sign with your Apple Development certificate, which keeps
 the macOS permissions across rebuilds. Builds are not notarized.
 
+Apple SpeechAnalyzer transcribes on this Mac as you speak. Tinktone types
+the final text after a pause, normally 800 ms. See [when dictation appears](docs/listening-status-and-sounds.md#when-dictation-appears).
+Tinktone uses installed speech languages only. It never requests a language download or
+sends audio to a server. Select a language in Settings → Audio. Older engine
+settings in `~/.tinktone/config.json` are ignored. Your saved language,
+shortcuts and excluded apps are preserved.
+
 ## Usage
+
+In Settings → Audio → Cleanup, choose **Natural** (the default) to remove
+common English and German hesitations. **Verbatim** keeps Apple's wording.
+**Intelligent** uses Apple Intelligence on this Mac to check spoken corrections
+within the current dictation. It falls back to Natural if unavailable. See [dictation cleanup](docs/listening-status-and-sounds.md#dictation-cleanup).
 
 A microphone appears in the menu bar. [First use](docs/first-use.md) walks
 you from the permissions to the first dictation and button press.
