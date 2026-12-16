@@ -8,11 +8,22 @@ let defaults = ["enter", "escape", "ctrl_c", "shift_tab", "up", "down", "noop", 
 let frequencies = [1500, 2300, 3100, 3900, 2751, 4218, 5685, 7153]
 typealias Config = [String: Any]
 
+enum SpeechEvent {
+  case start([Int16])
+  case audio([Int16])
+  case finish
+  case discard
+}
+
 struct Detector {
   let config: Config
   let coefficients: [Double]
-  var cooldown = 0, last: Int?, quiet = 0
-  var speech = [Int16]()
+  var cooldown = 0, last: Int?
+  private(set) var isSpeaking = false
+  private var preRoll = [Int16]()
+  private var quietSamples = 0
+  private var activeSamples = 0
+  private var elapsedSamples = 0
   init(_ settings: Config) {
     config = settings
     let tones = settings["tones"] as? [String: Double] ?? [:]
@@ -21,7 +32,8 @@ struct Detector {
     }
   }
   func number(_ key: String, _ fallback: Double) -> Double { config[key] as? Double ?? fallback }
-  mutating func process(_ block: [Int16]) -> (Int?, [Int16]?, Double) {
+  mutating func process(_ block: [Int16]) -> (Int?, [SpeechEvent], Double) {
+    guard !block.isEmpty else { return (nil, [], 0) }
     let energy = block.reduce(0.0) { $0 + Double($1) * Double($1) }
     let rms = sqrt(energy / Double(block.count))
     var tone = false
@@ -51,44 +63,43 @@ struct Detector {
         cooldown = max(1, Int(number("tone_debounce_ms", 300) / 50))
       }
     }
-    if !tone && rms >= (speech.isEmpty ? number("vad_rms_start", 800) : number("vad_rms_end", 500))
-    {
-      speech += block
-      quiet = 0
-    } else if !speech.isEmpty {
-      quiet += 1
+    // Keep at most 250 ms before onset. Tone samples are zeroed before entering the
+    // pre-roll so a button press cannot leak into a later speech event.
+    let clean = tone ? [Int16](repeating: 0, count: block.count) : block
+    let starting = !isSpeaking && !tone && rms >= number("vad_rms_start", 800)
+    if !isSpeaking && !starting {
+      preRoll += clean
+      if preRoll.count > 4000 { preRoll.removeFirst(preRoll.count - 4000) }
+      return (slot, [], rms)
     }
-    if !speech.isEmpty
-      && (Double(quiet * 50) >= number("vad_hangover_ms", 800)
-        || Double(speech.count) >= 16 * number("max_utterance_ms", 30000))
-    {
-      let result = speech
-      speech = []
-      quiet = 0
-      return (
-        slot, Double(result.count) >= 16 * number("min_utterance_ms", 400) ? result : nil, rms
-      )
-    }
-    return (slot, nil, rms)
-  }
-}
 
-func wav(_ samples: [Int16]) -> Data {
-  var data = Data("RIFF".utf8)
-  func word<T: FixedWidthInteger>(_ x: T) {
-    withUnsafeBytes(of: x.littleEndian) { data.append(contentsOf: $0) }
+    var events = [SpeechEvent]()
+    if starting {
+      isSpeaking = true
+      events.append(.start(preRoll + clean))
+      preRoll.removeAll(keepingCapacity: true)
+    } else {
+      events.append(.audio(clean))
+    }
+
+    // Only voiced samples qualify a dictation. Elapsed time includes pauses
+    // from onset onward, so silence can't extend a stream indefinitely.
+    elapsedSamples += block.count
+    if starting || (!tone && rms >= number("vad_rms_end", 500)) {
+      activeSamples += block.count
+      quietSamples = 0
+    } else {
+      quietSamples += block.count
+    }
+    if Double(elapsedSamples) >= 16 * number("max_utterance_ms", 30000)
+      || Double(quietSamples) >= 16 * number("vad_hangover_ms", 800)
+    {
+      events.append(Double(activeSamples) >= 16 * number("min_utterance_ms", 400) ? .finish : .discard)
+      isSpeaking = false
+      quietSamples = 0
+      activeSamples = 0
+      elapsedSamples = 0
+    }
+    return (slot, events, rms)
   }
-  word(UInt32(36 + samples.count * 2))
-  data.append(contentsOf: "WAVEfmt ".utf8)
-  word(UInt32(16))
-  word(UInt16(1))
-  word(UInt16(1))
-  word(UInt32(16000))
-  word(UInt32(32000))
-  word(UInt16(2))
-  word(UInt16(16))
-  data.append(contentsOf: "data".utf8)
-  word(UInt32(samples.count * 2))
-  samples.withUnsafeBytes { data.append(contentsOf: $0) }
-  return data
 }

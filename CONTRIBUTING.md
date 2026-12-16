@@ -16,7 +16,7 @@ for other microphones is out of scope for now.
 
 For a question, open an issue with the question form. For a bug, open an
 [issue](https://github.com/VincentMSchmitt/Tinktone/issues) and say which
-macOS version, input adapter and engine you use. I do this in my free time
+macOS version, input adapter and dictation language you use. I do this in my free time
 and usually answer within a week.
 
 Please [report security problems privately](https://github.com/VincentMSchmitt/Tinktone/security/advisories/new).
@@ -26,7 +26,7 @@ It says how to report a problem privately.
 
 ## Set up the project
 
-You need macOS 14 or newer and Apple's command line tools
+You need macOS 26 or newer and Apple's command line tools
 (`xcode-select --install`). Fork the repository, then run:
 
 ```sh

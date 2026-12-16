@@ -57,15 +57,14 @@ front.
 _Avoid_: prompt, transcript
 
 **Engine**:
-The speech recognizer that turns speech into dictation: Apple Speech,
-MacWhisper, whisper.cpp, openai-whisper or a custom command.
+Apple SpeechAnalyzer uses SpeechTranscriber to turn speech into dictation on this Mac.
 _Avoid_: STT, model
 
 **Excluded app**:
 An app that never receives dictation or actions from Tinktone.
 _Avoid_: blocked app, deny list
 
-**TINGDISK**:
+**Mic disk**:
 The disk the mic shows on the Mac over USB-C, where its `config.json` and
-tone files live.
+tone files live. It can appear as FX MIC DISK or TINGDISK.
 _Avoid_: mic storage, USB drive

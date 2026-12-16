@@ -1,12 +1,11 @@
 import AVFoundation
 import Combine
 import CoreAudio
-import Speech
 import SwiftUI
 
 /// The steps of the setup guide, in order.
 enum SetupStep: Int, CaseIterable {
-  case welcome, connect, microphone, level, tones, buttons, engine, accessibility, trial, done
+  case welcome, connect, microphone, level, tones, buttons, language, accessibility, trial, done
   /// Steps that need the mic at hand can be skipped.
   var skippable: Bool { [.connect, .level, .tones, .buttons, .trial].contains(self) }
 }
@@ -83,8 +82,8 @@ final class Setup: ObservableObject {
       model.$devices.map { _ in }.eraseToAnyPublisher(),
       model.$mic.map { _ in }.eraseToAnyPublisher(),
       model.$access.map { _ in }.eraseToAnyPublisher(),
-      model.$speech.map { _ in }.eraseToAnyPublisher(),
-      model.$mounted.map { _ in }.eraseToAnyPublisher(),
+      model.$speechLanguages.map { _ in }.eraseToAnyPublisher(),
+      model.$micDisk.map { _ in }.eraseToAnyPublisher(),
       model.$login.map { _ in }.eraseToAnyPublisher(),
       model.$gain.map { _ in }.eraseToAnyPublisher(),
       model.$adjustable.map { _ in }.eraseToAnyPublisher(),
@@ -104,26 +103,11 @@ final class Setup: ObservableObject {
     case .level: return level.passed
     case .tones: return tonesInstalled
     case .buttons: return buttons.passed
-    case .engine: return engineReady
+    case .language: return model.speechReady
     case .accessibility: return model.access
     case .trial: return !transcript.isEmpty
     }
   }
-  var engineReady: Bool {
-    switch model.backend {
-    case "apple": return model.speech
-    case "whisper-cpp":
-      let path = model.config["stt_model"] as? String ?? ""
-      return fm.fileExists(atPath: (path as NSString).expandingTildeInPath)
-    case "macwhisper":
-      return findTool(
-        model.config["mw_binary"] as? String ?? "/Applications/MacWhisper.app/Contents/MacOS/mw")
-        != nil
-    case "openai-whisper": return findTool("whisper") != nil
-    default: return true
-    }
-  }
-
   func forward() {
     guard let next = SetupStep(rawValue: step.rawValue + 1) else {
       close()
@@ -177,7 +161,9 @@ final class Setup: ObservableObject {
     case .trial:
       model.previewDictation = { [weak self] result in
         switch result {
-        case .success(let text) where text.isEmpty: self?.problem = "No speech heard. Try again."
+        case .success(let text) where text.isEmpty:
+          self?.transcript = ""
+          self?.problem = "Nothing to type. Try another dictation."
         case .success(let text):
           self?.transcript = text
           self?.problem = ""
@@ -234,14 +220,6 @@ final class Setup: ObservableObject {
       DispatchQueue.main.async { self.model.refresh() }
     }
   }
-  func allowSpeech() {
-    guard SFSpeechRecognizer.authorizationStatus() == .notDetermined else {
-      return openPrivacySettings("SpeechRecognition")
-    }
-    SFSpeechRecognizer.requestAuthorization { _ in
-      DispatchQueue.main.async { self.model.refresh() }
-    }
-  }
   func allowAccessibility() {
     guard !askedAccessibility else { return openPrivacySettings("Accessibility") }
     askedAccessibility = true
@@ -281,16 +259,6 @@ struct SetupView: View {
   private var step: SetupStep { setup.step }
   private var motion: Animation {
     reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.4, bounce: 0.25)
-  }
-  /// The engines to choose from. A custom command is set in config.json, so it shows only
-  /// when it is already chosen.
-  private var engines: [(String, String, String)] {
-    [
-      ("apple", "Apple Speech", "Built into macOS. Runs on this Mac."),
-      ("macwhisper", "MacWhisper", "Uses the MacWhisper app."),
-      ("whisper-cpp", "whisper.cpp", "Runs Whisper on this Mac. Needs a model file."),
-      ("openai-whisper", "OpenAI Whisper", "Uses the whisper command-line tool."),
-    ] + (model.backend == "custom" ? [("custom", "Custom command", "Set in config.json.")] : [])
   }
 
   private var progress: some View {
@@ -354,7 +322,7 @@ struct SetupView: View {
     case .level: return "Check the Level"
     case .tones: return "Load the Tones"
     case .buttons: return "Test the Buttons"
-    case .engine: return "Choose an Engine"
+    case .language: return "Choose a Language"
     case .accessibility: return "Allow Accessibility"
     case .trial: return "Try It"
     case .done: return "You’re All Set"
@@ -375,7 +343,7 @@ struct SetupView: View {
     case .buttons:
       return
         "Press Execute. Then press Slot and Execute. Then press Mode and Execute. No keys are sent."
-    case .engine: return "The engine turns your speech into text."
+    case .language: return "Choose a language installed on this Mac for speech recognition."
     case .accessibility:
       return "Tinktone needs Accessibility access to type your dictation and send keys."
     case .trial: return "Squeeze the handle, say something, and let go."
@@ -428,12 +396,12 @@ struct SetupView: View {
         done: setup.level.passed,
         text: setup.level.passed ? "Your voice comes through clearly" : listening ?? "Listening…")
     case .tones:
-      numbered(["Connect the mic to your Mac with USB-C.", "Wait for TINGDISK to appear."])
+      numbered(["Connect the mic to your Mac with USB-C.", "Wait for the mic’s disk to appear."])
       StatusLine(
-        done: model.mounted, text: model.mounted ? "TINGDISK connected" : "Waiting for TINGDISK…")
+        done: model.mounted, text: model.connectedDiskLabel ?? "Waiting for the mic’s disk…")
       if setup.tonesInstalled {
         StatusLine(done: true, text: "Tones installed")
-        Text("Eject TINGDISK, then turn the mic off and on again.")
+        Text("Eject the mic’s disk, then turn the mic off and on again.")
           .fixedSize(horizontal: false, vertical: true)
       } else {
         Button("Back Up and Install", action: setup.installTones).disabled(!model.mounted)
@@ -444,51 +412,8 @@ struct SetupView: View {
       StatusLine(
         done: setup.buttons.passed,
         text: setup.buttons.passed ? "All three buttons work" : listening ?? nextButton)
-    case .engine:
-      VStack(spacing: 4) {
-        ForEach(engines, id: \.0) { engine in
-          let selected = model.backend == engine.0
-          Button {
-            model.set("stt_backend", engine.0)
-          } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-              Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-              VStack(alignment: .leading, spacing: 1) {
-                Text(engine.1)
-                Text(engine.2).font(.callout).foregroundStyle(.secondary)
-              }
-              Spacer(minLength: 0)
-            }.padding(.horizontal, 8).padding(.vertical, 5)
-              .background(
-                selected ? Color.accentColor.opacity(0.12) : .clear,
-                in: RoundedRectangle(cornerRadius: 6)
-              ).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-        }
-      }.animation(motion, value: model.backend)
-      if model.backend == "apple" {
-        if model.speech {
-          StatusLine(done: true, text: "Speech Recognition allowed")
-        } else {
-          Button("Allow Speech Recognition…", action: setup.allowSpeech)
-        }
-      } else if model.backend == "whisper-cpp" {
-        HStack {
-          StatusLine(
-            done: setup.engineReady,
-            text: setup.engineReady
-              ? URL(fileURLWithPath: model.config["stt_model"] as? String ?? "").lastPathComponent
-              : "No model file")
-          Spacer()
-          Button("Choose Model File…") { chooseModelFile(model) }
-        }
-      } else if model.backend == "macwhisper" && !setup.engineReady {
-        Text("Install MacWhisper first.").foregroundStyle(.secondary)
-      } else if model.backend == "openai-whisper" && !setup.engineReady {
-        Text("Install the whisper command first.").foregroundStyle(.secondary)
-      }
+    case .language:
+      languagePicker(model)
     case .accessibility:
       if model.access {
         StatusLine(done: true, text: "Accessibility allowed")

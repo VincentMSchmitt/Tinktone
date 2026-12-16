@@ -2,7 +2,6 @@ import AVFoundation
 import Speech
 import SwiftUI
 
-let disk = URL(fileURLWithPath: "/Volumes/TINGDISK")
 let loginLabel = "io.github.vincentmschmitt.tinktone"
 let loginFile = home.appendingPathComponent("Library/LaunchAgents/" + loginLabel + ".plist")
 
@@ -17,8 +16,10 @@ final class Controller: ObservableObject {
   @Published var devices = [String]()
   @Published var mic = false
   @Published var access = false
-  @Published var speech = false
-  @Published var mounted = false
+  @Published var speechLanguages: [String]?
+  @Published var micDisk: MicDisk?
+  var mounted: Bool { micDisk != nil }
+  var connectedDiskLabel: String? { micDisk.map { $0.name + " connected" } }
   @Published var login = fm.fileExists(atPath: loginFile.path)
   @Published var level = 0.0
   @Published var gain = 0.0
@@ -48,30 +49,59 @@ final class Controller: ObservableObject {
   var status: ListeningState {
     guard connection == .listening else { return connection }
     if !access { return .accessibility }
-    if backend == "apple" && !speech { return .recognition }
+    if speechLanguages != nil && !speechReady { return .recognition }
     return .listening
   }
   @Published var last = "No input yet"
-  @Published var verifying = false
+  @Published var verifying = false {
+    didSet { if verifying { cancelDictation() } }
+  }
   /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
   /// after the first tone.
   var heardTone: ((Int) -> Void)?
   /// Gets each dictation instead of the app in front, so the setup guide can show it.
-  var previewDictation: ((Result<String, Error>) -> Void)?
+  var previewDictation: ((Result<String, Error>) -> Void)? {
+    didSet { cancelDictation() }
+  }
   /// Opens the setup guide.
   var showSetup: (() -> Void)?
   @Published var confirm = false
   @Published var selectedSlot = 0
   @Published var recordingSlot: Int?
   var keyMonitor: Any?
-  var capture: Capture?
+  var capture: Capture? {
+    didSet { cancelDictation() }
+  }
   var readonly = false
   var icon: ((Bool) -> Void)?
-  let audio = DispatchQueue(label: "Tinktone session"),
-    worker = DispatchQueue(label: "Tinktone transcription")
+  let audio = DispatchQueue(label: "Tinktone session")
+  private let dictation = DictationQueue()
   var enabled: Bool { config["enabled"] as? Bool ?? true }
   var device: String { config["device_name"] as? String ?? "USB Audio Device" }
-  var backend: String { config["stt_backend"] as? String ?? "macwhisper" }
+  var cleanup: DictationCleanup {
+    DictationCleanup(rawValue: config["dictation_cleanup"] as? String ?? "") ?? .natural
+  }
+  var speechLocale: String {
+    let saved = config["speech_locale"] as? String
+    let requested = Locale(identifier: saved ?? Locale.current.identifier)
+    let installed = speechLanguages ?? []
+    if let match = installed.first(where: {
+      Locale(identifier: $0).identifier(.bcp47) == requested.identifier(.bcp47)
+    }) { return match }
+    // Preserve an explicit choice if its assets disappear.
+    if let saved { return saved }
+    return installed.first {
+      Locale(identifier: $0).language.languageCode == requested.language.languageCode
+    } ?? requested.identifier
+  }
+  var speechReady: Bool { speechLanguages?.contains(speechLocale) == true }
+
+  func refreshLanguages() {
+    Task { @MainActor in
+      speechLanguages = SpeechTranscriber.isAvailable
+        ? await SpeechTranscriber.installedLocales.map(\.identifier).sorted() : []
+    }
+  }
   var mappings: [String: String] { config["slot_actions"] as? [String: String] ?? [:] }
   var excludedIDs: Set<String> { Set(config["excluded_app_bundle_ids"] as? [String] ?? []) }
   var excludedApplications: [AppExclusion] {
@@ -115,18 +145,12 @@ final class Controller: ObservableObject {
         else { throw Failure("Invalid settings") }
         config = settings
       }
-      if backend == "macwhisper"
-        && !fm.isExecutableFile(
-          atPath: config["mw_binary"] as? String ?? "/Applications/MacWhisper.app/Contents/MacOS/mw"
-        )
-      {
-        config["stt_backend"] = "apple"
-      }
     } catch {
       readonly = true
       connection = .configuration
       return
     }
+    refreshLanguages()
     refresh()
   }
   /// Shows the given settings without reading or writing ~/.tinktone and without touching
@@ -137,6 +161,7 @@ final class Controller: ObservableObject {
   }
   func set(_ key: String, _ value: Any) {
     guard !readonly else { return }
+    if key == "speech_locale" { cancelDictation() }
     config[key] = value
     do {
       try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -170,8 +195,11 @@ final class Controller: ObservableObject {
     let was = mic
     mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     access = AXIsProcessTrusted()
-    speech = SFSpeechRecognizer.authorizationStatus() == .authorized
-    mounted = fm.fileExists(atPath: disk.path)
+    let connected = MicDisk.connected()
+    if connected != micDisk {
+      confirm = false
+      micDisk = connected
+    }
     let inputs = Capture.inputs
     devices = inputs.map { $0.localizedName }
     if was != mic || old.contains(device) != devices.contains(device) || connection == .starting {
@@ -219,10 +247,11 @@ final class Controller: ObservableObject {
       capture = source
       connection = .connecting
       lastBuffer = Date()
-      source.deliver = { [weak self, weak source] slot, clip, rms, active in
+      source.deliver = { [weak self, weak source] slot, events, rms, active in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
           if rms < 0 {
+            self.cancelDictation()
             self.connection = .format
             return
           }
@@ -239,7 +268,9 @@ final class Controller: ObservableObject {
               self.output(self.mappings[String(slot + 1)] ?? defaults[slot])
             }
           }
-          if let clip, !self.verifying { self.submit(clip, source) }
+          if !self.verifying {
+            for event in events { self.handleSpeech(event) }
+          }
         }
       }
       audio.async {
@@ -253,22 +284,21 @@ final class Controller: ObservableObject {
       recover()
     }
   }
-  func submit(_ clip: [Int16], _ source: Capture) {
-    let front = NSWorkspace.shared.frontmostApplication
-    guard previewDictation != nil || front.map(allowed) == true else {
-      last =
-        "Dictation blocked in "
-        + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app")
-      return
-    }
-    let settings = config
-    last = "Transcribing…"
-    worker.async {
-      let result = Result {
-        try transcribe(clip, settings).trimmingCharacters(in: .whitespacesAndNewlines)
+  private func cancelDictation() {
+    dictation.reset()
+    if last == "Transcribing…" { last = "Dictation cancelled" }
+  }
+
+  private func handleSpeech(_ event: SpeechEvent) {
+    switch event {
+    case .start(let samples):
+      let front = NSWorkspace.shared.frontmostApplication
+      guard previewDictation != nil || front.map(allowed) == true else {
+        last = "Dictation blocked in " + (front?.localizedName ?? "this app")
+        return
       }
-      DispatchQueue.main.async {
-        guard self.capture === source, !self.verifying else { return }
+      dictation.start(samples, locale: speechLocale, cleanup: cleanup) { [weak self] result in
+        guard let self else { return }
         if let preview = self.previewDictation {
           self.last = "Dictation shown in setup"
           return preview(result)
@@ -282,11 +312,20 @@ final class Controller: ObservableObject {
           if !text.isEmpty {
             self.output("transcript", text)
           } else {
-            self.last = "No speech detected"
+            self.last = "Nothing to type"
           }
         case .failure(let error): self.last = error.localizedDescription
         }
       }
+    case .audio(let samples):
+      dictation.append(samples)
+    case .finish:
+      if dictation.isActive {
+        last = "Transcribing…"
+        dictation.finish()
+      }
+    case .discard:
+      dictation.discard()
     }
   }
   func allowed(_ app: NSRunningApplication) -> Bool {
@@ -338,27 +377,13 @@ final class Controller: ObservableObject {
   }
   @discardableResult func installTones() -> Bool {
     let backup = folder.appendingPathComponent("backup-" + UUID().uuidString)
-    let files = ["config.json"] + (1...4).map { "samples/" + String($0) + ".wav" }
     do {
-      guard mounted, fm.fileExists(atPath: disk.path), let root = Bundle.main.resourceURL else {
-        throw Failure("Connect TINGDISK")
+      guard let disk = micDisk, disk == MicDisk.connected() else {
+        throw Failure("Connect one Ting mic over USB-C and try again.")
       }
-      try fm.createDirectory(
-        at: backup.appendingPathComponent("samples"), withIntermediateDirectories: true)
-      for name in files {
-        let url = disk.appendingPathComponent(name)
-        if fm.fileExists(atPath: url.path) {
-          try fm.copyItem(at: url, to: backup.appendingPathComponent(name))
-        }
-      }
-      try fm.createDirectory(
-        at: disk.appendingPathComponent("samples"), withIntermediateDirectories: true)
-      for name in files {
-        let data = try Data(contentsOf: root.appendingPathComponent("ting-config/" + name))
-        let url = disk.appendingPathComponent(name)
-        try data.write(to: url)
-        guard try Data(contentsOf: url) == data else { throw Failure("Verification failed") }
-      }
+      guard let root = Bundle.main.resourceURL else { throw Failure("Missing tone files") }
+      try ToneInstaller.install(
+        from: root.appendingPathComponent("ting-config"), to: disk.url, backup: backup)
       last = "Copied · eject and restart the mic"
       return true
     } catch {

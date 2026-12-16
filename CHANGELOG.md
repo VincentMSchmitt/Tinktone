@@ -14,8 +14,12 @@ All notable changes to Tinktone are recorded here. The format follows
   a text macro when the mic plays its tone.
 - Load tones puts the tone files on the mic and backs up the files it
   replaces.
-- Speech recognition with Apple Speech on this Mac, MacWhisper, whisper.cpp,
-  openai-whisper or a custom command.
+- On-device dictation with Apple SpeechAnalyzer using installed languages.
+- Settings → Audio → Cleanup offers Natural (the default) for common English
+  and German hesitations and Verbatim to keep Apple's wording.
+- Optional Intelligent cleanup uses on-device Apple Intelligence to check
+  spoken corrections and repetitions in English and German. If unavailable,
+  it uses Natural.
 - A list of apps that never receive dictation or keystrokes.
 - A setup guide on first launch that walks you through connecting the mic,
   the permissions, the tones, a button test and a first dictation. Settings
@@ -23,14 +27,23 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Tinktone transcribes as you speak and types only the final text. It
+  retains quiet syllables and pauses and silences detected button tones.
+
+- **Breaking:** Requires macOS 26 or newer and SpeechTranscriber support.
+  The previous Apple recognizer and external engines have been removed.
+  Old engine settings are ignored. Select a language in Settings → Audio.
+
 - **Breaking:** Tinktone replaces TINK Agent. Settings now live in
   `~/.tinktone/config.json`: move your old `~/.tink-agent/config.json`
-  there, and grant Microphone, Accessibility and Speech Recognition again.
+  there, and grant Microphone and Accessibility again.
 
 ### Fixed
 
-- The app now really runs on macOS 14 and later. Earlier builds needed the
-  macOS version they were built on.
+- Load Tones recognizes the EP-2350 over USB even when its disk is named
+  FX MIC DISK. The four WAV files now go to the disk root, matching
+  the paths in the mic’s configuration.
+
 - Each Settings tab is now as tall as its content, and the window resizes
   when you switch tabs or a tab's content changes. General was far too tall
   before.

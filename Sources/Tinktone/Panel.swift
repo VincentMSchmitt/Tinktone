@@ -1,5 +1,4 @@
 import AVFoundation
-import Speech
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,11 +8,60 @@ func openPrivacySettings(_ name: String) {
     URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + name)!)
 }
 
-/// Asks for a whisper.cpp model file and saves its path.
-func chooseModelFile(_ model: Controller) {
-  let panel = NSOpenPanel()
-  if panel.runModal() == .OK, let url = panel.url {
-    model.set("stt_model", url.path)
+/// Both setup and Audio settings use the languages already on this Mac.
+@ViewBuilder func languagePicker(_ model: Controller) -> some View {
+  if let languages = model.speechLanguages {
+    if languages.isEmpty {
+      Label("No speech languages available.", systemImage: "info.circle")
+    } else {
+      Picker("Language", selection: Binding(
+        get: { model.speechLocale }, set: { model.set("speech_locale", $0) }
+      )) {
+        if !model.speechReady {
+          Text("Unavailable · " + model.speechLocale).tag(model.speechLocale)
+        }
+        ForEach(languages, id: \.self) { identifier in
+          Text(Locale.current.localizedString(forIdentifier: identifier) ?? identifier)
+            .tag(identifier)
+        }
+      }
+    }
+    if !model.speechReady {
+      Text("Choose an installed speech language or refresh after installing speech assets in macOS.")
+        .font(.callout).foregroundStyle(.secondary)
+    }
+    Button("Refresh Languages", action: model.refreshLanguages)
+  } else {
+    Text("Checking available languages…").foregroundStyle(.secondary)
+  }
+}
+
+/// Selects whether completed speech keeps Apple's wording or receives filler cleanup.
+@ViewBuilder func cleanupPicker(_ model: Controller) -> some View {
+  Picker(selection: Binding(
+    get: { model.cleanup }, set: { model.set("dictation_cleanup", $0.rawValue) }
+  )) {
+    Text("Verbatim").tag(DictationCleanup.verbatim)
+    Text("Natural").tag(DictationCleanup.natural)
+    Text("Intelligent").tag(DictationCleanup.intelligent)
+  } label: {
+    VStack(alignment: .leading, spacing: 3) {
+      Text("Cleanup")
+      Group {
+        switch model.cleanup {
+        case .verbatim:
+          Text("Keeps Apple’s wording and punctuation.")
+        case .natural:
+          Text("Removes common fillers in English and German.")
+        case .intelligent:
+          if let reason = AppleCorrectionModel.unavailableReason(locale: model.speechLocale) {
+            Text("\(reason) Natural cleanup will be used.")
+          } else {
+            Text("Uses Apple Intelligence to resolve corrections and repeated phrases in this dictation.")
+          }
+        }
+      }.font(.callout).foregroundStyle(.secondary)
+    }
   }
 }
 
@@ -80,21 +128,12 @@ struct Panel: View {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         privacy("Accessibility")
       }
-      if model.backend == "apple" {
-        permission("Speech Recognition", model.speech) {
-          if SFSpeechRecognizer.authorizationStatus() == .notDetermined {
-            SFSpeechRecognizer.requestAuthorization { _ in }
-          } else {
-            privacy("SpeechRecognition")
-          }
-        }
-      }
     }
   }
   var hardware: some View {
     Section("Mic · EP-2350") {
       HStack {
-        Text(model.mounted ? "TINGDISK connected" : "Connect USB-C to load tones")
+        Text(model.connectedDiskLabel ?? "Connect USB-C to load tones")
         Spacer()
         Button("Load Tones…") { model.confirm = true }.disabled(!model.mounted)
       }
@@ -138,10 +177,6 @@ struct Panel: View {
               && AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
             {
               AVCaptureDevice.requestAccess(for: .audio) { _ in }
-            } else if model.status == .recognition
-              && SFSpeechRecognizer.authorizationStatus() == .notDetermined
-            {
-              SFSpeechRecognizer.requestAuthorization { _ in }
             } else {
               privacy(pane)
             }
@@ -214,34 +249,8 @@ struct Panel: View {
             }
           }
           Section("Transcription") {
-            Picker("Engine", selection: field("stt_backend", model.backend)) {
-              Text("Apple Speech").tag("apple")
-              Text("MacWhisper").tag("macwhisper")
-              Text("whisper.cpp").tag("whisper-cpp")
-              Text("OpenAI Whisper").tag("openai-whisper")
-              Text("Custom command").tag("custom")
-            }
-            if model.backend == "apple" {
-              Picker("Language", selection: field("speech_locale", Locale.current.identifier)) {
-                ForEach(
-                  Array(
-                    Set(
-                      SFSpeechRecognizer.supportedLocales().map { $0.identifier } + [
-                        Locale.current.identifier
-                      ])
-                  ).sorted(), id: \.self
-                ) { Text(Locale.current.localizedString(forIdentifier: $0) ?? $0).tag($0) }
-              }
-            } else if model.backend == "custom" {
-              Button("Reveal config.json to edit stt_command") {
-                NSWorkspace.shared.activateFileViewerSelecting([configURL])
-              }
-            } else {
-              TextField("Model", text: field("stt_model", ""))
-              if model.backend == "whisper-cpp" {
-                Button("Choose model file…") { chooseModelFile(model) }
-              }
-            }
+            languagePicker(model)
+            cleanupPicker(model)
           }
 
         }.formStyle(.grouped).toggleStyle(.switch)
