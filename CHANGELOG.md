@@ -24,6 +24,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - A setup guide on first launch that walks you through connecting the mic,
   the permissions, the tones, a button test and a first dictation. Settings
   → General can show it again.
+- The setup guide checks the mic’s firmware when you load the tones. Below
+  1.1.2 the mic plays its factory sounds instead of the tones, so the guide
+  asks you to update and links to the download.
 
 ### Changed
 
