@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-16)
+Accepted (2026-12-16). Supersedes [ADR 1](0001-detect-mic-buttons-as-audio-tones.md) and
+[ADR 7](0007-turn-the-buttons-off-with-no-mode-led.md).
 
 ## Context
 
@@ -44,16 +45,19 @@ hardware can do, and Tinktone chooses what to use.
 - USB is for setup only: a serial channel for requests and settings, which the mic keeps in its
   own memory, and the mic disk for firmware files. Tinktone installs and updates the firmware,
   and flashes the stock firmware back from a file the user downloads.
-- Tinktone keeps detecting tones (ADR 1) for mics with the stock firmware.
+- Tinktone supports only this firmware. It stops detecting tones (ADR 1) and loading them onto
+  the mic (ADR 7); a mic with the stock firmware has to be flashed first.
 
 ## Consequences
 
 - Dictation can follow the handle exactly, and Settings can show the mic's mode, slot and
   handle as they change.
-- Up to 16 actions; the highest mode B tone and buttons off stop being special cases.
+- Up to 16 actions; the highest mode B tone and mode off stop being special cases.
 - The protocol has room for the accelerometer and the battery level later.
-- The mic has to be flashed once by hand, holding the handle and pressing a button.
-- Tinktone gets a second way to read the mic, beside the tones, and a firmware to maintain.
+- The mic has to be flashed once by hand, with the handle fully squeezed and a button pressed.
+- Tinktone reads the mic one way only, but has a firmware to maintain. The tone detector, Load
+  Tones and the tone steps of the setup guide go.
+- Tinktone no longer works with a mic on the stock firmware.
 - The line-out loses the voice above about 7 kHz and carries a faint high tone some people hear.
 - Only one adapter was measured. One that cuts the high band leaves no room for data, which is
   why calibration decides the band.
