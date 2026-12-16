@@ -33,6 +33,8 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Tinktone reads the mic's input at 48 kHz instead of 16 kHz, so it can hear
+  the data of the Tinktone firmware. It decodes the data but doesn't use it yet.
 - The mic with no mode LED lit is now called mode off, in Settings → Buttons,
   the setup guide and the docs. Before, Tinktone said its buttons were off.
 - **Breaking:** Load the tones again. Each press of the mic's Mode button

@@ -5,9 +5,17 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let queue = DispatchQueue(label: "Tinktone audio")
   var samples = [Int16]()
   var detector: Detector
+  /// The input comes at 48 kHz, so the data of the Tinktone firmware arrives; the detector and
+  /// dictation get it at 16 kHz.
+  private var downsampler = Downsampler()
+  private var receiver = MicDataReceiver()
+  private var pilot = false
   /// Gets each block's tone, speech events, RMS, whether speech is on, and whether the handle
   /// is held. An RMS below 0 means the input's format is unsupported.
   var deliver: ((Int?, [SpeechEvent], Double, Bool, Bool) -> Void)?
+  /// Gets the new messages from the Tinktone firmware and whether its pilot is heard, whenever
+  /// either changes. Nothing is decoded while it is nil.
+  var deliverData: (([MicMessage], Bool) -> Void)?
   static var inputs: [AVCaptureDevice] {
     AVCaptureDevice.DiscoverySession(
       deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified
@@ -19,7 +27,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     let input = try AVCaptureDeviceInput(device: device)
     let output = AVCaptureAudioDataOutput()
     output.audioSettings = [
-      AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
+      AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: MicData.rate, AVNumberOfChannelsKey: 1,
       AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
       AVLinearPCMIsNonInterleaved: false,
     ]
@@ -35,7 +43,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   ) {
     guard let data = buffer.dataBuffer,
       let format = buffer.formatDescription?.audioStreamBasicDescription,
-      format.mSampleRate == 16000, format.mBytesPerFrame == 2, format.mChannelsPerFrame == 1
+      format.mSampleRate == Double(MicData.rate), format.mBytesPerFrame == 2, format.mChannelsPerFrame == 1
     else {
       deliver?(nil, [], -1, false, false)
       return
@@ -47,7 +55,14 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         data, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
     }
     guard status == 0 else { return }
-    samples += chunk
+    if let deliverData {
+      let messages = receiver.process(chunk)
+      if !messages.isEmpty || receiver.pilot != pilot {
+        pilot = receiver.pilot
+        deliverData(messages, pilot)
+      }
+    }
+    samples += downsampler.process(chunk)
     while samples.count >= 800 {
       let block = Array(samples.prefix(800))
       let (slot, events, rms) = detector.process(block)
