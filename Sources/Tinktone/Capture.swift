@@ -5,7 +5,11 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let queue = DispatchQueue(label: "Tinktone audio")
   var samples = [Int16]()
   var detector: Detector
-  var deliver: ((Int?, [SpeechEvent], Double, Bool) -> Void)?
+  var deliver: ((Int?, [SpeechEvent], Double, Bool, ToneProbe?) -> Void)?
+  private var probing = false
+  func setProbing(_ value: Bool) {
+    queue.async { self.probing = value }
+  }
   static var inputs: [AVCaptureDevice] {
     AVCaptureDevice.DiscoverySession(
       deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified
@@ -35,7 +39,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       let format = buffer.formatDescription?.audioStreamBasicDescription,
       format.mSampleRate == 16000, format.mBytesPerFrame == 2, format.mChannelsPerFrame == 1
     else {
-      deliver?(nil, [], -1, false)
+      deliver?(nil, [], -1, false, nil)
       return
     }
     guard data.dataLength > 0, data.dataLength % 2 == 0 else { return }
@@ -47,9 +51,10 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     guard status == 0 else { return }
     samples += chunk
     while samples.count >= 800 {
-      let (slot, events, rms) = detector.process(Array(samples.prefix(800)))
+      let block = Array(samples.prefix(800))
+      let (slot, events, rms) = detector.process(block)
       samples.removeFirst(800)
-      deliver?(slot, events, rms, detector.isSpeaking)
+      deliver?(slot, events, rms, detector.isSpeaking, probing ? ToneProbe.measure(block) : nil)
     }
   }
 }

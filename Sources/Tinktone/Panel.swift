@@ -138,9 +138,23 @@ struct Panel: View {
         Button("Load Tones…") { model.confirm = true }.disabled(!model.mounted)
       }
       HStack {
-        Text(
-          model.verifying ? "Press the Execute button now" : "After restarting the mic, test a tone"
-        )
+        VStack(alignment: .leading, spacing: 3) {
+          if model.verifying {
+            Text("Hold the handle and press the white Execute button once.")
+            let peak = "Peak level " + String(Int(model.testPeak))
+            if let tone = model.testTone, let frequency = tone.frequency {
+              Text(peak + " · " + String(Int(frequency.rounded())) + " Hz · "
+                + String(Int(tone.purity * 100)) + "% purity").font(.callout)
+            } else {
+              Text(peak + " · No clear tone yet").font(.callout)
+            }
+          } else if let slot = model.verifiedSlot {
+            Label("Verified button " + String(slot), systemImage: "checkmark.circle.fill")
+              .foregroundStyle(.green)
+          } else {
+            Text("After restarting the mic, test a tone")
+          }
+        }
         Spacer()
         Button(model.verifying ? "Cancel" : "Test Button") { model.verifying.toggle() }.disabled(
           (model.capture == nil && !model.verifying) || model.heardTone != nil)
