@@ -53,6 +53,8 @@ final class Setup: ObservableObject {
   @Published private(set) var back = false
   @Published private(set) var buttons = ButtonTest()
   @Published private(set) var pressed = Set<MicDrawing.Part>()
+  /// Whether the last tone on the button step had no mode LED, so the buttons are off.
+  @Published private(set) var heardButtonsOff = false
   @Published private(set) var level = LevelCheck()
   @Published private(set) var tonesInstalled = false
   @Published private(set) var transcript = ""
@@ -150,8 +152,7 @@ final class Setup: ObservableObject {
     case .level:
       levelWatcher = model.$level.sink { [weak self] in self?.level.hear($0) }
     case .buttons:
-      model.verifying = true
-      model.heardTone = { [weak self] in self?.hear($0) }
+      model.listen("setup guide") { [weak self] in self?.hear($0) }
     case .accessibility where !AXIsProcessTrusted():
       timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] timer in
         guard let self, AXIsProcessTrusted() else { return }
@@ -183,8 +184,7 @@ final class Setup: ObservableObject {
     timer = nil
     levelWatcher = nil
     if step == .buttons {
-      model.verifying = false
-      model.heardTone = nil
+      model.stopListening("setup guide")
     }
     if step == .trial { model.previewDictation = nil }
   }
@@ -207,9 +207,11 @@ final class Setup: ObservableObject {
     // "Buttons off" proves no button; it means the mic has no mode LED lit.
     guard slot != buttonsOff else {
       problem = "No mode LED is lit, so the buttons are off. Press Mode, then Execute."
+      heardButtonsOff = true
       return
     }
     problem = ""
+    heardButtonsOff = false
     let parts = buttons.hear(slot)
     pressed = parts
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -256,11 +258,12 @@ struct StatusLine: View {
   }
 }
 
-/// Redraws its content on every level change, so the rest of the guide doesn't.
+/// Redraws its content on every change of the level or the handle, so the rest of the guide
+/// doesn’t.
 struct LevelReader<Content: View>: View {
   @ObservedObject var model: Controller
-  let content: (Double) -> Content
-  var body: some View { content(model.level) }
+  let content: (Double, Bool) -> Content
+  var body: some View { content(model.level, model.handleHeld) }
 }
 
 struct SetupView: View {
@@ -283,22 +286,23 @@ struct SetupView: View {
     }.accessibilityElement(children: .ignore)
       .accessibilityLabel("Step \(step.rawValue + 1) of \(SetupStep.allCases.count)")
   }
-  @ViewBuilder private var drawing: some View {
-    if [.level, .trial].contains(step) {
-      LevelReader(model: model) { drawing(glow: $0) }
-    } else {
-      drawing(glow: 0)
+  /// The drawing follows the handle on every step and glows with the level on the steps that
+  /// listen to speech.
+  private var drawing: some View {
+    LevelReader(model: model) { level, held in
+      drawing(held: held, glow: [.level, .trial].contains(step) ? level : 0)
     }
   }
-  private func drawing(glow: Double) -> some View {
+  private func drawing(held: Bool, glow: Double) -> some View {
     let heard = setup.buttons.heard.last ?? 0
     return MicDrawing(
-      bank: step == .buttons ? heard / 4 : 0, slot: step == .buttons ? heard % 4 : 0,
+      bank: step != .buttons ? 0 : setup.heardButtonsOff ? nil : heard / 4,
+      slot: step == .buttons ? heard % 4 : 0,
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })
         : step == .connect ? [.lineOut] : step == .buttons ? setup.pressed : [],
       checked: step == .buttons ? setup.buttons.proved : [],
-      glow: glow
+      held: held, glow: glow
     )
     .opacity(setup.appeared ? 1 : 0)
     .scaleEffect(setup.appeared || reduceMotion ? 1 : 0.94)
@@ -394,7 +398,7 @@ struct SetupView: View {
             ? "Allow Microphone…" : "Open System Settings…", action: setup.allowMicrophone)
       }
     case .level:
-      LevelReader(model: model) { LevelMeter(level: $0) }
+      LevelReader(model: model) { level, _ in LevelMeter(level: level) }
       HStack(spacing: 6) {
         Image(systemName: "mic.fill").imageScale(.small)
         Slider(value: Binding(get: { model.gain }, set: model.setGain), in: 0...1) {

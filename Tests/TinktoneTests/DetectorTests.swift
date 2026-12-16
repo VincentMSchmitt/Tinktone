@@ -88,6 +88,24 @@ func eventText(_ events: [SpeechEvent]) -> String {
     #expect(!detector.isSpeaking)
   }
 
+  /// A 50 ms block of noise at about the given RMS.
+  private func hiss(_ rms: Double) -> [Int16] {
+    (0..<800).map { i in Int16(i % 2 == 0 ? rms : -rms) }
+  }
+
+  @Test func handleCountsAsHeldWhileTheMicPassesItsNoise() {
+    var detector = Detector([:])
+    _ = detector.process(hiss(2))
+    #expect(!detector.handleHeld)
+    _ = detector.process(hiss(50))
+    #expect(detector.handleHeld)
+    // A single quiet block doesn't release it; `handle_release_ms` (300 ms) of them do.
+    _ = detector.process(hiss(2))
+    #expect(detector.handleHeld)
+    for _ in 0..<5 { _ = detector.process(hiss(2)) }
+    #expect(!detector.handleHeld)
+  }
+
   private func sine(_ amplitude: Double, _ frequency: Double = 1500) -> [Int16] {
     (0..<800).map { Int16(amplitude * sin(2 * Double.pi * frequency * Double($0) / 16000)) }
   }

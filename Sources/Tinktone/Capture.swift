@@ -5,11 +5,9 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let queue = DispatchQueue(label: "Tinktone audio")
   var samples = [Int16]()
   var detector: Detector
-  var deliver: ((Int?, [SpeechEvent], Double, Bool, ToneProbe?) -> Void)?
-  private var probing = false
-  func setProbing(_ value: Bool) {
-    queue.async { self.probing = value }
-  }
+  /// Gets each block's tone, speech events, RMS, whether speech is on, and whether the handle
+  /// is held. An RMS below 0 means the input's format is unsupported.
+  var deliver: ((Int?, [SpeechEvent], Double, Bool, Bool) -> Void)?
   static var inputs: [AVCaptureDevice] {
     AVCaptureDevice.DiscoverySession(
       deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified
@@ -39,7 +37,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       let format = buffer.formatDescription?.audioStreamBasicDescription,
       format.mSampleRate == 16000, format.mBytesPerFrame == 2, format.mChannelsPerFrame == 1
     else {
-      deliver?(nil, [], -1, false, nil)
+      deliver?(nil, [], -1, false, false)
       return
     }
     guard data.dataLength > 0, data.dataLength % 2 == 0 else { return }
@@ -54,7 +52,7 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
       let block = Array(samples.prefix(800))
       let (slot, events, rms) = detector.process(block)
       samples.removeFirst(800)
-      deliver?(slot, events, rms, detector.isSpeaking, probing ? ToneProbe.measure(block) : nil)
+      deliver?(slot, events, rms, detector.isSpeaking, detector.handleHeld)
     }
   }
 }

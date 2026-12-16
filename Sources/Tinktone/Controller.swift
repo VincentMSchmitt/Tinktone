@@ -22,6 +22,8 @@ final class Controller: ObservableObject {
   var connectedDiskLabel: String? { micDisk.map { $0.name + " connected" } }
   @Published var login = fm.fileExists(atPath: loginFile.path)
   @Published var level = 0.0
+  /// Whether the mic's handle is held, judged from the input.
+  @Published private(set) var handleHeld = false
   @Published var gain = 0.0
   @Published var adjustable = false
   var adjustingGain = false
@@ -53,24 +55,30 @@ final class Controller: ObservableObject {
     return .listening
   }
   @Published var last = "No input yet"
-  /// The slot (0–7, or `buttonsOff`) of the last tone the button test heard.
-  @Published var verifiedSlot: Int?
-  @Published var testPeak = 0.0
-  @Published var testTone: ToneProbe?
   @Published var verifying = false {
     didSet {
-      capture?.setProbing(verifying)
-      if verifying {
-        cancelDictation()
-        verifiedSlot = nil
-        testPeak = 0
-        testTone = nil
-      }
+      if verifying { cancelDictation() }
     }
   }
   /// While verifying, gets each tone heard and keeps verifying on. Without it, verifying ends
   /// after the first tone.
-  var heardTone: ((Int) -> Void)?
+  private(set) var heardTone: ((Int) -> Void)?
+  /// Who set `heardTone`, such as the setup guide or the Buttons tab.
+  private var listener: String?
+  /// Sends each tone to `hear` instead of firing its action, until `listener` stops listening.
+  /// A later listener takes over from an earlier one.
+  func listen(_ listener: String, _ hear: @escaping (Int) -> Void) {
+    self.listener = listener
+    heardTone = hear
+    verifying = true
+  }
+  /// Ends listening, unless another listener has taken over.
+  func stopListening(_ listener: String) {
+    guard self.listener == listener else { return }
+    self.listener = nil
+    heardTone = nil
+    verifying = false
+  }
   /// Gets each dictation instead of the app in front, so the setup guide can show it.
   var previewDictation: ((Result<String, Error>) -> Void)? {
     didSet { cancelDictation() }
@@ -78,7 +86,49 @@ final class Controller: ObservableObject {
   /// Opens the setup guide.
   var showSetup: (() -> Void)?
   @Published var confirm = false
-  @Published var selectedSlot = 0
+  @Published var selectedSlot = 0 {
+    didSet { buttonsOffShown = false }
+  }
+  /// Whether the Buttons tab shows the mic with its buttons off, after it heard such a tone.
+  @Published private(set) var buttonsOffShown = false
+  /// The parts of the mic the Buttons tab lights for a moment after it heard a tone.
+  @Published private(set) var pressed = Set<MicDrawing.Part>()
+  /// The Buttons tab listens to the mic while it is shown and its window is in front.
+  var buttonsTabShown = false {
+    didSet { listenOnButtonsTab() }
+  }
+  var buttonsTabActive = false {
+    didSet { listenOnButtonsTab() }
+  }
+  private func listenOnButtonsTab() {
+    if buttonsTabShown && buttonsTabActive {
+      if listener != "Buttons tab" { listen("Buttons tab") { [weak self] in self?.show($0) } }
+    } else {
+      stopListening("Buttons tab")
+    }
+  }
+  /// Shows a tone the Buttons tab heard (a slot 0–7, or `buttonsOff`): selects its slot, and
+  /// lights and returns the parts of the mic pressed to play it. Execute plays every tone; Mode
+  /// and Slot count when the tone's mode or slot differs from the one shown. A tone with the
+  /// buttons off tells no slot, so it keeps the slot shown.
+  @discardableResult func show(_ tone: Int) -> Set<MicDrawing.Part> {
+    var parts: Set<MicDrawing.Part> = [.execute]
+    if tone == buttonsOff {
+      if !buttonsOffShown { parts.insert(.mode) }
+      buttonsOffShown = true
+    } else {
+      if buttonsOffShown || tone / 4 != selectedSlot / 4 { parts.insert(.mode) }
+      if tone % 4 != selectedSlot % 4 { parts.insert(.slot) }
+      cancelRecording()
+      selectedSlot = tone
+    }
+    pressed = parts
+    AccessibilityNotification.Announcement(slotTitle(tone)).post()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+      if self?.pressed == parts { self?.pressed = [] }
+    }
+    return parts
+  }
   @Published var recordingSlot: Int?
   var keyMonitor: Any?
   var capture: Capture? {
@@ -233,6 +283,7 @@ final class Controller: ObservableObject {
     if let old = capture { audio.async { old.session.stopRunning() } }
     capture = nil
     level = 0
+    handleHeld = false
     icon?(false)
     connection = .failure
   }
@@ -243,6 +294,7 @@ final class Controller: ObservableObject {
     let selected = Capture.inputs.first { $0.localizedName == device }
     syncGain(selected)
     level = 0
+    handleHeld = false
     icon?(false)
     guard enabled else {
       connection = .paused
@@ -259,10 +311,9 @@ final class Controller: ObservableObject {
     do {
       let source = try Capture(config, device: input)
       capture = source
-      source.setProbing(verifying)
       connection = .connecting
       lastBuffer = Date()
-      source.deliver = { [weak self, weak source] slot, events, rms, active, probe in
+      source.deliver = { [weak self, weak source] slot, events, rms, active, held in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
           if rms < 0 {
@@ -275,15 +326,9 @@ final class Controller: ObservableObject {
           if self.connection != .listening { self.connection = .listening }
           self.level = InputMeter.level(rms: rms, previous: self.level)
           self.icon?(active)
-          if self.verifying, let probe {
-            if rms > self.testPeak { self.testPeak = rms }
-            if probe.frequency != nil, rms > (self.testTone?.rms ?? 0) {
-              self.testTone = probe
-            }
-          }
+          if self.handleHeld != held { self.handleHeld = held }
           if let slot {
             if self.verifying {
-              self.verifiedSlot = slot
               self.last = testResult(slot)
               if let heard = self.heardTone { heard(slot) } else { self.verifying = false }
             } else if slot != buttonsOff {

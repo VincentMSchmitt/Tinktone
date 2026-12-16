@@ -12,7 +12,21 @@ struct SettingsPane<Content: View>: View {
   @ObservedObject var limit: PaneLimit
   let content: Content
   var body: some View {
-    content.frame(width: 630).frame(maxHeight: limit.height)
+    WholePoints { content.frame(width: 630) }.frame(maxHeight: limit.height)
+  }
+}
+
+/// Rounds its content's height up to whole points. Text can make a pane a fraction of a point
+/// tall, and the window, which sizes to whole points, would then not match it.
+struct WholePoints: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+    return CGSize(width: size.width, height: size.height.rounded(.up))
+  }
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
   }
 }
 
