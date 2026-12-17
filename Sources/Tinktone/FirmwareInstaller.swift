@@ -16,7 +16,8 @@ struct FirmwareVersion: Comparable {
 
 /// Whether the mic's firmware is older than the one Tinktone carries. Unknown versions aren't.
 func firmwareIsOlder(_ mic: String?, than bundled: String?) -> Bool {
-  guard let mic = mic.flatMap(FirmwareVersion.init), let bundled = bundled.flatMap(FirmwareVersion.init)
+  guard let mic = mic.flatMap(FirmwareVersion.init),
+    let bundled = bundled.flatMap(FirmwareVersion.init)
   else { return false }
   return mic < bundled
 }
@@ -102,7 +103,9 @@ struct MicDisk {
     return nil
   }
   static func mounted() -> MicDisk? {
-    find(in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? [])
+    find(
+      in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
+        ?? [])
   }
 
   /// The files at `paths` that are on the disk.
@@ -114,9 +117,19 @@ struct MicDisk {
     return files
   }
 
-  /// Writes the bytes only, so macOS adds no "._" file, waits until the disk has them, and reads
-  /// them back.
+  /// Writes the bytes, waits until the disk has them, and reads them back. macOS gives a file
+  /// an app creates the com.apple.provenance attribute, which a FAT disk keeps in a "._" file
+  /// next to it; that file goes, so only the firmware's own files are on the mic disk.
   func write(_ data: Data, to path: String) throws {
+    try writeBytes(data, to: path)
+    let url = root.appendingPathComponent(path)
+    let appleDouble = url.deletingLastPathComponent().appendingPathComponent(
+      "._" + url.lastPathComponent)
+    if unlink(appleDouble.path) != 0 && errno != ENOENT {
+      throw posixFailure("remove", "._" + path)
+    }
+  }
+  private func writeBytes(_ data: Data, to path: String) throws {
     let url = root.appendingPathComponent(path)
     try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     let file = open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
@@ -158,7 +171,8 @@ struct FirmwareBackups {
   /// Saves `files` with the firmware version they make up, then drops the oldest backups.
   func save(_ files: [String: Data], firmware: String?, at date: Date) throws {
     let name = ISO8601DateFormatter.string(
-      from: date, timeZone: .current, formatOptions: [.withFullDate, .withTime, .withColonSeparatorInTime])
+      from: date, timeZone: .current,
+      formatOptions: [.withFullDate, .withTime, .withColonSeparatorInTime])
     let backup = folder.appendingPathComponent(name.replacingOccurrences(of: ":", with: "."))
     let disk = MicDisk(root: backup.appendingPathComponent("files"))
     for (path, data) in files {
@@ -229,7 +243,9 @@ final class FirmwareUpdate {
   private let main: (@escaping () -> Void) -> Void
   private let after: (TimeInterval, @escaping () -> Void) -> Void
 
-  private enum Step: Equatable { case none, preparing, pausing, copying, starting, ejecting, squeeze }
+  private enum Step: Equatable {
+    case none, preparing, pausing, copying, starting, ejecting, squeeze
+  }
   private var step = Step.none
   /// Rises with every step, so a timer from an earlier step does nothing.
   private var stepNumber = 0
@@ -276,11 +292,13 @@ final class FirmwareUpdate {
           try backups.save(before, firmware: micFirmware, at: Date())
           outcome = .success((disk, before))
         } catch {
-          outcome = .failure(Failure("Couldn’t back up the mic’s files: \(error.localizedDescription)"))
+          outcome = .failure(
+            Failure("Couldn’t back up the mic’s files: \(error.localizedDescription)"))
         }
       } else {
         outcome = .failure(
-          Failure("The mic disk TINKTONE isn’t on this Mac. Plug in the mic’s USB cable and try again."))
+          Failure(
+            "The mic disk TINKTONE isn’t on this Mac. Plug in the mic’s USB cable and try again."))
       }
       self?.main { self?.prepared(outcome, protocolVersion: protocolVersion) }
     }

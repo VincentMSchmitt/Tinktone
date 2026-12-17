@@ -61,10 +61,11 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
   @Test func theSetIsTheTopLevelModulesAndTheLibraries() throws {
     let firmware = try FirmwareSet.load(from: repository)
     let paths = Set(firmware.files.keys)
-    for path in ["boot.py", "code.py", "mic.py", "protocol.py", "settings.py",
+    for path in [
+      "boot.py", "code.py", "mic.py", "protocol.py", "settings.py",
       "lib/adafruit_nau88l21.py", "lib/adafruit_register/i2c_bit.py",
-      "lib/adafruit_register/LICENSE"]
-    {
+      "lib/adafruit_register/LICENSE",
+    ] {
       #expect(paths.contains(path), "\(path)")
     }
     #expect(!paths.contains { $0.hasPrefix("tests/") || $0 == "README.md" })
@@ -81,22 +82,27 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
 }
 
 @Suite struct FirmwarePlanTests {
-  let firmware = FirmwareSet(files: data([
-    "boot.py": "boot 2", "code.py": "code 2", "mic.py": "mic 1", "lib/a.py": "a 2",
-  ]))
+  let firmware = FirmwareSet(
+    files: data([
+      "boot.py": "boot 2", "code.py": "code 2", "mic.py": "mic 1", "lib/a.py": "a 2",
+    ]))
 
   @Test func onlyChangedOrMissingFilesAreCopiedAndCodePyLast() {
-    let plan = FirmwarePlan(firmware: firmware, disk: data([
-      "boot.py": "boot 2", "code.py": "code 1", "mic.py": "mic 1",
-    ]))
+    let plan = FirmwarePlan(
+      firmware: firmware,
+      disk: data([
+        "boot.py": "boot 2", "code.py": "code 1", "mic.py": "mic 1",
+      ]))
     #expect(plan.copies == ["lib/a.py", "code.py"])
     #expect(!plan.bootChanged)
   }
 
   @Test func aChangedBootPyIsNoticed() {
-    let plan = FirmwarePlan(firmware: firmware, disk: data([
-      "boot.py": "boot 1", "code.py": "code 2", "mic.py": "mic 1", "lib/a.py": "a 2",
-    ]))
+    let plan = FirmwarePlan(
+      firmware: firmware,
+      disk: data([
+        "boot.py": "boot 1", "code.py": "code 2", "mic.py": "mic 1", "lib/a.py": "a 2",
+      ]))
     #expect(plan.copies == ["boot.py"])
     #expect(plan.bootChanged)
   }
@@ -121,7 +127,18 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
   @Test func filesAreReadByPathAndMissingOnesLeftOut() {
     let scratch = Scratch()
     let disk = MicDisk(root: scratch.put(["code.py": "x", "lib/a.py": "a"], in: "TINKTONE"))
-    #expect(disk.read(["code.py", "lib/a.py", "mic.py"]) == data(["code.py": "x", "lib/a.py": "a"]))
+    #expect(
+      disk.read(["code.py", "lib/a.py", "mic.py"]) == data(["code.py": "x", "lib/a.py": "a"]))
+  }
+
+  @Test func writingLeavesNoAppleDoubleFileNextToTheFile() throws {
+    // macOS keeps the extended attributes of a new file on a FAT disk in a "._" file.
+    let scratch = Scratch()
+    let root = scratch.put(["._code.py": "attributes", "lib/._a.py": "attributes"], in: "TINKTONE")
+    let disk = MicDisk(root: root)
+    try disk.write(Data("new".utf8), to: "code.py")
+    try disk.write(Data("a".utf8), to: "lib/a.py")
+    #expect(disk.read(["._code.py", "lib/._a.py"]).isEmpty)
   }
 
   @Test func writingReplacesAFileAndCreatesItsFolder() throws {
@@ -129,8 +146,9 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
     let disk = MicDisk(root: scratch.put(["code.py": "old and longer"], in: "TINKTONE"))
     try disk.write(Data("new".utf8), to: "code.py")
     try disk.write(Data("lib".utf8), to: "lib/adafruit_register/i2c_bit.py")
-    #expect(disk.read(["code.py", "lib/adafruit_register/i2c_bit.py"])
-      == data(["code.py": "new", "lib/adafruit_register/i2c_bit.py": "lib"]))
+    #expect(
+      disk.read(["code.py", "lib/adafruit_register/i2c_bit.py"])
+        == data(["code.py": "new", "lib/adafruit_register/i2c_bit.py": "lib"]))
   }
 }
 
@@ -215,8 +233,12 @@ final class UpdateBench {
 }
 
 @Suite struct FirmwareUpdateTests {
-  let new = ["boot.py": "boot 1", "code.py": "code 2", "protocol.py": "FIRMWARE_VERSION = \"0.2.0\""]
-  let old = ["boot.py": "boot 1", "code.py": "code 1", "protocol.py": "FIRMWARE_VERSION = \"0.1.1\""]
+  let new = [
+    "boot.py": "boot 1", "code.py": "code 2", "protocol.py": "FIRMWARE_VERSION = \"0.2.0\"",
+  ]
+  let old = [
+    "boot.py": "boot 1", "code.py": "code 1", "protocol.py": "FIRMWARE_VERSION = \"0.1.1\"",
+  ]
 
   @Test func aMicThatCanPauseIsPausedUpdatedAndReloaded() {
     let bench = UpdateBench(disk: old, firmware: new)
@@ -309,16 +331,20 @@ final class UpdateBench {
     bench.update.heard(.paused)
     for _ in 0..<FirmwareUpdate.helloTries { bench.wait() }
     #expect(bench.disk == old)
-    #expect(bench.update.state == .failed(
-      "The new firmware didn’t start. The old files are back on the mic."))
+    #expect(
+      bench.update.state
+        == .failed(
+          "The new firmware didn’t start. The old files are back on the mic."))
   }
 
   @Test func withoutTheMicDiskNothingHappens() {
     let bench = UpdateBench(disk: old, firmware: new, diskFound: false)
     bench.update.start(protocolVersion: 3, firmware: "0.1.1")
     #expect(bench.sent.isEmpty)
-    #expect(bench.update.state == .failed(
-      "The mic disk TINKTONE isn’t on this Mac. Plug in the mic’s USB cable and try again."))
+    #expect(
+      bench.update.state
+        == .failed(
+          "The mic disk TINKTONE isn’t on this Mac. Plug in the mic’s USB cable and try again."))
   }
 
   @Test func theMicRefusingToPauseFailsTheUpdate() {
@@ -345,7 +371,8 @@ final class UpdateBench {
     notifier.current = .allowed
     model.notifier = notifier
     model.refreshNotifications()
-    model.useFirmware(FirmwareSet(files: data(["protocol.py": "FIRMWARE_VERSION = \"\(bundled)\"\n"])))
+    model.useFirmware(
+      FirmwareSet(files: data(["protocol.py": "FIRMWARE_VERSION = \"\(bundled)\"\n"])))
     return (model, notifier)
   }
 
@@ -381,12 +408,14 @@ final class UpdateBench {
 
   @Test func eachStateSaysWhatHappensOrWhatToDo() {
     #expect(note(.idle) == "Tinktone has firmware 0.2.0 for the mic.")
-    #expect(note(.idle, connected: false)
-      == "Plug in the mic’s USB cable to update its firmware to 0.2.0.")
+    #expect(
+      note(.idle, connected: false)
+        == "Plug in the mic’s USB cable to update its firmware to 0.2.0.")
     #expect(note(.idle, available: false) == nil)
     #expect(note(.updating) == "Updating the firmware…")
     #expect(note(.squeeze, connected: false) == "Fully squeeze the handle to switch the mic on.")
-    #expect(note(.failed("The disk is full. The old files are back on the mic."))
-      == "The update failed. The disk is full. The old files are back on the mic.")
+    #expect(
+      note(.failed("The disk is full. The old files are back on the mic."))
+        == "The update failed. The disk is full. The old files are back on the mic.")
   }
 }
