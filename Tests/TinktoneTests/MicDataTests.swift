@@ -43,8 +43,9 @@ func micMessage(
   slot: Int = 1, held: Bool = false, position: Int = 0
 ) -> MicMessage {
   let down: UInt8 = kind == .press ? 1 << (control?.rawValue ?? 0) : 0
+  let sleeps = kind == .sleep || kind == .wake
   return MicMessage([
-    kind.rawValue << 4 | UInt8(number), control?.rawValue ?? 0,
+    kind.rawValue << 4 | UInt8(number), sleeps ? 1 : control?.rawValue ?? 0,
     UInt8(mode) | UInt8(slot - 1) << 3, down | (held ? 0x08 : 0), UInt8(position), 0,
   ])!
 }
@@ -85,8 +86,21 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(message.knob == 128)
   }
 
+  @Test func sleepAndWakeCarryTheFirmwareVersion() throws {
+    // Kind 3 (sleep) and 4 (wake), version 7, mode 2, slot 1.
+    let sleep = try #require(MicMessage([0x35, 0x07, 0x02, 0, 0, 0]))
+    #expect(sleep.kind == .sleep)
+    #expect(sleep.firmwareVersion == 7)
+    #expect(sleep.control == nil)
+    #expect(sleep.mode == 2)
+    let wake = try #require(MicMessage([0x41, 0x07, 0x01, 0, 0, 0]))
+    #expect(wake.kind == .wake)
+    #expect(wake.firmwareVersion == 7)
+    #expect(micMessage(.press, .execute).firmwareVersion == nil)
+  }
+
   @Test func unknownMessagesAreRefused() {
-    #expect(MicMessage([0x30, 0, 0x01, 0, 0, 0]) == nil)  // kind 3
+    #expect(MicMessage([0x50, 0, 0x01, 0, 0, 0]) == nil)  // kind 5
     #expect(MicMessage([0x10, 7, 0x01, 0, 0, 0]) == nil)  // control 7
     #expect(MicMessage([0x00, 0, 0x05, 0, 0, 0]) == nil)  // mode 5
     #expect(MicMessage([0x00, 0, 0x01]) == nil)
@@ -118,6 +132,21 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(heard == expected)
     let executes = heard.filter { $0.kind == .press && $0.control == .execute }
     #expect(executes.map { [$0.mode, $0.slot] } == [[1, 2]])
+    // The recording starts with the mic waking up and ends with it going to sleep.
+    #expect(heard.first?.kind == .wake)
+    #expect(heard.filter { $0.kind == .wake || $0.kind == .sleep }.map(\.kind) == [.wake, .sleep])
+    #expect(heard.first?.firmwareVersion == 1)
+  }
+
+  /// A mic that switched on counts its events from the start again: what it sends then must not
+  /// pass for copies of what it sent before.
+  @Test func aMicThatWokeUpIsHeardAgainFromItsFirstEvent() throws {
+    let fixture = try DataFixture()
+    var receiver = MicDataReceiver()
+    let first = receiver.process(fixture.samples)
+    // The same recording again, as after going to sleep and being switched on.
+    let second = receiver.process(fixture.samples)
+    #expect(second == first)
   }
 
   /// A copy that arrives after a newer event is still a copy: Execute must not fire twice.

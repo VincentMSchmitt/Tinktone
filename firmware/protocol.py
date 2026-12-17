@@ -25,6 +25,12 @@ MESSAGE_BYTES = 6
 STATE = 0  # nothing new: the state is repeated
 PRESS = 1  # a control went down; byte 1 says which
 RELEASE = 2  # a control came up; byte 1 says which
+SLEEP = 3  # the mic is about to switch itself off; byte 1 is VERSION
+WAKE = 4  # the mic has switched on; byte 1 is VERSION
+
+# The firmware version, sent with SLEEP and WAKE. Raise it when the firmware changes in a way
+# Tinktone should know about.
+VERSION = 1
 
 # The controls, as numbered in PRESS and RELEASE.
 MODE_BUTTON = 0

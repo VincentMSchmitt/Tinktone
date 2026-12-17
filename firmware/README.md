@@ -6,10 +6,14 @@ It sends every press, the handle and the knob as data above the voice on the lin
 
 Tinktone works only with this firmware on the mic.
 
+Unused for 5 minutes, the mic says that it goes to sleep and switches itself off, so the
+batteries last. Fully squeezing the handle switches it on again. It stays on while a computer is
+connected over USB; a plain USB charger counts as batteries.
+
 | File | What it does |
 |---|---|
 | `code.py` | Runs on the mic: audio, pins and LEDs. |
-| `mic.py` | Mode, slot, LEDs, voice level and which message goes next, without the hardware. |
+| `mic.py` | Mode, slot, LEDs, voice level, when to sleep and which message goes next, without the hardware. |
 | `protocol.py` | The message and frame format. |
 | `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
 
@@ -25,8 +29,7 @@ Flashing erases the mic disk and the files on it.
 3. Download `adafruit_nau88l21.py` from
    <https://github.com/adafruit/Adafruit_CircuitPython_NAU88L21> and the `adafruit_register`
    folder from <https://github.com/adafruit/Adafruit_CircuitPython_Register>.
-4. Remove the lower lid and connect the mic to the Mac over USB-C. Keep it on USB power: the
-   firmware doesn't hold the power on batteries yet.
+4. Remove the lower lid and connect the mic to the Mac over USB-C.
 5. Fully squeeze the handle and double-click the small button above the USB port. A drive named
    FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` should name an RP2350.
 6. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
@@ -35,7 +38,8 @@ Flashing erases the mic disk and the files on it.
    `adafruit_nau88l21.py` and `adafruit_register/` into a folder `lib`. The mic starts the code
    on its own.
 
-The serial console (`screen /dev/tty.usbmodem*`) prints `overflow` when the audio can't keep up.
+The serial console (`screen /dev/tty.usbmodem*`) prints the firmware version and how long after
+power-on it was ready, and `overflow` when the audio can't keep up.
 
 ## Restore the stock firmware
 

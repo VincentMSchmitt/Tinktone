@@ -14,6 +14,9 @@ struct ButtonPanel: View {
   @ViewBuilder private var hint: some View {
     if model.connection != .listening {
       Label("Not listening to the mic · " + model.connection.rawValue, systemImage: "waveform.slash")
+    } else if model.micAsleep {
+      Label(
+        "The mic is asleep. Fully squeeze the handle to wake it.", systemImage: "moon.zzz.fill")
     } else if model.micMessage?.mode == 0 {
       Label(
         "No mode LED is lit, so the mic is in mode off and sends no shortcuts. Press Mode to "
@@ -39,7 +42,9 @@ struct ButtonPanel: View {
       }.labelsHidden().pickerStyle(.segmented).frame(width: 320).frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         if let message = model.micMessage {
-          MicDrawing(live: message, held: model.handleHeld, position: model.handlePosition)
+          MicDrawing(
+            live: message, held: model.handleHeld, position: model.handlePosition,
+            asleep: model.micAsleep)
         } else {
           MicDrawing(
             mode: bank + 1, slot: slot % slotsPerMode, title: slotTitle(slot),

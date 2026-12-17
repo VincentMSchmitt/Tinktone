@@ -6,6 +6,8 @@
 # - messages in 72 ms frames of 16 pitches with every press, the handle and the knob
 #   (protocol.py, mic.py).
 # The mode and slot LEDs fill up as on the stock mic.
+# Unused for mic.SLEEP_AFTER_MS, the mic says so and switches itself off, unless a computer is
+# connected over USB. Fully squeezing the handle switches it on again.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
 # protocol.py and mic.py next to this file, and lib/adafruit_nau88l21.py and lib/adafruit_register/.
@@ -23,6 +25,7 @@ import audiomixer
 import board
 import digitalio
 import keypad
+import supervisor
 import synthio
 
 import adafruit_nau88l21
@@ -181,6 +184,41 @@ def apply_voice(state):
     mixer.voice[PILOT].level = 1.0 if held else 0.0
 
 
+def send(message):
+    global which
+    mixer.voice[DATA].play(fill(which, message))
+    which = 1 - which
+
+
+def switch_off(state):
+    """Says that the mic is going to sleep, then lets go of the power. Fully squeezing the handle
+    switches the mic on again, and code.py starts from the top."""
+    state.sleep()
+    message = state.next_message()
+    while message is not None:
+        while mixer.voice[DATA].playing:
+            time.sleep(LOOP_SLEEP)
+        send(message)
+        message = state.next_message()
+    while mixer.voice[DATA].playing:
+        time.sleep(LOOP_SLEEP)
+    # The mixer and the codec still hold the end of the last frame.
+    time.sleep(0.2)
+    for led in red + white:
+        led.value = False
+    # CircuitPython holds POWER_HOLD high from the start without claiming the pin. Low lets go.
+    power = digitalio.DigitalInOut(board.POWER_HOLD)
+    power.switch_to_output(value=False)
+    time.sleep(1.0)
+    # Still running: something else powers the mic, such as a handle kept fully squeezed. Hold
+    # the power again (CircuitPython does, when the pin is given back) and carry on.
+    power.switch_to_output(value=True)
+    power.deinit()
+    state.wake()
+    show(state)
+
+
+which = 0
 state = mic_state.Mic()
 state.set_knob(knob.value)
 # The handle first, so a handle held at power-on doesn't teach the wrong rest position.
@@ -190,10 +228,9 @@ codec.dac_soft_mute = False
 codec.dac_volume = DAC_VOLUME_DB
 apply_voice(state)
 show(state)
-which = 0
-print("tinktone firmware: %d pitches %d-%d Hz, pilot %d-%d Hz" % (
-    len(protocol.PITCHES), protocol.PITCHES[0], protocol.PITCHES[-1],
-    protocol.PILOT_PITCHES[0], protocol.PILOT_PITCHES[-1]))
+print("tinktone firmware %d: %d pitches %d-%d Hz, pilot %d-%d Hz, ready %.1f s after power-on" % (
+    protocol.VERSION, len(protocol.PITCHES), protocol.PITCHES[0], protocol.PITCHES[-1],
+    protocol.PILOT_PITCHES[0], protocol.PILOT_PITCHES[-1], time.monotonic()))
 
 while True:
     shown = (state.mode, state.slot)
@@ -221,8 +258,13 @@ while True:
     if not mixer.voice[DATA].playing:
         message = state.next_message()
         if message is not None:
-            mixer.voice[DATA].play(fill(which, message))
-            which = 1 - which
+            send(message)
+
+    # A computer on USB counts as use: the mic disk and the serial console stay.
+    if supervisor.runtime.usb_connected:
+        state.used()
+    if state.sleep_due(now_ms()):
+        switch_off(state)
 
     # Reading .overflow clears it. It trips when the audio can't keep up at 48 kHz.
     if mic_in.overflow:

@@ -1,5 +1,5 @@
 """Writes the recording that Tinktone's decoder tests replay: what the Tinktone firmware sends for
-a few presses, as the Mac would hear it.
+waking up, a few presses and going to sleep, as the Mac would hear it.
 
     python3 firmware/tests/data_fixture.py
 
@@ -63,6 +63,7 @@ def script():
         (2.6, ("release", protocol.EXECUTE_BUTTON)),
         (2.6, ("release", protocol.MODE_BUTTON)),
         (5.0, "release handle"),
+        (6.6, "sleep"),
     ]
 
 
@@ -107,6 +108,8 @@ def main():
             elif action == "release handle":
                 state.set_handle(False)
                 held_to = clock
+            elif action == "sleep":
+                state.sleep()
             elif action != "start":
                 kind, control = action
                 (state.press if kind == "press" else state.release)(control)

@@ -26,6 +26,15 @@ final class Controller: ObservableObject {
   @Published private(set) var handlePosition = 0
   /// The latest message from the Tinktone firmware since listening started, if any.
   @Published private(set) var micMessage: MicMessage?
+  /// Whether the mic said it goes to sleep and nothing has shown it awake since.
+  @Published private(set) var micAsleep = false
+  /// Follows whether the handle is held and how far, from the pilot. A held handle means the mic
+  /// is awake.
+  func hearPilot(_ held: Bool, position: Int) {
+    if handleHeld != held { handleHeld = held }
+    if handlePosition != position { handlePosition = position }
+    if held && micAsleep { micAsleep = false }
+  }
   @Published var gain = 0.0
   @Published var adjustable = false
   var adjustingGain = false
@@ -261,6 +270,7 @@ final class Controller: ObservableObject {
     handleHeld = false
     handlePosition = 0
     micMessage = nil
+    micAsleep = false
     icon?(false)
     connection = .failure
   }
@@ -274,6 +284,7 @@ final class Controller: ObservableObject {
     handleHeld = false
     handlePosition = 0
     micMessage = nil
+    micAsleep = false
     icon?(false)
     guard enabled else {
       connection = .paused
@@ -295,8 +306,7 @@ final class Controller: ObservableObject {
       source.deliverData = { [weak self, weak source] messages, pilot, position in
         DispatchQueue.main.async {
           guard let self, let source, self.capture === source else { return }
-          if self.handleHeld != pilot { self.handleHeld = pilot }
-          if self.handlePosition != position { self.handlePosition = position }
+          self.hearPilot(pilot, position: position)
           for message in messages { self.hear(message) }
         }
       }
@@ -333,6 +343,12 @@ final class Controller: ObservableObject {
   /// mode fires its slot's action.
   func hear(_ message: MicMessage) {
     micMessage = message
+    // The state the mic repeats after saying it goes to sleep doesn't wake it.
+    if message.kind == .sleep {
+      micAsleep = true
+    } else if message.kind != .state && micAsleep {
+      micAsleep = false
+    }
     if verifying {
       heardMessage?(message)
     } else if message.kind == .press, message.control == .execute,

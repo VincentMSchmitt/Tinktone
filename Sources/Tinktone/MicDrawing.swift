@@ -21,6 +21,8 @@ struct MicDrawing: View {
   var glow = 0.0
   /// Whether the drawing follows the mic as it reports itself, many times a second.
   var live = false
+  /// Whether the mic has switched itself off: every LED is dark and the drawing is dimmed.
+  var asleep = false
   var onMode: (() -> Void)?
   var onSlot: (() -> Void)?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -111,14 +113,16 @@ struct MicDrawing: View {
       ).offset(x: 39, y: 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Ting mic")
-        .accessibilityValue(title + (held ? ", handle held" : ""))
+        .accessibilityValue(asleep ? "Asleep" : title + (held ? ", handle held" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
           ForEach(0..<4, id: \.self) { index in
             Circle().fill(
-              row == 0
-                ? (Self.modeLEDs(mode)[index] ? orange : Color(white: 0.25))
-                : (Self.slotLEDs(slot: slot)[index] ? Color.white : Color(white: 0.25))
+              asleep
+                ? Color(white: 0.25)
+                : row == 0
+                  ? (Self.modeLEDs(mode)[index] ? orange : Color(white: 0.25))
+                  : (Self.slotLEDs(slot: slot)[index] ? Color.white : Color(white: 0.25))
             ).frame(width: 8, height: 8)
           }
         }.position(x: 157, y: row == 0 ? 44 : 101).accessibilityHidden(true)
@@ -149,19 +153,24 @@ struct MicDrawing: View {
       hardware("Slot", .white, .slot, 101, onSlot)
       hardware("Execute", Color(white: 0.72), .execute, 186, nil)
     }.frame(width: 290, height: 280)
+      .saturation(asleep ? 0.2 : 1).opacity(asleep ? 0.55 : 1)
+      .animation(.easeInOut(duration: 0.3), value: asleep)
   }
 }
 
 extension MicDrawing {
   /// The mic as the Tinktone firmware reports it: its mode and slot, the buttons held down, and
   /// the handle, held while the pilot is heard and squeezed as far as the pilot's pitch says
-  /// (`position`, 0 to 255), which is newer than the message's.
-  init(live message: MicMessage, held: Bool, position: Int) {
+  /// (`position`, 0 to 255), which is newer than the message's. Asleep, nothing on it is lit or
+  /// held.
+  init(live message: MicMessage, held: Bool, position: Int, asleep: Bool = false) {
+    let held = held && !asleep
     let parts: [MicMessage.Control: Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
     self.init(
-      mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
+      mode: message.mode, slot: message.slot - 1,
+      lit: asleep ? [] : Set(message.down.compactMap { parts[$0] }),
       held: held, squeeze: held ? Double(position) / 255 : 0,
       title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
-        + ", slot " + String(message.slot), live: true)
+        + ", slot " + String(message.slot), live: true, asleep: asleep)
   }
 }
