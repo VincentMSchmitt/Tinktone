@@ -40,14 +40,24 @@ Flashing erases the mic disk and the files on it.
    FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` should name an RP2350.
 5. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
    CIRCUITPY.
-6. Copy `boot.py`, `code.py`, `mic.py`, `settings.py`, `protocol.py` and the `lib` folder to
-   the root of CIRCUITPY, with `cp -X` so that macOS adds no `._` files. The mic starts the
-   code on its own.
-7. Switch the mic off and on, so `boot.py` runs: in the serial console
-   (`screen /dev/cu.usbmodem*`), press Ctrl-C, then enter
-   `import microcontroller; microcontroller.reset()`. The mic switches off. Fully squeeze the
-   handle to switch it on. The disk comes back as TINKTONE, and Settings → Mic shows the
-   firmware version.
+6. In Tinktone, open Settings → Mic. It shows CircuitPython as the firmware; click
+   **Install Firmware**, then **Install**. Tinktone backs up the files on CIRCUITPY that it
+   replaces, such as `code.py`, copies the firmware with its `lib` folder, ejects the disk and
+   restarts the mic through the serial console, which switches it off.
+7. Fully squeeze the handle to switch the mic on, so `boot.py` runs. The disk comes back as
+   TINKTONE, and Settings → Mic shows the firmware version. If the serial console couldn't
+   restart the mic, Settings → Mic says so: click the small button above the USB port once to
+   switch the mic off, then fully squeeze the handle.
+
+If the copy fails, Tinktone puts back the files it replaced, takes away the ones it added and
+says why. The backup is a restore point named "CircuitPython code": Restore… puts the
+CircuitPython code back, without the files the install added; the mic switches off, and after a
+full squeeze it comes back as CIRCUITPY.
+
+By hand, steps 6 and 7 are: copy `boot.py`, `code.py`, `mic.py`, `settings.py`, `protocol.py`
+and the `lib` folder to the root of CIRCUITPY, with `cp -X` so that macOS adds no `._` files.
+Then, in the serial console (`screen /dev/cu.usbmodem*`), press Ctrl-C, enter
+`import microcontroller; microcontroller.reset()`, and fully squeeze the handle.
 
 ## Update it
 

@@ -61,16 +61,49 @@ final class Controller: ObservableObject {
   func useFirmware(_ firmware: FirmwareSet?) {
     guard let firmware else { return firmwareUpdate = nil }
     let update = FirmwareUpdate(
-      firmware: firmware, backups: .standard, findDisk: MicDisk.mounted,
+      firmware: firmware, backups: .standard, findDisk: { MicDisk.mounted() },
       send: { [weak self] in self?.micPort.send($0) },
       unmount: { url, done in
         fm.unmountVolume(at: url, options: [.withoutUI]) { done($0) }
       },
       work: { DispatchQueue.global(qos: .userInitiated).async(execute: $0) },
       main: { DispatchQueue.main.async(execute: $0) },
-      after: { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) })
+      after: { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) },
+      findCircuitPy: { MicDisk.mounted(named: MicDisk.circuitPyName) },
+      restart: MicConsole.restart)
     update.changed = { [weak self] in self?.updateChanged($0) }
     firmwareUpdate = update
+  }
+  /// Whether a mic disk named CIRCUITPY is on this Mac: the mic runs CircuitPython without the
+  /// Tinktone firmware's boot.py.
+  @Published private(set) var circuitPyMounted = false
+  /// Whether Settings → Mic offers to install the firmware onto the CIRCUITPY disk.
+  var micInstallAvailable: Bool {
+    circuitPyMounted && !micConnected && bundledFirmware != nil && updateState != .updating
+  }
+  private var volumeWatchers = [NSObjectProtocol]()
+  private func watchVolumes() {
+    let center = NSWorkspace.shared.notificationCenter
+    for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+      volumeWatchers.append(
+        center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+          self?.refreshMicDisks()
+        })
+    }
+    refreshMicDisks()
+  }
+  func refreshMicDisks() {
+    circuitPyChanged(MicDisk.mounted(named: MicDisk.circuitPyName) != nil)
+  }
+  /// A CIRCUITPY disk of the mic appeared or went.
+  func circuitPyChanged(_ mounted: Bool) {
+    if circuitPyMounted != mounted { circuitPyMounted = mounted }
+    if mounted { firmwareUpdate?.circuitPyAppeared() }
+  }
+  /// Settings → Mic → Install Firmware: puts the bundled firmware onto the CIRCUITPY disk.
+  func installMicFirmware() {
+    guard micInstallAvailable else { return }
+    firmwareUpdate?.install()
   }
   /// Settings → Mic → Update: puts the bundled firmware onto the mic.
   func updateMicFirmware() {
@@ -81,20 +114,24 @@ final class Controller: ObservableObject {
   /// on it now.
   func restoreMicFirmware(_ backup: FirmwareBackups.Backup) {
     let files = backup.files()
-    guard micConnected, let micProtocol, let micFirmware, !files.isEmpty else { return }
+    guard micConnected, let micProtocol, let micFirmware, !files.isEmpty || !backup.added.isEmpty
+    else { return }
     firmwareUpdate?.start(
-      protocolVersion: micProtocol, firmware: micFirmware, restoring: FirmwareSet(files: files))
+      protocolVersion: micProtocol, firmware: micFirmware, restoring: FirmwareSet(files: files),
+      removing: backup.added, toCircuitPy: backup.circuitPython)
   }
   /// The backups the Restore sheet offers, newest first.
   @Published private(set) var restorePoints = [FirmwareBackups.Backup]()
   func refreshRestorePoints() { restorePoints = FirmwareBackups.standard.list() }
   /// Whether the running or last firmware job is a restore.
   var restoringFirmware: Bool { firmwareUpdate?.restoring == true }
+  /// Whether the running or last firmware job is an install onto a CIRCUITPY disk.
+  var installingFirmware: Bool { firmwareUpdate?.installing == true }
   private func updateChanged(_ state: FirmwareUpdate.State) {
     updateState = state
     if state != .updating { refreshRestorePoints() }
     if case .failed(let reason) = state, settingsInFront?() != true {
-      let job = restoringFirmware ? "restore" : "update"
+      let job = installingFirmware ? "install" : restoringFirmware ? "restore" : "update"
       notify(TinktoneNotification(
         id: "firmware-update", title: "The firmware \(job) failed", body: reason, pane: "Mic"))
     }
@@ -373,6 +410,7 @@ final class Controller: ObservableObject {
     refreshLanguages()
     refresh()
     startMicPort()
+    watchVolumes()
   }
   /// Shows the given settings without reading or writing ~/.tinktone and without touching
   /// audio devices or permissions, so the settings panes can be measured in tests.

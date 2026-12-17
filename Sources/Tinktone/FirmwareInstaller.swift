@@ -72,17 +72,20 @@ struct FirmwareSet {
 /// CircuitPython, should it restart code.py while the files arrive, starts the old one.
 struct FirmwarePlan {
   let copies: [String]
-  /// A new boot.py runs only at the next power-on.
+  /// The files on the mic disk that go: those an install added, when its restore point goes back.
+  let removals: [String]
+  /// A new or removed boot.py takes effect only at the next power-on.
   let bootChanged: Bool
   /// The size of each copied file and of the file it replaces (0 if none), in the order of copies.
   private let sizes: [(new: Int, old: Int)]
   /// The size of the "._" file macOS writes next to each file while it is copied.
   static let appleDoubleSize = 4096
 
-  init(firmware: FirmwareSet, disk: [String: Data]) {
+  init(firmware: FirmwareSet, disk: [String: Data], removing: [String] = []) {
     let changed = firmware.files.filter { disk[$0.key] != $0.value }.keys
     copies = Self.codeLast(Array(changed))
-    bootChanged = changed.contains("boot.py")
+    removals = removing.filter { disk[$0] != nil && firmware.files[$0] == nil }.sorted()
+    bootChanged = changed.contains("boot.py") || removals.contains("boot.py")
     sizes = copies.map { (firmware.files[$0]?.count ?? 0, disk[$0]?.count ?? 0) }
   }
   /// The paths in order, code.py last.
@@ -120,11 +123,13 @@ struct DiskSpace: Equatable {
 /// The mic disk, where the firmware's files live.
 struct MicDisk {
   static let name = "TINKTONE"
+  /// The name CircuitPython gives the mic disk without the Tinktone firmware's boot.py.
+  static let circuitPyName = "CIRCUITPY"
   static let board = "Board ID:teenage_engineering_ep2350"
   let root: URL
 
-  /// The mounted volume named TINKTONE whose boot_out.txt names the EP-2350.
-  static func find(in volumes: [URL]) -> MicDisk? {
+  /// The mounted volume called `name` whose boot_out.txt names the EP-2350.
+  static func find(in volumes: [URL], named name: String = name) -> MicDisk? {
     for volume in volumes where volume.lastPathComponent == name {
       let bootOut = (try? Data(contentsOf: volume.appendingPathComponent("boot_out.txt")))
         .map { String(decoding: $0, as: UTF8.self) }
@@ -134,10 +139,10 @@ struct MicDisk {
     }
     return nil
   }
-  static func mounted() -> MicDisk? {
+  static func mounted(named name: String = name) -> MicDisk? {
     find(
       in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
-        ?? [])
+        ?? [], named: name)
   }
 
   /// The free space on the disk, or nil when macOS can't tell.
@@ -168,6 +173,38 @@ struct MicDisk {
       throw posixFailure("remove", "._" + path)
     }
   }
+  /// Removes the file at `path` and the "._" file next to it. A path ending in "/" is a folder,
+  /// removed only when it is empty.
+  func remove(_ path: String) throws {
+    let url = root.appendingPathComponent(path)
+    if path.hasSuffix("/") {
+      if rmdir(url.path) != 0 && errno != ENOENT && errno != ENOTEMPTY {
+        throw posixFailure("remove", path)
+      }
+      return
+    }
+    let appleDouble = url.deletingLastPathComponent().appendingPathComponent(
+      "._" + url.lastPathComponent)
+    for (file, name) in [(url, path), (appleDouble, "._" + path)]
+    where unlink(file.path) != 0 && errno != ENOENT {
+      throw posixFailure("remove", name)
+    }
+  }
+
+  /// The folders of `paths` that aren't on the disk, deepest first, each ending in "/".
+  func missingFolders(of paths: [String]) -> [String] {
+    var folders = Set<String>()
+    for path in paths {
+      var parts = path.split(separator: "/").dropLast()
+      while !parts.isEmpty {
+        folders.insert(parts.joined(separator: "/") + "/")
+        parts.removeLast()
+      }
+    }
+    return folders.filter { !fm.fileExists(atPath: root.appendingPathComponent($0).path) }
+      .sorted { ($0.split(separator: "/").count, $0) > ($1.split(separator: "/").count, $1) }
+  }
+
   private func writeBytes(_ data: Data, to path: String) throws {
     let url = root.appendingPathComponent(path)
     try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -203,13 +240,22 @@ struct FirmwareBackups {
     let folder: URL
     let firmware: String?
     let date: Date
+    /// Whether the files came from a CIRCUITPY disk, before the Tinktone firmware was installed.
+    var circuitPython = false
+    /// What the install added, which goes when this backup is put back: files, and folders
+    /// ending in "/".
+    var added = [String]()
     func files() -> [String: Data] {
       (try? FirmwareSet.load(from: folder.appendingPathComponent("files")))?.files ?? [:]
     }
   }
 
-  /// Saves `files` with the firmware version they make up, then drops the oldest backups.
-  func save(_ files: [String: Data], firmware: String?, at date: Date) throws {
+  /// Saves `files` with the firmware version they make up, then drops the oldest backups. A
+  /// backup from an install names the CIRCUITPY disk and what the install added.
+  func save(
+    _ files: [String: Data], firmware: String?, at date: Date, circuitPython: Bool = false,
+    added: [String] = []
+  ) throws {
     let name = ISO8601DateFormatter.string(
       from: date, timeZone: .current,
       formatOptions: [.withFullDate, .withTime, .withColonSeparatorInTime])
@@ -222,6 +268,8 @@ struct FirmwareBackups {
     }
     var info: [String: Any] = ["date": date.timeIntervalSince1970]
     if let firmware { info["firmware"] = firmware }
+    if circuitPython { info["circuit_python"] = true }
+    if !added.isEmpty { info["added"] = added }
     try JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
       .write(to: backup.appendingPathComponent("backup.json"))
     for old in list().dropFirst(Self.kept) { try? fm.removeItem(at: old.folder) }
@@ -236,7 +284,9 @@ struct FirmwareBackups {
       else { return nil }
       return Backup(
         folder: url, firmware: info["firmware"] as? String,
-        date: Date(timeIntervalSince1970: seconds))
+        date: Date(timeIntervalSince1970: seconds),
+        circuitPython: info["circuit_python"] as? Bool ?? false,
+        added: info["added"] as? [String] ?? [])
     }.sorted { $0.date > $1.date }
   }
 }
@@ -249,13 +299,25 @@ struct FirmwareBackups {
 /// power-on, so then Tinktone ejects the disk and asks the mic to switch off: fully squeezing the
 /// handle switches it on with the new firmware. If the copy fails, or the new firmware doesn't
 /// answer, the old files go back. A restore puts a backup back the same way.
+///
+/// An install puts the firmware onto a mic disk named CIRCUITPY, which has no settings port: it
+/// backs up the files it replaces, copies the whole firmware, ejects the disk and restarts the
+/// mic through its serial console, so boot.py runs. If the console can't, the user switches the
+/// mic off and on. Putting that backup back removes what the install added, and the mic comes
+/// back as CIRCUITPY.
 final class FirmwareUpdate {
   enum State: Equatable {
     case idle
     case updating
     /// The mic switched off for its new boot.py and waits to be fully squeezed.
     case squeeze
+    /// The serial console didn't restart the mic after an install: the user switches it off and on.
+    case restartByHand
     case failed(String)
+  }
+  /// What the running or last job does.
+  enum Job {
+    case update, restore, install
   }
   /// The protocol version that brought pause, reload and switch off.
   static let pauseProtocol = 3
@@ -273,6 +335,8 @@ final class FirmwareUpdate {
   var finished: ((String) -> Void)?
   /// Writes one file; tests replace it to make writes fail.
   var writer: (MicDisk, Data, String) throws -> Void = { try $0.write($1, to: $2) }
+  /// Removes one file or empty folder; tests replace it to make removals fail.
+  var remover: (MicDisk, String) throws -> Void = { try $0.remove($1) }
   /// The free space on the mic disk; tests replace it to fill the disk.
   var space: (MicDisk) -> DiskSpace? = { $0.space() }
 
@@ -280,18 +344,27 @@ final class FirmwareUpdate {
   private let firmware: FirmwareSet
   /// What goes on the mic: the bundled firmware, or a restore point.
   private var target: FirmwareSet
+  private(set) var job = Job.update
   /// Whether the running or last job put a restore point back.
-  private(set) var restoring = false
+  var restoring: Bool { job == .restore }
+  /// Whether the running or last job installed the firmware onto a CIRCUITPY disk.
+  var installing: Bool { job == .install }
+  /// What a restore removes from the mic disk.
+  private var removing = [String]()
+  /// Whether the restore leaves CircuitPython code without the Tinktone firmware on the mic.
+  private var toCircuitPy = false
   private let backups: FirmwareBackups
   private let findDisk: () -> MicDisk?
+  private let findCircuitPy: () -> MicDisk?
   private let send: (String) -> Void
   private let unmount: (URL, @escaping (Error?) -> Void) -> Void
+  private let restart: (@escaping (Bool) -> Void) -> Void
   private let work: (@escaping () -> Void) -> Void
   private let main: (@escaping () -> Void) -> Void
   private let after: (TimeInterval, @escaping () -> Void) -> Void
 
   private enum Step: Equatable {
-    case none, preparing, pausing, copying, starting, ejecting, squeeze
+    case none, preparing, pausing, copying, starting, ejecting, restarting, squeeze
   }
   private var step = Step.none
   /// Rises with every step, so a timer from an earlier step does nothing.
@@ -302,20 +375,26 @@ final class FirmwareUpdate {
   private var paused = false
   private var helloCount = 0
 
+  /// `findCircuitPy` finds a CIRCUITPY disk of the mic for an install, and `restart` restarts the
+  /// mic through its serial console, saying whether it could.
   init(
     firmware: FirmwareSet, backups: FirmwareBackups, findDisk: @escaping () -> MicDisk?,
     send: @escaping (String) -> Void,
     unmount: @escaping (URL, @escaping (Error?) -> Void) -> Void,
     work: @escaping (@escaping () -> Void) -> Void,
     main: @escaping (@escaping () -> Void) -> Void,
-    after: @escaping (TimeInterval, @escaping () -> Void) -> Void
+    after: @escaping (TimeInterval, @escaping () -> Void) -> Void,
+    findCircuitPy: @escaping () -> MicDisk? = { nil },
+    restart: @escaping (@escaping (Bool) -> Void) -> Void = { $0(false) }
   ) {
     self.firmware = firmware
     target = firmware
     self.backups = backups
     self.findDisk = findDisk
+    self.findCircuitPy = findCircuitPy
     self.send = send
     self.unmount = unmount
+    self.restart = restart
     self.work = work
     self.main = main
     self.after = after
@@ -325,28 +404,67 @@ final class FirmwareUpdate {
   var running: Bool { step != .none }
 
   /// Starts the update of a mic that answered hello with `protocolVersion` and `firmware`, or,
-  /// with `backup`, puts that restore point back the same way.
+  /// with `backup`, puts that restore point back the same way. A restore point from an install
+  /// removes what the install added (`removing`) and leaves CircuitPython code (`toCircuitPy`).
   func start(
-    protocolVersion: Int, firmware micFirmware: String, restoring backup: FirmwareSet? = nil
+    protocolVersion: Int, firmware micFirmware: String, restoring backup: FirmwareSet? = nil,
+    removing: [String] = [], toCircuitPy: Bool = false
   ) {
     guard !running else { return }
+    job = backup == nil ? .update : .restore
     target = backup ?? firmware
-    restoring = backup != nil
+    self.removing = removing
+    self.toCircuitPy = toCircuitPy
+    let backups = self.backups
+    prepare(
+      findDisk: findDisk, diskName: MicDisk.name, protocolVersion: protocolVersion
+    ) { disk, before in
+      try backups.save(before, firmware: micFirmware, at: Date())
+    }
+  }
+
+  /// Installs the firmware this build carries onto a CIRCUITPY disk of the mic.
+  func install() {
+    guard !running else { return }
+    job = .install
+    target = firmware
+    removing = []
+    toCircuitPy = false
+    let backups = self.backups
+    let paths = Array(firmware.files.keys)
+    prepare(findDisk: findCircuitPy, diskName: MicDisk.circuitPyName, protocolVersion: 0) {
+      disk, before in
+      let added = paths.filter { before[$0] == nil }.sorted() + disk.missingFolders(of: paths)
+      try backups.save(before, firmware: nil, at: Date(), circuitPython: true, added: added)
+    }
+  }
+
+  /// Finds the disk, checks that the job fits on it and backs up its files with `backUp`, then
+  /// pauses the mic or copies.
+  private func prepare(
+    findDisk: @escaping () -> MicDisk?, diskName: String, protocolVersion: Int,
+    backUp: @escaping (MicDisk, [String: Data]) throws -> Void
+  ) {
     state = .updating
     go(.preparing)
-    let paths = Array(Set(firmware.files.keys).union(target.files.keys))
-    let backups = self.backups
-    let findDisk = self.findDisk
+    let files = removing.filter { !$0.hasSuffix("/") }
+    let paths = Array(Set(firmware.files.keys).union(target.files.keys).union(files))
     let space = self.space
     let target = self.target
-    let what = restoring ? "The restore point" : "The new firmware"
+    let removing = self.removing
+    let what =
+      switch job {
+      case .update: "The new firmware"
+      case .restore: "The restore point"
+      case .install: "The Tinktone firmware"
+      }
     work { [weak self] in
       var outcome: Result<(MicDisk, [String: Data]), Error>
       if let disk = findDisk() {
         let before = disk.read(paths)
         // A copy that runs out of space can leave the mic disk with files that are neither
         // the old nor the new ones (#28), so nothing starts unless all of it fits.
-        let plan = FirmwarePlan(firmware: target, disk: before)
+        let plan = FirmwarePlan(firmware: target, disk: before, removing: removing)
         let missing = space(disk).map { plan.missing(in: $0) }
         if let missing, missing > 0 {
           outcome = .failure(
@@ -355,7 +473,7 @@ final class FirmwareUpdate {
                 + "than is free. Nothing was changed."))
         } else {
           do {
-            try backups.save(before, firmware: micFirmware, at: Date())
+            try backUp(disk, before)
             outcome = .success((disk, before))
           } catch {
             outcome = .failure(
@@ -365,7 +483,8 @@ final class FirmwareUpdate {
       } else {
         outcome = .failure(
           Failure(
-            "The mic disk TINKTONE isn’t on this Mac. Plug in the mic’s USB cable and try again."))
+            "The mic disk \(diskName) isn’t on this Mac. "
+              + "Plug in the mic’s USB cable and try again."))
       }
       self?.main { self?.prepared(outcome, protocolVersion: protocolVersion) }
     }
@@ -377,7 +496,7 @@ final class FirmwareUpdate {
     case .success(let (disk, before)):
       self.disk = disk
       self.before = before
-      plan = FirmwarePlan(firmware: target, disk: before)
+      plan = FirmwarePlan(firmware: target, disk: before, removing: removing)
       if protocolVersion >= Self.pauseProtocol {
         go(.pausing)
         send("pause")
@@ -400,7 +519,8 @@ final class FirmwareUpdate {
       copy()
     case (.pausing, .error(let reason)):
       fail("The mic refused the \(restoring ? "restore" : "update"): " + reason)
-    case (.starting, .hello(let version, _)), (.squeeze, .hello(let version, _)):
+    case (.starting, .hello(let version, _)), (.restarting, .hello(let version, _)),
+      (.squeeze, .hello(let version, _)):
       guard target.version == nil || version == target.version else { return }
       if step == .starting && plan?.bootChanged == true {
         switchOff()
@@ -411,20 +531,38 @@ final class FirmwareUpdate {
     }
   }
 
+  /// A CIRCUITPY disk of the mic appeared: a restore back to CircuitPython code is done.
+  func circuitPyAppeared() {
+    guard step == .squeeze, toCircuitPy else { return }
+    reset()
+    state = .idle
+  }
+
   private func copy() {
     guard let disk, let plan else { return }
     go(.copying)
     let files = target.files
     let before = self.before
     let writer = self.writer
+    let remover = self.remover
+    let folders = removing.filter { $0.hasSuffix("/") }
+    // An install takes back what it added; a failed update leaves new files, which the old code
+    // doesn't import.
+    let takeBack = installing ? remover : nil
     work { [weak self] in
       var failure: String?
+      let newFolders = disk.missingFolders(of: plan.copies)
       do {
+        for path in plan.removals { try remover(disk, path) }
         for path in plan.copies { try writer(disk, files[path]!, path) }
+        for folder in folders { try remover(disk, folder) }
       } catch {
         failure =
           error.localizedDescription + " "
-          + Self.putBack(plan.copies, from: before, on: disk, with: writer)
+          + Self.putBack(
+            plan.removals + plan.copies, from: before, on: disk, with: writer,
+            removingNew: takeBack)
+        if let takeBack { for folder in newFolders { try? takeBack(disk, folder) } }
       }
       self?.main { self?.copied(failure) }
     }
@@ -435,7 +573,8 @@ final class FirmwareUpdate {
       if paused { send("reload") }
       return fail(failure)
     }
-    if paused && plan?.bootChanged == true {
+    if installing { return restartMic() }
+    if paused && (plan?.bootChanged == true || toCircuitPy) {
       return switchOff()
     }
     go(.starting)
@@ -462,7 +601,8 @@ final class FirmwareUpdate {
     let before = self.before
     let writer = self.writer
     work { [weak self] in
-      let note = Self.putBack(plan.copies, from: before, on: disk, with: writer)
+      let note = Self.putBack(
+        plan.removals + plan.copies, from: before, on: disk, with: writer, removingNew: nil)
       let started = self?.restoring == true ? "The restored firmware" : "The new firmware"
       self?.main { self?.fail(started + " didn’t start. " + note) }
     }
@@ -482,20 +622,52 @@ final class FirmwareUpdate {
     }
   }
 
-  /// Writes back what was at `paths` before the update where the mic disk now holds something
+  /// After an install: ejects the CIRCUITPY disk and restarts the mic through its serial console,
+  /// so boot.py runs. Then the mic waits to be fully squeezed, or, if the console couldn't
+  /// restart it, to be switched off and on by hand.
+  private func restartMic() {
+    guard let disk else { return }
+    go(.ejecting)
+    unmount(disk.root) { [weak self] _ in
+      self?.main {
+        guard let self, self.step == .ejecting else { return }
+        self.go(.restarting)
+        self.restart { [weak self] restarted in
+          self?.main {
+            guard let self, self.step == .restarting else { return }
+            self.go(.squeeze)
+            self.state = restarted ? .squeeze : .restartByHand
+          }
+        }
+      }
+    }
+  }
+
+  /// Writes back what was at `paths` before the job where the mic disk now holds something
   /// else, and says how that went. A file that can't be written back doesn't stop the others
-  /// (#30). A file that is new with the update stays: the old code doesn't import it.
+  /// (#30). A file that is new with the job stays, as the old code doesn't import it, unless
+  /// `removingNew` is given: an install takes back everything it added.
   private static func putBack(
     _ paths: [String], from before: [String: Data], on disk: MicDisk,
-    with writer: (MicDisk, Data, String) throws -> Void
+    with writer: (MicDisk, Data, String) throws -> Void,
+    removingNew remover: ((MicDisk, String) throws -> Void)?
   ) -> String {
     var failures = [String]()
     for path in FirmwarePlan.codeLast(paths) {
-      guard let data = before[path], disk.read([path])[path] != data else { continue }
-      do {
-        try writer(disk, data, path)
-      } catch {
-        failures.append("The old \(path) couldn’t be put back: \(error.localizedDescription)")
+      let now = disk.read([path])[path]
+      if let data = before[path] {
+        guard now != data else { continue }
+        do {
+          try writer(disk, data, path)
+        } catch {
+          failures.append("The old \(path) couldn’t be put back: \(error.localizedDescription)")
+        }
+      } else if let remover, now != nil {
+        do {
+          try remover(disk, path)
+        } catch {
+          failures.append("The new \(path) couldn’t be removed: \(error.localizedDescription)")
+        }
       }
     }
     guard !failures.isEmpty else { return "The old files are back on the mic." }

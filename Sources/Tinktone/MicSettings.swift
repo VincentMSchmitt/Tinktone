@@ -114,25 +114,13 @@ final class MicSettingsPort {
     // Every new serial port: taking them all re-arms the notification.
     while case let service = IOIteratorNext(iterator), service != 0 {
       defer { IOObjectRelease(service) }
-      guard descriptor < 0, interfaceName(service) == Self.interfaceName,
+      guard descriptor < 0, usbInterfaceName(service) == Self.interfaceName,
         let path = IORegistryEntryCreateCFProperty(
           service, kIOCalloutDeviceKey as CFString, kCFAllocatorDefault, 0)?
           .takeRetainedValue() as? String
       else { continue }
       open(path)
     }
-  }
-
-  private func interfaceName(_ service: io_object_t) -> String? {
-    for key in ["kUSBString", "USB Interface Name"] {
-      if let name = IORegistryEntrySearchCFProperty(
-        service, kIOServicePlane, key as CFString, kCFAllocatorDefault,
-        IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) as? String
-      {
-        return name
-      }
-    }
-    return nil
   }
 
   private func open(_ path: String) {

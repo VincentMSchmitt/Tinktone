@@ -70,8 +70,14 @@ hardware can do, and Tinktone chooses what to use.
   - If the copy fails, or the new firmware doesn't answer within 20 seconds, the files that
     changed go back, each one even when another can't. Tinktone keeps the last 5 backups, and
     Settings → Mic → Restore puts one back the same way, after backing up what is on the mic.
-  - Putting CircuitPython and the firmware on a mic for the first time, and flashing `.uf2`
-    files, stay manual for now.
+  - Settings → Mic installs the firmware onto a mic disk named CIRCUITPY whose `boot_out.txt`
+    names the EP-2350, after asking. Without the settings port, it backs up the files it
+    replaces, copies the whole firmware, ejects the disk and restarts the mic through
+    CircuitPython's serial console (Ctrl-C, a key, `microcontroller.reset()`), so `boot.py`
+    runs; if the console can't, the user switches the mic off and on. A failed copy puts back
+    what it replaced and takes away what it added. The backup records what the install added,
+    and putting it back removes that, so the mic comes back as CIRCUITPY.
+  - Flashing `.uf2` files, CircuitPython's and the stock firmware's, stays manual for now.
   - The firmware names everything on USB: the mic disk TINKTONE, the ports Tinktone Console and
     Tinktone Settings, and the device EP-2350 FX MIC by Teenage Engineering. Tinktone finds the
     settings port by its name and checks the answer to `hello`.

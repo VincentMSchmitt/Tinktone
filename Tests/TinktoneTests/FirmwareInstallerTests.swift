@@ -227,17 +227,29 @@ final class UpdateBench {
   var attempts = [String]()
   /// Whether a write to a path fails, as a locked file's does.
   var refuse: (String) -> Bool = { _ in false }
+  /// Whether the serial console restarts the mic after an install.
+  var consoleWorks = true
+  var restarts = 0
+  /// Whether the disk shows as TINKTONE, as after an install and a full squeeze, or as CIRCUITPY.
+  var tinktone: Bool
   let diskRoot: URL
   let update: FirmwareUpdate
 
-  init(disk: [String: String], firmware: [String: String], diskFound: Bool = true) {
-    diskRoot = scratch.put(disk.merging(["boot_out.txt": micBootOut]) { a, _ in a }, in: "TINKTONE")
+  /// With `circuitPy`, the disk is a CIRCUITPY disk, which only an install finds.
+  init(
+    disk: [String: String], firmware: [String: String], diskFound: Bool = true,
+    circuitPy: Bool = false
+  ) {
+    tinktone = !circuitPy
+    diskRoot = scratch.put(
+      disk.merging(["boot_out.txt": micBootOut]) { a, _ in a },
+      in: circuitPy ? MicDisk.circuitPyName : MicDisk.name)
     let root = diskRoot
     let bench = Unowned()
     update = FirmwareUpdate(
       firmware: FirmwareSet(files: data(firmware)),
       backups: FirmwareBackups(folder: scratch.url.appendingPathComponent("Mic backup")),
-      findDisk: { diskFound ? MicDisk(root: root) : nil },
+      findDisk: { diskFound && bench.value?.tinktone == true ? MicDisk(root: root) : nil },
       send: { bench.value?.sent.append($0) },
       unmount: { url, done in
         bench.value?.unmounted.append(url)
@@ -245,7 +257,12 @@ final class UpdateBench {
       },
       work: { $0() },
       main: { $0() },
-      after: { seconds, action in bench.value?.timers.append((seconds, action)) }
+      after: { seconds, action in bench.value?.timers.append((seconds, action)) },
+      findCircuitPy: { diskFound && bench.value?.tinktone == false ? MicDisk(root: root) : nil },
+      restart: { done in
+        bench.value?.restarts += 1
+        done(bench.value?.consoleWorks == true)
+      }
     )
     bench.value = self
     update.changed = { [unowned self] in states.append($0) }
@@ -267,6 +284,13 @@ final class UpdateBench {
   var disk: [String: String] {
     MicDisk(root: diskRoot).read(["boot.py", "code.py", "mic.py", "protocol.py"])
       .mapValues { String(decoding: $0, as: UTF8.self) }
+  }
+  /// Whether the file or folder at `path` is on the disk.
+  func has(_ path: String) -> Bool {
+    FileManager.default.fileExists(atPath: diskRoot.appendingPathComponent(path).path)
+  }
+  var backups: [FirmwareBackups.Backup] {
+    FirmwareBackups(folder: scratch.url.appendingPathComponent("Mic backup")).list()
   }
   /// Fires the timers that are due, as if time had passed.
   func wait() {
@@ -602,5 +626,232 @@ final class UpdateBench {
       micFirmwareNote(
         state: .failed("The disk is full."), connected: true, available: false, bundled: "0.2.1",
         restoring: true) == "The restore failed. The disk is full.")
+  }
+}
+
+@Suite struct CircuitPyDiskTests {
+  @Test func aCircuitPyDiskOfTheMicIsFoundByItsNameAndBoard() {
+    let scratch = Scratch()
+    let tinktone = scratch.put(["boot_out.txt": micBootOut], in: "A/TINKTONE")
+    let otherBoard = scratch.put(["boot_out.txt": "Board ID:raspberry_pi_pico2"], in: "B/CIRCUITPY")
+    let mic = scratch.put(["boot_out.txt": micBootOut], in: "C/CIRCUITPY")
+    #expect(MicDisk.find(in: [tinktone, otherBoard], named: MicDisk.circuitPyName) == nil)
+    #expect(
+      MicDisk.find(in: [tinktone, otherBoard, mic], named: MicDisk.circuitPyName)?.root == mic)
+    #expect(MicDisk.find(in: [mic]) == nil)
+  }
+
+  @Test func removingAFileTakesItsAppleDoubleFileAlong() throws {
+    let scratch = Scratch()
+    let disk = MicDisk(
+      root: scratch.put(["boot.py": "b", "._boot.py": "attributes", "lib/x/a.py": "a"], in: "D"))
+    try disk.remove("boot.py")
+    try disk.remove("mic.py")
+    #expect(disk.read(["boot.py", "._boot.py"]).isEmpty)
+    try disk.remove("lib/x/")
+    #expect(disk.read(["lib/x/a.py"]).count == 1)
+    try disk.remove("lib/x/a.py")
+    try disk.remove("lib/x/")
+    #expect(!FileManager.default.fileExists(atPath: disk.root.appendingPathComponent("lib/x").path))
+  }
+
+  @Test func theFoldersAFileWouldNeedAreListedDeepestFirst() {
+    let scratch = Scratch()
+    let disk = MicDisk(root: scratch.put(["lib/old.py": "o"], in: "D"))
+    #expect(
+      disk.missingFolders(of: ["code.py", "lib/a.py", "lib/x/y/b.py", "lib/x/c.py"])
+        == ["lib/x/y/", "lib/x/"])
+  }
+}
+
+@Suite struct FirmwareInstallTests {
+  let firmware = [
+    "boot.py": "boot 1", "code.py": "code 2", "protocol.py": "FIRMWARE_VERSION = \"0.2.1\"",
+    "lib/register/bit.py": "bit",
+  ]
+  let circuitPython = ["code.py": "print('Hello World!')", "lib/other.py": "other"]
+
+  @Test func theWholeFirmwareGoesOnAndTheConsoleRestartsTheMic() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.install()
+    #expect(bench.update.installing)
+    #expect(
+      bench.disk
+        == ["boot.py": "boot 1", "code.py": "code 2", "protocol.py": firmware["protocol.py"]!])
+    #expect(bench.has("lib/register/bit.py"))
+    #expect(bench.has("lib/other.py"))
+    #expect(bench.sent.isEmpty)
+    #expect(bench.unmounted == [bench.diskRoot])
+    #expect(bench.restarts == 1)
+    #expect(bench.update.state == .squeeze)
+    bench.update.heard(.hello(firmware: "0.2.1", protocolVersion: 3))
+    #expect(bench.update.state == .idle)
+    #expect(bench.finished == ["0.2.1"])
+  }
+
+  @Test func theReplacedFilesAreBackedUpAsCircuitPythonCodeWithWhatTheInstallAdds() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.install()
+    let backup = bench.backups.first
+    #expect(backup?.circuitPython == true)
+    #expect(backup?.firmware == nil)
+    #expect(backup?.files() == data(["code.py": circuitPython["code.py"]!]))
+    #expect(backup?.added == ["boot.py", "lib/register/bit.py", "protocol.py", "lib/register/"])
+  }
+
+  @Test func whenTheConsoleCanNotRestartTheMicTheUserIsAskedTo() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.consoleWorks = false
+    bench.update.install()
+    #expect(bench.update.state == .restartByHand)
+    bench.update.heard(.hello(firmware: "0.2.1", protocolVersion: 3))
+    #expect(bench.update.state == .idle)
+    #expect(bench.finished == ["0.2.1"])
+  }
+
+  @Test func aFailedInstallPutsBackWhatItReplacedAndTakesAwayWhatItAdded() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.failWrites = true
+    bench.update.install()
+    #expect(bench.disk == ["code.py": circuitPython["code.py"]!])
+    #expect(!bench.has("lib/register"))
+    #expect(bench.has("lib/other.py"))
+    #expect(bench.restarts == 0)
+    #expect(bench.update.state == .failed("The disk is full. The old files are back on the mic."))
+  }
+
+  @Test func anInstallThatDoesNotFitChangesNothing() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.space = { _ in DiskSpace(free: 1000, cluster: 512) }
+    bench.update.install()
+    #expect(bench.disk == ["code.py": circuitPython["code.py"]!])
+    #expect(bench.backups.isEmpty)
+    #expect(
+      bench.update.state
+        == .failed(
+          "The Tinktone firmware doesn’t fit on the mic disk: it needs 5 KB more than is free. "
+            + "Nothing was changed."))
+  }
+
+  @Test func withoutACircuitPyDiskNothingIsInstalled() {
+    let bench = UpdateBench(
+      disk: circuitPython, firmware: firmware, diskFound: false, circuitPy: true)
+    bench.update.install()
+    #expect(
+      bench.update.state
+        == .failed(
+          "The mic disk CIRCUITPY isn’t on this Mac. Plug in the mic’s USB cable and try "
+            + "again."))
+  }
+
+  @Test func puttingTheBackupBackLeavesTheCircuitPythonCodeAsItWas() throws {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.install()
+    bench.update.heard(.hello(firmware: "0.2.1", protocolVersion: 3))
+    bench.tinktone = true
+    let backup = try #require(bench.backups.first)
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: backup.files()),
+      removing: backup.added, toCircuitPy: true)
+    bench.update.heard(.paused)
+    #expect(bench.disk == ["code.py": circuitPython["code.py"]!])
+    #expect(!bench.has("lib/register"))
+    #expect(bench.has("lib/other.py"))
+    #expect(bench.sent == ["pause", "switch off"])
+    #expect(bench.update.state == .squeeze)
+    bench.update.circuitPyAppeared()
+    #expect(bench.update.state == .idle)
+  }
+
+  @Test func aRestoreThatFailsWritesBackWhatItRemoved() throws {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.install()
+    bench.update.heard(.hello(firmware: "0.2.1", protocolVersion: 3))
+    bench.tinktone = true
+    let backup = try #require(bench.backups.first)
+    bench.failWrites = true
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: backup.files()),
+      removing: backup.added, toCircuitPy: true)
+    bench.update.heard(.paused)
+    #expect(
+      bench.disk
+        == ["boot.py": "boot 1", "code.py": "code 2", "protocol.py": firmware["protocol.py"]!])
+    #expect(bench.has("lib/register/bit.py"))
+    #expect(bench.update.state == .failed("The disk is full. The old files are back on the mic."))
+  }
+
+  @Test func aCircuitPyDiskEndsOnlyARestoreBackToCircuitPython() {
+    let bench = UpdateBench(disk: circuitPython, firmware: firmware, circuitPy: true)
+    bench.update.install()
+    bench.update.circuitPyAppeared()
+    #expect(bench.update.state == .squeeze)
+  }
+
+  @Test func theInstallIsNamedInTheNotesAndTheRestorePoint() {
+    #expect(
+      micFirmwareNote(
+        state: .idle, connected: false, available: false, bundled: "0.2.1", installable: true)
+        == "The mic runs CircuitPython without the Tinktone firmware. Install Firmware puts "
+        + "firmware 0.2.1 on it.")
+    #expect(
+      micFirmwareNote(
+        state: .updating, connected: false, available: false, bundled: "0.2.1", installing: true)
+        == "Installing the firmware…")
+    #expect(
+      micFirmwareNote(
+        state: .failed("The disk is full."), connected: false, available: false, bundled: "0.2.1",
+        installing: true) == "The install failed. The disk is full.")
+    #expect(
+      micFirmwareNote(state: .restartByHand, connected: false, available: false, bundled: "0.2.1")
+        == "Click the small button above the USB port once to switch the mic off, then fully "
+        + "squeeze the handle to switch it on.")
+    let backup = FirmwareBackups.Backup(
+      folder: URL(fileURLWithPath: "/x"), firmware: nil, date: Date(), circuitPython: true)
+    #expect(restorePointTitle(backup).hasPrefix("CircuitPython code, "))
+  }
+
+  @Test func aBackupFromAnInstallKeepsItsMarks() throws {
+    let scratch = Scratch()
+    let backups = FirmwareBackups(folder: scratch.url)
+    try backups.save(
+      data(["code.py": "x"]), firmware: nil, at: Date(), circuitPython: true,
+      added: ["boot.py", "lib/x/"])
+    #expect(backups.list().first?.circuitPython == true)
+    #expect(backups.list().first?.added == ["boot.py", "lib/x/"])
+    try backups.save(data(["code.py": "y"]), firmware: "0.2.1", at: Date() + 1)
+    #expect(backups.list().first?.circuitPython == false)
+    #expect(backups.list().first?.added == [])
+  }
+}
+
+@Suite @MainActor struct MicInstallTests {
+  func model() -> Controller {
+    let model = Controller(settings: [:])
+    model.useFirmware(
+      FirmwareSet(files: data(["protocol.py": "FIRMWARE_VERSION = \"0.2.1\"\n"])))
+    return model
+  }
+
+  @Test func aCircuitPyDiskIsOfferedTheInstall() {
+    let model = model()
+    #expect(!model.micInstallAvailable)
+    model.circuitPyChanged(true)
+    #expect(model.micInstallAvailable)
+    model.circuitPyChanged(false)
+    #expect(!model.micInstallAvailable)
+  }
+
+  @Test func aMicThatAnswersOnItsSettingsPortIsNotOfferedTheInstall() {
+    let model = model()
+    model.circuitPyChanged(true)
+    model.hearMicPort("ok tinktone 0.2.1 protocol=3")
+    #expect(!model.micInstallAvailable)
+  }
+
+  @Test func aBuildWithoutFirmwareOffersNoInstall() {
+    let model = Controller(settings: [:])
+    model.circuitPyChanged(true)
+    #expect(!model.micInstallAvailable)
   }
 }

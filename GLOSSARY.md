@@ -111,7 +111,8 @@ _Avoid_: blocked app, deny list
 
 **Mic disk**:
 The disk the mic shows on the Mac over USB-C, where its firmware's files
-live. With the Tinktone firmware it is TINKTONE; with the stock firmware
+live. With the Tinktone firmware it is TINKTONE; with CircuitPython alone,
+before the Tinktone firmware is installed, CIRCUITPY; with the stock firmware
 it can appear as FX MIC DISK or TINGDISK.
 _Avoid_: mic storage, USB drive
 

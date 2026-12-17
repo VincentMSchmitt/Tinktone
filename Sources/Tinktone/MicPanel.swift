@@ -9,14 +9,21 @@ struct MicPanel: View {
   private let notRead = -1
   /// The Restore sheet. The panel is the root of its window, so it keeps this object.
   @ObservedObject var restore = RestoreChoice()
+  /// Whether Install Firmware asks before it replaces files on the CIRCUITPY disk.
+  @ObservedObject var install = InstallChoice()
   var body: some View {
     Form {
       Section("Mic") {
         LabeledContent("Firmware") {
           HStack(spacing: 10) {
-            Text(model.micFirmware ?? "Not read yet")
+            Text(
+              model.circuitPyMounted && !model.micConnected
+                ? "CircuitPython" : model.micFirmware ?? "Not read yet")
             if model.updateState == .updating {
-              ProgressView().controlSize(.small).accessibilityLabel("Updating the firmware")
+              ProgressView().controlSize(.small).accessibilityLabel(
+                model.installingFirmware ? "Installing the firmware" : "Updating the firmware")
+            } else if model.micInstallAvailable {
+              Button("Install Firmware") { install.asked = true }
             } else if model.micConnected && model.micUpdateAvailable,
               let version = model.bundledFirmware
             {
@@ -35,7 +42,8 @@ struct MicPanel: View {
         if let note = micFirmwareNote(
           state: model.updateState, connected: model.micConnected,
           available: model.micUpdateAvailable, bundled: model.bundledFirmware,
-          restoring: model.restoringFirmware)
+          restoring: model.restoringFirmware, installing: model.installingFirmware,
+          installable: model.micInstallAvailable)
         {
           Text(note).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -63,8 +71,17 @@ struct MicPanel: View {
         }
       }
     }.formStyle(.grouped)
-      .onAppear(perform: model.refreshRestorePoints)
+      .onAppear {
+        model.refreshRestorePoints()
+        model.refreshMicDisks()
+      }
       .sheet(isPresented: $restore.shown) { RestoreSheet(model: model, restore: restore) }
+      .confirmationDialog("Install the Tinktone Firmware?", isPresented: $install.asked) {
+        Button("Install", action: model.installMicFirmware)
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text(installQuestion)
+      }
   }
 }
 
@@ -72,6 +89,11 @@ struct MicPanel: View {
 final class RestoreChoice: ObservableObject {
   @Published var shown = false
   @Published var chosen: URL?
+}
+
+/// Whether Install Firmware asks its question.
+final class InstallChoice: ObservableObject {
+  @Published var asked = false
 }
 
 /// Settings → Mic → Restore: picks a backup of the mic's files to put back.
@@ -82,7 +104,7 @@ struct RestoreSheet: View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Restore the Mic’s Firmware").font(.headline)
       Text(
-        "Tinktone backs up the mic’s files before every update and restore. Pick the files to put back. The files on the mic now are backed up first."
+        "Tinktone backs up the mic’s files before every install, update and restore. Pick the files to put back. The files on the mic now are backed up first."
       ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Picker("Restore point", selection: $restore.chosen) {
         ForEach(model.restorePoints) { Text(restorePointTitle($0)).tag(Optional($0.folder)) }
@@ -102,16 +124,29 @@ struct RestoreSheet: View {
   }
 }
 
+/// What Install Firmware asks before it replaces files on the CIRCUITPY disk.
+let installQuestion =
+  "Tinktone puts its firmware onto the mic disk CIRCUITPY. Files there with the same names, such as code.py, are replaced. Tinktone backs them up first, and Restore… can put them back."
+
 /// What Settings → Mic says about the mic's firmware and its update, or nil.
 func micFirmwareNote(
   state: FirmwareUpdate.State, connected: Bool, available: Bool, bundled: String?,
-  restoring: Bool = false
+  restoring: Bool = false, installing: Bool = false, installable: Bool = false
 ) -> String? {
+  let job = installing ? "install" : restoring ? "restore" : "update"
   switch state {
-  case .updating: return restoring ? "Restoring the firmware…" : "Updating the firmware…"
+  case .updating:
+    if installing { return "Installing the firmware…" }
+    return restoring ? "Restoring the firmware…" : "Updating the firmware…"
   case .squeeze: return "Fully squeeze the handle to switch the mic on."
-  case .failed(let reason): return (restoring ? "The restore failed. " : "The update failed. ") + reason
+  case .restartByHand:
+    return
+      "Click the small button above the USB port once to switch the mic off, then fully squeeze the handle to switch it on."
+  case .failed(let reason): return "The \(job) failed. " + reason
   case .idle:
+    if installable, let bundled {
+      return "The mic runs CircuitPython without the Tinktone firmware. Install Firmware puts firmware \(bundled) on it."
+    }
     guard available, let bundled else { return nil }
     return connected
       ? "Tinktone has firmware \(bundled) for the mic."
@@ -122,7 +157,9 @@ func micFirmwareNote(
 /// A restore point as the Restore sheet names it, such as
 /// "Firmware 0.1.1, 17 December 2026 at 14:40".
 func restorePointTitle(_ backup: FirmwareBackups.Backup) -> String {
-  let firmware = backup.firmware.map { "Firmware " + $0 } ?? "Unknown firmware"
+  let firmware =
+    backup.circuitPython
+    ? "CircuitPython code" : backup.firmware.map { "Firmware " + $0 } ?? "Unknown firmware"
   return firmware + ", "
     + backup.date.formatted(.dateTime.day().month(.wide).year().hour().minute())
 }
