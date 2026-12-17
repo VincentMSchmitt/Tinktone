@@ -61,7 +61,7 @@ final class Controller: ObservableObject {
   func useFirmware(_ firmware: FirmwareSet?) {
     guard let firmware else { return firmwareUpdate = nil }
     let update = FirmwareUpdate(
-      firmware: firmware, backups: .standard, findDisk: MicDisk.mounted,
+      firmware: firmware, findDisk: MicDisk.mounted,
       send: { [weak self] in self?.micPort.send($0) },
       unmount: { url, done in
         fm.unmountVolume(at: url, options: [.withoutUI]) { done($0) }
@@ -74,22 +74,9 @@ final class Controller: ObservableObject {
   }
   /// Settings → Mic → Update: puts the bundled firmware onto the mic.
   func updateMicFirmware() {
-    guard micConnected, let micProtocol, let micFirmware else { return }
-    firmwareUpdate?.start(protocolVersion: micProtocol, firmware: micFirmware)
+    guard micConnected, let micProtocol else { return }
+    firmwareUpdate?.start(protocolVersion: micProtocol)
   }
-  /// Settings → Mic → Restore: puts a restore point back onto the mic, after backing up what is
-  /// on it now.
-  func restoreMicFirmware(_ backup: FirmwareBackups.Backup) {
-    let files = backup.files()
-    guard micConnected, let micProtocol, let micFirmware, !files.isEmpty else { return }
-    firmwareUpdate?.start(
-      protocolVersion: micProtocol, firmware: micFirmware, restoring: FirmwareSet(files: files))
-  }
-  /// The backups the Restore sheet offers, newest first.
-  @Published private(set) var restorePoints = [FirmwareBackups.Backup]()
-  func refreshRestorePoints() { restorePoints = FirmwareBackups.standard.list() }
-  /// Whether the running or last firmware job is a restore.
-  var restoringFirmware: Bool { firmwareUpdate?.restoring == true }
   /// The firmware on the mic while its mic disk is FX MIC DISK or TINGDISK.
   @Published private(set) var otherFirmware: OtherFirmware?
   /// The .uf2 this build carries (#35), which sets up a mic in one flash.
@@ -137,8 +124,8 @@ final class Controller: ObservableObject {
       in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
         ?? [])
   }
-  /// Settings → Mic → Install Tinktone Firmware…: the go-ahead to flash once the boot drive
-  /// shows.
+  /// Settings → Mic → Install Tinktone Firmware… and Restore → Tinktone firmware: the
+  /// go-ahead to flash once the boot drive shows.
   func installTinktoneFirmware() { micFlash.listen(.tinktone) }
   /// Settings → Mic → Restore → Stock firmware from a file….
   func flashStockFirmware(from url: URL) { micFlash.listen(stockFileAt: url) }
@@ -147,11 +134,9 @@ final class Controller: ObservableObject {
   func cancelFlash() { micFlash.cancel() }
   private func updateChanged(_ state: FirmwareUpdate.State) {
     updateState = state
-    if state != .updating { refreshRestorePoints() }
     if case .failed(let reason) = state, settingsInFront?() != true {
-      let job = restoringFirmware ? "restore" : "update"
       notify(TinktoneNotification(
-        id: "firmware-update", title: "The firmware \(job) failed", body: reason, pane: "Mic"))
+        id: "firmware-update", title: "The firmware update failed", body: reason, pane: "Mic"))
     }
   }
   /// Says once per bundled version that it is ready for the mic.

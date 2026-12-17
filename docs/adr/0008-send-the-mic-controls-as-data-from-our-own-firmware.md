@@ -57,8 +57,8 @@ hardware can do, and Tinktone chooses what to use.
   - The app carries the firmware, with the Adafruit libraries it needs (MIT) in `firmware/lib/`.
     Settings → Mic offers an update when the mic's firmware version is older than the app's.
   - An update starts only if the changed files fit on the mic disk: a copy that runs out of space
-    can leave files that are neither the old nor the new ones. It backs up the firmware's files
-    on the mic disk to the Mac, then copies only the files that differ, `code.py` last, writing
+    can leave files that are neither the old nor the new ones. It reads the firmware's files on
+    the mic disk, then copies only the files that differ, `code.py` last, writing
     their bytes only and waiting until the disk has them. A mic from protocol 3 on pauses
     CircuitPython's reload on `pause` and restarts the code on `reload`, so it never starts
     half-copied code; the pause ends by itself after a minute. An older mic restarts the code by
@@ -68,8 +68,8 @@ hardware can do, and Tinktone chooses what to use.
     LEDs, and resets, which switches it off, and fully squeezing the handle starts the new
     firmware.
   - If the copy fails, or the new firmware doesn't answer within 20 seconds, the files that
-    changed go back, each one even when another can't. Tinktone keeps the last 5 backups, and
-    Settings → Mic → Restore puts one back the same way, after backing up what is on the mic.
+    changed go back, each one even when another can't. Nothing is saved on the Mac: to put the
+    whole firmware back, Settings → Mic → Restore flashes it again.
   - For the first install, the build writes one `.uf2`, `Tinktone.uf2` in the app: CircuitPython
     11.0.0 for the EP-2350, kept in `firmware/circuitpython/` with its MIT licence, and a 1 MB
     FAT12 mic disk named TINKTONE with the firmware, written byte by byte, at flash 0x10100000,
@@ -77,8 +77,8 @@ hardware can do, and Tinktone chooses what to use.
     so one flash through the boot drive sets up the mic. A mic on CircuitPython alone, with its
     mic disk CIRCUITPY, comes only from flashing it by hand, and Tinktone leaves it to the user.
   - Settings → Mic flashes the `.uf2`: with a mic disk named FX MIC DISK or TINGDISK it offers
-    Install Tinktone Firmware…, and Restore… offers the stock firmware from a file the
-    user downloaded, recognised by the text in its blocks. The click is the go-ahead: Tinktone
+    Install Tinktone Firmware…, and Restore offers the Tinktone firmware again and the stock
+    firmware from a file the user downloaded, recognised by the text in its blocks. The click is the go-ahead: Tinktone
     listens for the boot drive, FX MIC BOOT or TING BOOT with `Model: EP-2350` in its
     `INFO_UF2.TXT`, only from then on, and copies the file onto it by itself. A mic disk that
     isn't back 20 seconds after the boot drive went is reported.

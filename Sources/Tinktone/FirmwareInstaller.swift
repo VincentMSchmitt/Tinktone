@@ -189,65 +189,15 @@ struct MicDisk {
   }
 }
 
-/// Copies of the firmware files that were on the mic disk before an update, newest first.
-struct FirmwareBackups {
-  /// How many backups are kept.
-  static let kept = 5
-  static let standard = FirmwareBackups(
-    folder: home.appendingPathComponent("Library/Application Support/Tinktone/Mic backup"))
-  let folder: URL
-
-  struct Backup: Identifiable {
-    var id: URL { folder }
-    let folder: URL
-    let firmware: String?
-    let date: Date
-    func files() -> [String: Data] {
-      (try? FirmwareSet.load(from: folder.appendingPathComponent("files")))?.files ?? [:]
-    }
-  }
-
-  /// Saves `files` with the firmware version they make up, then drops the oldest backups.
-  func save(_ files: [String: Data], firmware: String?, at date: Date) throws {
-    let name = ISO8601DateFormatter.string(
-      from: date, timeZone: .current,
-      formatOptions: [.withFullDate, .withTime, .withColonSeparatorInTime])
-    let backup = folder.appendingPathComponent(name.replacingOccurrences(of: ":", with: "."))
-    let disk = MicDisk(root: backup.appendingPathComponent("files"))
-    for (path, data) in files {
-      let url = disk.root.appendingPathComponent(path)
-      try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try data.write(to: url)
-    }
-    var info: [String: Any] = ["date": date.timeIntervalSince1970]
-    if let firmware { info["firmware"] = firmware }
-    try JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
-      .write(to: backup.appendingPathComponent("backup.json"))
-    for old in list().dropFirst(Self.kept) { try? fm.removeItem(at: old.folder) }
-  }
-
-  func list() -> [Backup] {
-    let folders = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-    return folders.compactMap { url -> Backup? in
-      guard let data = try? Data(contentsOf: url.appendingPathComponent("backup.json")),
-        let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-        let seconds = info["date"] as? Double
-      else { return nil }
-      return Backup(
-        folder: url, firmware: info["firmware"] as? String,
-        date: Date(timeIntervalSince1970: seconds))
-    }.sorted { $0.date > $1.date }
-  }
-}
-
 /// Puts the firmware Tinktone carries onto a mic that runs the Tinktone firmware (ADR 8).
 ///
-/// It backs up the files on the mic disk, asks a mic with protocol 3 or later to pause
+/// It reads the firmware's files on the mic disk, asks a mic with protocol 3 or later to pause
 /// CircuitPython's reload, copies the changed files, and asks the mic to reload. A mic before
 /// protocol 3 restarts code.py by itself once the files are there. A new boot.py runs only at
 /// power-on, so then Tinktone ejects the disk and asks the mic to switch off: fully squeezing the
 /// handle switches it on with the new firmware. If the copy fails, or the new firmware doesn't
-/// answer, the old files go back. A restore puts a backup back the same way.
+/// answer, the old files it read go back. Nothing is saved on the Mac: a mic that is beyond
+/// that is flashed again (Settings → Mic → Restore).
 final class FirmwareUpdate {
   enum State: Equatable {
     case idle
@@ -277,11 +227,6 @@ final class FirmwareUpdate {
 
   /// The firmware this build carries.
   private let firmware: FirmwareSet
-  /// What goes on the mic: the bundled firmware, or a restore point.
-  private var target: FirmwareSet
-  /// Whether the running or last job put a restore point back.
-  private(set) var restoring = false
-  private let backups: FirmwareBackups
   private let findDisk: () -> MicDisk?
   private let send: (String) -> Void
   private let unmount: (URL, @escaping (Error?) -> Void) -> Void
@@ -302,7 +247,7 @@ final class FirmwareUpdate {
   private var helloCount = 0
 
   init(
-    firmware: FirmwareSet, backups: FirmwareBackups, findDisk: @escaping () -> MicDisk?,
+    firmware: FirmwareSet, findDisk: @escaping () -> MicDisk?,
     send: @escaping (String) -> Void,
     unmount: @escaping (URL, @escaping (Error?) -> Void) -> Void,
     work: @escaping (@escaping () -> Void) -> Void,
@@ -310,8 +255,6 @@ final class FirmwareUpdate {
     after: @escaping (TimeInterval, @escaping () -> Void) -> Void
   ) {
     self.firmware = firmware
-    target = firmware
-    self.backups = backups
     self.findDisk = findDisk
     self.send = send
     self.unmount = unmount
@@ -323,43 +266,30 @@ final class FirmwareUpdate {
   var version: String? { firmware.version }
   var running: Bool { step != .none }
 
-  /// Starts the update of a mic that answered hello with `protocolVersion` and `firmware`, or,
-  /// with `backup`, puts that restore point back the same way.
-  func start(
-    protocolVersion: Int, firmware micFirmware: String, restoring backup: FirmwareSet? = nil
-  ) {
+  /// Starts the update of a mic that answered hello with `protocolVersion`.
+  func start(protocolVersion: Int) {
     guard !running else { return }
-    target = backup ?? firmware
-    restoring = backup != nil
     state = .updating
     go(.preparing)
-    let paths = Array(Set(firmware.files.keys).union(target.files.keys))
-    let backups = self.backups
+    let paths = Array(firmware.files.keys)
+    let firmware = self.firmware
     let findDisk = self.findDisk
     let space = self.space
-    let target = self.target
-    let what = restoring ? "The restore point" : "The new firmware"
     work { [weak self] in
       var outcome: Result<(MicDisk, [String: Data]), Error>
       if let disk = findDisk() {
         let before = disk.read(paths)
         // A copy that runs out of space can leave the mic disk with files that are neither
         // the old nor the new ones (#28), so nothing starts unless all of it fits.
-        let plan = FirmwarePlan(firmware: target, disk: before)
+        let plan = FirmwarePlan(firmware: firmware, disk: before)
         let missing = space(disk).map { plan.missing(in: $0) }
         if let missing, missing > 0 {
           outcome = .failure(
             Failure(
-              "\(what) doesn’t fit on the mic disk: it needs \((missing + 1023) / 1024) KB more "
-                + "than is free. Nothing was changed."))
+              "The new firmware doesn’t fit on the mic disk: it needs "
+                + "\((missing + 1023) / 1024) KB more than is free. Nothing was changed."))
         } else {
-          do {
-            try backups.save(before, firmware: micFirmware, at: Date())
-            outcome = .success((disk, before))
-          } catch {
-            outcome = .failure(
-              Failure("Couldn’t back up the mic’s files: \(error.localizedDescription)"))
-          }
+          outcome = .success((disk, before))
         }
       } else {
         outcome = .failure(
@@ -376,7 +306,7 @@ final class FirmwareUpdate {
     case .success(let (disk, before)):
       self.disk = disk
       self.before = before
-      plan = FirmwarePlan(firmware: target, disk: before)
+      plan = FirmwarePlan(firmware: firmware, disk: before)
       if protocolVersion >= Self.pauseProtocol {
         go(.pausing)
         send("pause")
@@ -398,9 +328,9 @@ final class FirmwareUpdate {
       paused = true
       copy()
     case (.pausing, .error(let reason)):
-      fail("The mic refused the \(restoring ? "restore" : "update"): " + reason)
+      fail("The mic refused the update: " + reason)
     case (.starting, .hello(let version, _)), (.squeeze, .hello(let version, _)):
-      guard target.version == nil || version == target.version else { return }
+      guard firmware.version == nil || version == firmware.version else { return }
       if step == .starting && plan?.bootChanged == true {
         switchOff()
       } else {
@@ -413,7 +343,7 @@ final class FirmwareUpdate {
   private func copy() {
     guard let disk, let plan else { return }
     go(.copying)
-    let files = target.files
+    let files = firmware.files
     let before = self.before
     let writer = self.writer
     work { [weak self] in
@@ -462,8 +392,7 @@ final class FirmwareUpdate {
     let writer = self.writer
     work { [weak self] in
       let note = Self.putBack(plan.copies, from: before, on: disk, with: writer)
-      let started = self?.restoring == true ? "The restored firmware" : "The new firmware"
-      self?.main { self?.fail(started + " didn’t start. " + note) }
+      self?.main { self?.fail("The new firmware didn’t start. " + note) }
     }
   }
 
@@ -499,7 +428,7 @@ final class FirmwareUpdate {
     }
     guard !failures.isEmpty else { return "The old files are back on the mic." }
     return failures.joined(separator: " ")
-      + " A copy is in ~/Library/Application Support/Tinktone/Mic backup."
+      + " To put the whole firmware back, flash it again: Settings → Mic → Restore."
   }
 
   private func go(_ next: Step) {
