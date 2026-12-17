@@ -39,7 +39,7 @@ struct ButtonPanel: View {
       }.labelsHidden().pickerStyle(.segmented).frame(width: 320).frame(maxWidth: .infinity)
       HStack(spacing: 12) {
         if let message = model.micMessage {
-          MicDrawing(live: message, held: model.handleHeld)
+          MicDrawing(live: message, held: model.handleHeld, position: model.handlePosition)
         } else {
           MicDrawing(
             mode: bank + 1, slot: slot % slotsPerMode, title: slotTitle(slot),

@@ -81,8 +81,8 @@ class MessageTests(unittest.TestCase):
         state.press(protocol.EXECUTE_BUTTON)
         state.release(protocol.EXECUTE_BUTTON)
         messages = drain(state)
-        press, release = messages[0], messages[2]
-        self.assertEqual(release["kind"], protocol.RELEASE)
+        press = messages[0]
+        release = next(m for m in messages if m["kind"] == protocol.RELEASE)
         self.assertEqual(release["number"], (press["number"] + 1) % 16)
         self.assertFalse(release["switches"] & protocol.EXECUTE_DOWN)
 
@@ -92,6 +92,17 @@ class MessageTests(unittest.TestCase):
         kinds = [m["kind"] for m in drain(state)]
         self.assertEqual(kinds, [protocol.PRESS] * mic.EVENT_COPIES
                          + [protocol.STATE] * mic.STATE_REPEATS)
+
+    def test_a_new_event_goes_out_before_older_copies(self):
+        # Mode pressed twice in quick succession: the second press needn't wait for the copies.
+        state = settled()
+        state.press(protocol.MODE_BUTTON)
+        state.release(protocol.MODE_BUTTON)
+        state.press(protocol.MODE_BUTTON)
+        events = [(m["kind"], m["number"]) for m in drain(state) if m["kind"] != protocol.STATE]
+        self.assertEqual([kind for kind, _ in events],
+                         [protocol.PRESS, protocol.RELEASE, protocol.PRESS] * 2)
+        self.assertEqual(events[3:], events[:3])
 
     def test_queue_keeps_the_newest_messages(self):
         state = settled()
@@ -117,103 +128,146 @@ class MessageTests(unittest.TestCase):
         self.assertFalse(drain(state)[0]["switches"] & protocol.HELD)
 
 
+REST = 31900  # where this mic's released handle rests
+FULL = REST - (mic.POSITION_REST - mic.POSITION_FULL)  # fully squeezed, by the board file's span
+
+
+def wobble(center, count=2000):
+    # As in the diagnostic log: the sensor wobbles by about 18 of 255, here up to 90 counts
+    # either way, every reading.
+    values = []
+    seed = 7
+    for _ in range(count):
+        seed = (seed * 1103515245 + 12345) % 2 ** 31
+        values.append(center + seed % 181 - 90)
+    return values
+
+
+class Clock:
+    """Feeds readings to the mic as its loop would, every `every` ms."""
+
+    def __init__(self, state, every=2):
+        self.state, self.every, self.now = state, every, 0
+
+    def read(self, raw, ms=None):
+        for value in raw if isinstance(raw, list) else [raw] * (ms // self.every):
+            self.now += self.every
+            self.state.set_position(value, self.now)
+
+
+def resting(every=2):
+    """A settled mic that has learned where its released handle rests, and its clock."""
+    state = settled()
+    clock = Clock(state, every)
+    clock.read(REST, 200)
+    return state, clock
+
+
 class ReadingTests(unittest.TestCase):
     def test_position_runs_from_released_to_the_end_of_travel(self):
         self.assertEqual(mic.position_from_raw(31900, 31900, 2520), 0)
-        self.assertEqual(mic.position_from_raw(30640, 31900, 2520), 127)
+        self.assertEqual(mic.position_from_raw(30640, 31900, 2520), 128)
+        self.assertEqual(mic.position_from_raw(30900, 31900, 2520), 101)
         self.assertEqual(mic.position_from_raw(29380, 31900, 2520), 255)
         self.assertEqual(mic.position_from_raw(40000, 31900, 2520), 0)
         self.assertEqual(mic.position_from_raw(20000, 31900, 2520), 255)
 
-    def test_small_position_noise_sends_nothing(self):
-        state = settled()
-        state.set_position(mic.POSITION_REST - 20)  # about 2 of 255
+    def test_the_pilot_plays_only_while_the_handle_is_held(self):
+        state, _ = resting()
+        self.assertIsNone(state.pilot_pitch)
+        state.set_handle(True)
+        self.assertEqual(state.pilot_pitch, 18000)
+        state.set_handle(False)
+        self.assertIsNone(state.pilot_pitch)
+
+    def test_the_pilot_pitch_follows_the_squeeze(self):
+        state, clock = resting()
+        state.set_handle(True)
+        clock.read(REST - 20, 200)
+        self.assertEqual(state.pilot_pitch, 18000)
+        clock.read(FULL, 200)
+        self.assertEqual(state.pilot_pitch, 19500)
+        clock.read((REST + FULL) // 2, 200)
+        self.assertEqual(state.pilot_pitch, 18750)
+
+    def test_moving_the_held_handle_sends_nothing(self):
+        state, clock = resting()
+        state.set_handle(True)
+        drain(state)
+        clock.read(FULL, 200)
+        clock.read((REST + FULL) // 2, 200)
         self.assertEqual(drain(state), [])
 
-    def wobble(self, center, count=2000):
-        # As in the diagnostic log: the sensor wobbles by about 18 of 255, here up to 90 counts
-        # either way, every loop.
-        values = []
-        seed = 7
-        for _ in range(count):
-            seed = (seed * 1103515245 + 12345) % 2 ** 31
-            values.append(center + seed % 181 - 90)
-        return values
+    def test_messages_carry_the_position(self):
+        state, clock = resting()
+        state.set_handle(True)
+        clock.read(FULL, 200)
+        state.press(protocol.SLOT_BUTTON)
+        self.assertEqual(drain(state)[0]["position"], 255)
+
+    def test_a_squeeze_reaches_the_pilot_in_time_however_often_the_mic_reads(self):
+        for every in (1, 3, 10):
+            state, clock = resting(every)
+            state.set_handle(True)
+            clock.read(FULL, 30)
+            self.assertLess(state.pilot_pitch, 19500, every)
+            clock.read(FULL, 120)
+            self.assertEqual(state.pilot_pitch, 19500, every)
+
+    def test_a_held_handle_keeps_its_pilot_pitch_while_the_sensor_wobbles(self):
+        state, clock = resting(3)
+        state.set_handle(True)
+        clock.read((REST + FULL) // 2, 300)
+        pitches = []
+        for raw in wobble((REST + FULL) // 2):
+            clock.read([raw])
+            if not pitches or pitches[-1] != state.pilot_pitch:
+                pitches.append(state.pilot_pitch)
+        self.assertEqual(pitches, [18750])
 
     def test_a_released_handle_sends_nothing_however_the_sensor_wobbles(self):
         state = settled()
-        for raw in self.wobble(mic.POSITION_REST - 500):
-            state.set_position(raw)
+        Clock(state).read(wobble(REST - 500))
         self.assertEqual(drain(state), [])
         self.assertEqual(state.position, 0)
 
-    def test_a_held_handle_sends_few_messages_while_the_sensor_wobbles(self):
-        state = settled()
-        state.set_handle(True)
-        drain(state)
-        for raw in self.wobble((mic.POSITION_REST + mic.POSITION_FULL) // 2):
-            state.set_position(raw)
-            drain(state)
-        sent = 0
-        for raw in self.wobble((mic.POSITION_REST + mic.POSITION_FULL) // 2, 500):
-            state.set_position(raw)
-            sent += len(drain(state))
-        self.assertLessEqual(sent, mic.STATE_REPEATS)
-
-    def test_position_change_sends_the_state(self):
-        state = settled()
-        state.set_handle(True)
-        drain(state)
-        for _ in range(300):
-            state.set_position((mic.POSITION_REST + mic.POSITION_FULL) // 2)
-        messages = drain(state)
-        self.assertEqual(messages[-1]["position"], 127)
-
     def test_releasing_the_handle_sets_the_position_to_0(self):
-        state = settled()
+        state, clock = resting()
         state.set_handle(True)
-        for _ in range(300):
-            state.set_position(mic.POSITION_FULL)
+        clock.read(FULL, 200)
         self.assertEqual(state.position, 255)
         state.set_handle(False)
-        state.set_position(mic.POSITION_FULL)
+        clock.read(FULL, 2)
         self.assertEqual(state.position, 0)
         self.assertEqual(drain(state)[-1]["position"], 0)
 
     def test_the_position_counts_from_where_the_released_handle_rests(self):
         # This mic rests near 31900, well below the board file's 32370.
-        state = settled()
-        state.set_position(31900)
+        state, clock = resting()
         state.set_handle(True)
-        for _ in range(300):
-            state.set_position(31900 - 20)
-        self.assertEqual(state.position, 0)
-        for _ in range(300):
-            state.set_position(31900 - 1260)
-        self.assertAlmostEqual(state.position, 127, delta=mic.POSITION_DEADBAND)
+        clock.read(REST - 20, 200)
+        self.assertEqual(state.position, 2)
+        clock.read(REST - 1000, 200)
+        self.assertEqual(state.position, 101)
 
     def test_the_rest_position_holds_while_the_released_sensor_wobbles(self):
         state = settled()
-        for raw in self.wobble(31900):
-            state.set_position(raw)
+        clock = Clock(state)
+        clock.read(wobble(REST))
         state.set_handle(True)
-        for _ in range(300):
-            state.set_position(31900 - 20)
-        self.assertEqual(state.position, 0)
+        clock.read(REST - 20, 200)
+        self.assertLessEqual(state.position, 3)
 
     def test_squeezing_further_than_expected_widens_the_range(self):
-        state = settled()
-        state.set_position(31900)
+        state, clock = resting()
         state.set_handle(True)
-        for _ in range(300):
-            state.set_position(31900 - 3000)
+        clock.read(REST - 3000, 200)
         self.assertEqual(state.position, 255)
         state.set_handle(False)
-        state.set_position(31900)
+        clock.read(REST, 200)
         state.set_handle(True)
-        for _ in range(300):
-            state.set_position(31900 - 1500)
-        self.assertAlmostEqual(state.position, 127, delta=mic.POSITION_DEADBAND)
+        clock.read(REST - 1000, 200)
+        self.assertEqual(state.position, 85)
 
     def test_knob_reports_whether_the_level_changed(self):
         state = settled()

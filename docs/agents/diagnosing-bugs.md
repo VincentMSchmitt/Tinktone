@@ -30,23 +30,23 @@ regenerate the fixture and check `git status`.
 
 To time the decoder, feed the fixture to `MicDataReceiver` in chunks of 1,024 samples (one
 capture buffer) and compare when each message is decoded with its start in `mic-data.json`.
-On 2026-12-17 every message came out 265 to 285 ms after its start: the frame's 264 ms on the
-line, plus at most one capture buffer.
+On 2026-12-17, with ADR 8's link, every message came out 265 to 285 ms after its start: the
+frame's 264 ms on the line, plus at most one capture buffer. ADR 10's frames take 72 ms.
 
 ## Delay: simulate the mic
 
 Delay comes mostly from the line, not the Mac. A throwaway script can run the real
 `firmware/mic.py` with the frame timing that `data_fixture.py` uses, a frame every
-`FRAME_BITS * 96 / 48000` seconds plus a small gap, and report when each press or handle
-position would be heard. Results on 2026-12-17:
+`FRAME_STEPS * 96 / 48000` seconds plus a small gap, and report when each press or handle
+position would be heard. Results on 2026-12-17, with ADR 8's link (fixed since by ADR 10):
 
 - A press with nothing else going on: about 280 ms.
 - A second Mode press 0.25 s after the first: about 1.1 s, because every event goes out twice
   and each copy holds the line for a whole frame.
 - A full squeeze: four updates 270 ms apart.
 
-How often the firmware's loop runs isn't known, so a simulation can't say how much the handle
-smoothing adds.
+How often the firmware's loop runs isn't known. Since ADR 10 the handle position is smoothed
+over time, so that no longer matters for the delay.
 
 ## On the mic itself
 

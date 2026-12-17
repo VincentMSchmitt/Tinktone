@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-16). Supersedes [ADR 1](0001-detect-mic-buttons-as-audio-tones.md) and
-[ADR 7](0007-turn-the-buttons-off-with-no-mode-led.md).
+[ADR 7](0007-turn-the-buttons-off-with-no-mode-led.md). Its data link is superseded by
+[ADR-0010](0010-send-faster-with-sixteen-pitches-and-a-pitched-pilot.md) (2026-12-17).
 
 ## Context
 

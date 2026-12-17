@@ -219,8 +219,8 @@ struct StatusLine: View {
 /// doesn’t.
 struct LevelReader<Content: View>: View {
   @ObservedObject var model: Controller
-  let content: (Double, Bool) -> Content
-  var body: some View { content(model.level, model.handleHeld) }
+  let content: (Double, Bool, Int) -> Content
+  var body: some View { content(model.level, model.handleHeld, model.handlePosition) }
 }
 
 struct SetupView: View {
@@ -246,11 +246,11 @@ struct SetupView: View {
   /// The drawing follows the handle on every step and glows with the level on the steps that
   /// listen to speech.
   private var drawing: some View {
-    LevelReader(model: model) { level, held in
-      drawing(held: held, glow: [.level, .trial].contains(step) ? level : 0)
+    LevelReader(model: model) { level, held, position in
+      drawing(held: held, position: position, glow: [.level, .trial].contains(step) ? level : 0)
     }
   }
-  private func drawing(held: Bool, glow: Double) -> some View {
+  private func drawing(held: Bool, position: Int, glow: Double) -> some View {
     var drawing = MicDrawing(
       lit: step == .welcome
         ? Set([setup.welcomeLit].compactMap { $0 })
@@ -261,7 +261,7 @@ struct SetupView: View {
     )
     // On the button step the drawing follows the mic.
     if step == .buttons, let message = model.micMessage {
-      drawing = MicDrawing(live: message, held: held)
+      drawing = MicDrawing(live: message, held: held, position: position)
       drawing.glow = glow
     }
     if step == .buttons { drawing.checked = setup.buttons.proved }
@@ -357,7 +357,7 @@ struct SetupView: View {
             ? "Allow Microphone…" : "Open System Settings…", action: setup.allowMicrophone)
       }
     case .level:
-      LevelReader(model: model) { level, _ in LevelMeter(level: level) }
+      LevelReader(model: model) { level, _, _ in LevelMeter(level: level) }
       HStack(spacing: 6) {
         Image(systemName: "mic.fill").imageScale(.small)
         Slider(value: Binding(get: { model.gain }, set: model.setGain), in: 0...1) {

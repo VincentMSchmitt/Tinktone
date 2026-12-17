@@ -1,7 +1,8 @@
 # The mic's data protocol
 
 Reference for the data that the Tinktone firmware sends over the mic's line-out, above the
-voice. Why the mic sends data is recorded in [ADR 8](adr/0008-send-the-mic-controls-as-data-from-our-own-firmware.md).
+voice. Why the mic sends data is recorded in [ADR 8](adr/0008-send-the-mic-controls-as-data-from-our-own-firmware.md),
+and why it sends it this way in [ADR 10](adr/0010-send-faster-with-sixteen-pitches-and-a-pitched-pilot.md).
 The code is `firmware/protocol.py`; where this page and the code differ, the code is right.
 
 ## Signals on the line-out
@@ -11,25 +12,32 @@ All at 48 kHz, one channel.
 | Signal | Frequencies | When |
 |---|---|---|
 | Voice | below about 7 kHz (four low-pass stages at 7 kHz) | while the handle is held, at the knob's level |
-| Pilot | 18 000 Hz | while the handle is held |
-| Data | 15 000 Hz for bit 0, 16 000 Hz for bit 1 | one frame for each message |
+| Data | 16 pitches from 9 000 to 16 500 Hz, 500 Hz apart | one frame for each message |
+| Pilot | 31 pitches from 18 000 to 19 500 Hz, 50 Hz apart | while the handle is held |
 
-The data is 500 bits/s: 96 samples per bit, each a whole number of cycles, so the phase never
-jumps between bits. The pilot and the data keep their level whatever the knob says.
+The data is sent in steps of 2 ms (96 samples), each at one of the 16 pitches, a whole number of
+cycles, so the phase never jumps between steps. Pitch `k` is 9 000 + 500 × `k` Hz. The pilot and
+the data keep their level whatever the knob says.
+
+The pilot's pitch says the handle position: 18 000 Hz just held, 19 500 Hz fully squeezed. Pitch
+`p` (0–30) is 18 000 + 50 × `p` Hz, for a handle position of `p` × 255 / 30. Each pitch is a
+looped 20 ms sound, a whole number of cycles. When the pitch changes, the new sound starts from
+its beginning, so for one 20 ms block the pilot can read weak or wrong.
 
 ## Frame
 
-| Part | Bits |
+| Part | Steps |
 |---|---|
-| Lead-in | 4 × 1 |
-| Sync word | `0010110111010100` (0x2DD4) |
-| Payload | 112: the 6 message bytes and their CRC-16, coded and interleaved |
+| Sync | 8: pitches 0, 9, 3, 14, 6, 11, 1, 12 |
+| Payload | 28: the 6 message bytes and their CRC-16, coded and interleaved, 4 bits a step |
 
-A frame is 132 bits, 264 ms. The CRC is CRC-16/CCITT-FALSE over the message, high byte first.
+A frame is 36 steps, 72 ms. The CRC is CRC-16/CCITT-FALSE over the message, high byte first.
 Each of the 8 bytes becomes two Hamming(7,4) code words, high nibble first, bits in the order
 p1 p2 d1 p3 d2 d3 d4. The 16 code words are interleaved: payload bit `j × 16 + i` is bit `j` of
-code word `i`. One wrong bit per code word is repaired; a burst of up to 16 neighbouring bits
-touches each code word once.
+code word `i`. Payload step `s` carries payload bits 4`s` to 4`s` + 3, first bit highest, as a
+value `v` sent at pitch `v` XOR (`v` >> 1) (Gray code), so a neighbouring pitch costs one bit.
+One wrong bit per code word is repaired: any one wrong step, and up to four neighbouring wrong
+steps (8 ms), are repaired.
 
 ## Message
 
@@ -45,7 +53,7 @@ touches each code word once.
 | 3 | 2 | Execute button down |
 | 3 | 3 | handle held: squeezed, however little; 0 while it is released |
 | 3 | 7–4 | unused, 0 |
-| 4 | | handle position, smoothed, from 0 to 255 fully squeezed; always 0 while released |
+| 4 | | handle position when the message was sent, smoothed, from 0 to 255 fully squeezed; always 0 while released. The pilot's pitch is newer |
 | 5 | | knob, 0 turned fully down to 255 fully up |
 
 Every message carries the whole state at the moment of its event, so an Execute press says
@@ -53,13 +61,17 @@ which mode and slot it was pressed in.
 
 ## When the mic sends
 
-- Each press and release goes out twice with the same event number. Act on the first copy and
-  ignore a message whose kind and event number match the one before.
-- After anything changes (a press, the handle, its position, the knob), the state goes out twice
-  on its own after the events.
-- At most 8 messages wait. When more come, the oldest are dropped.
-- While nothing changes, the mic sends no data. The handle position counts only while the handle
-  is held, so the sensor's wobble at rest sends nothing.
+- Each press and release goes out twice with the same event number. The copy waits until every
+  newer event has gone out once, so a quick second press isn't held up. Act on the first copy
+  and ignore an event whose number was among the last 8 events.
+- After anything changes (a press, the handle being held or released, the knob), the state goes
+  out twice on its own after the events. Moving a held handle sends nothing: the pilot's pitch
+  says where it is.
+- At most 8 messages wait. When more come, the oldest copies are dropped, then the oldest events.
+- While nothing changes, the mic sends no data.
+- The handle position is smoothed over time: a change shows by two thirds after about 25 ms,
+  however fast the firmware's loop runs. The pilot moves to the next pitch only once the position
+  is well past the current one, so a handle between two pitches doesn't make it flicker.
 - The handle position counts from where the handle rests, which the mic learns while the handle
   is released. Until it sees the handle squeezed further, 255 is the board file's span below that.
 - Mode and Slot work whether the handle is held or released.
@@ -67,10 +79,13 @@ which mode and slot it was pressed in.
 ## Receiving
 
 Tinktone reads the input at 48 kHz. `MicDataReceiver` in `Sources/Tinktone/MicData.swift`
-waits for the lead-in, takes the exact timing from the sync word, and decodes the frame; it
-measures the noise at 13 and 14 kHz every 20 ms to set how strong the data must be. It counts the
-pilot as heard when it is 3 times stronger than that noise and at least a third of its usual
-strength, which it learns as the pilot comes and goes. Dictation gets the input at 16 kHz,
+measures every data pitch over the last 2 ms, every 4 samples. A frame has ended where at least 6
+of its 8 sync steps have the right pitch as the strongest; the exact timing is where the sync steps
+stand out most, and each payload step is its strongest pitch. Every 20 ms it measures the noise
+between the data and the pilot, at 17 250 and 17 500 Hz, to set how strong the data must be, and
+reads the strongest pilot pitch. It counts the pilot as heard when it is 3 times stronger than that
+noise and at least a third of its usual strength, which it learns as the pilot comes and goes, and
+takes the handle position from its pitch. Dictation gets the input at 16 kHz,
 low-passed first so the pilot and the data stay out of it.
 
 `firmware/tests/data_fixture.py` makes the recording its tests replay from the firmware's own

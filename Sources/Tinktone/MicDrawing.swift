@@ -141,12 +141,13 @@ struct MicDrawing: View {
 
 extension MicDrawing {
   /// The mic as the Tinktone firmware reports it: its mode and slot, the buttons held down, and
-  /// the handle, held while the pilot is heard and squeezed as far as its position says.
-  init(live message: MicMessage, held: Bool) {
+  /// the handle, held while the pilot is heard and squeezed as far as the pilot's pitch says
+  /// (`position`, 0 to 255), which is newer than the message's.
+  init(live message: MicMessage, held: Bool, position: Int) {
     let parts: [MicMessage.Control: Part] = [.mode: .mode, .slot: .slot, .execute: .execute]
     self.init(
       mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
-      held: held, squeeze: held ? Double(message.position) / 255 : 0,
+      held: held, squeeze: held ? Double(position) / 255 : 0,
       title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
         + ", slot " + String(message.slot))
   }
