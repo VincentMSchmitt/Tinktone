@@ -18,7 +18,7 @@ when the messages or the settings requests change.
 
 | File | What it does |
 |---|---|
-| `boot.py` | Runs at power-on: names the mic disk TINKTONE and the USB ports, and opens the settings port. |
+| `boot.py` | Runs at power-on: names the mic disk TINKTONE and the USB ports, opens the settings port, and turns off USB MIDI and HID. |
 | `code.py` | Runs on the mic: audio, pins, LEDs and the settings port. |
 | `mic.py` | Mode, slot, LEDs, voice level, when to sleep and which message goes next, without the hardware. |
 | `settings.py` | The settings requests and how the settings are saved, without the hardware. |

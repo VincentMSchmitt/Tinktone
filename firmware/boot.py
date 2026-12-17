@@ -1,11 +1,14 @@
-# Runs once at power-on, before code.py: names the mic and its disk on USB, and opens the
-# settings port next to the serial console (ADR 8). A change here takes effect only at the next
+# Runs once at power-on, before code.py: names the mic and its disk on USB, opens the settings
+# port next to the serial console, and turns off the USB MIDI and HID devices CircuitPython offers
+# by default, which the firmware doesn't use (ADR 8). A change here takes effect only at the next
 # power-on: a reset from software switches this mic off, and fully squeezing the handle switches
 # it on again.
 
 import storage
 import supervisor
 import usb_cdc
+import usb_hid
+import usb_midi
 
 DISK_NAME = "TINKTONE"
 
@@ -19,6 +22,8 @@ usb_cdc.set_names(
     data_data_interface_name="Tinktone Settings",
 )
 usb_cdc.enable(console=True, data=True)
+usb_midi.disable()
+usb_hid.disable()
 
 # Renaming writes to the disk, so only when the name differs. The disk stays writable for the Mac
 # and read-only for code.py.
