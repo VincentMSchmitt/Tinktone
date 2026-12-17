@@ -21,28 +21,12 @@ public enum UF2 {
   /// CircuitPython's blocks, then `disk` where CircuitPython 11 keeps the mic disk, numbered
   /// as one file.
   public static func join(circuitPython: Data, disk: Data) throws -> Data {
-    let firmware = [UInt8](circuitPython)
-    guard !firmware.isEmpty, firmware.count % 512 == 0 else {
-      throw Failure("CircuitPython's file isn't a UF2 file: its size isn't a multiple of 512.")
-    }
-    var pieces = [(address: UInt32, payload: ArraySlice<UInt8>)]()
-    for at in stride(from: 0, to: firmware.count, by: 512) {
-      let block = at / 512
-      guard word(firmware, at) == magic.0, word(firmware, at + 4) == magic.1,
-        word(firmware, at + 508) == magic.2
-      else { throw Failure("Block \(block) of CircuitPython's file isn't a UF2 block.") }
-      guard word(firmware, at + 8) & flagFamily != 0, word(firmware, at + 28) == family else {
-        throw Failure("Block \(block) of CircuitPython's file isn't for the RP2350.")
-      }
-      let address = word(firmware, at + 12)
-      let size = Int(word(firmware, at + 16))
-      guard size <= 476 else { throw Failure("Block \(block) of CircuitPython's file is broken.") }
-      guard UInt64(address) + UInt64(size) <= UInt64(diskAddress) else {
-        throw Failure(
-          "CircuitPython reaches the mic disk at 0x\(String(diskAddress, radix: 16)): block "
-            + "\(block) writes to 0x\(String(address, radix: 16)).")
-      }
-      pieces.append((address, firmware[(at + 32)..<(at + 32 + size)]))
+    var pieces = try blocks(of: circuitPython, named: "CircuitPython’s file")
+    for (block, piece) in pieces.enumerated()
+    where UInt64(piece.address) + UInt64(piece.payload.count) > UInt64(diskAddress) {
+      throw Failure(
+        "CircuitPython reaches the mic disk at 0x\(String(diskAddress, radix: 16)): block "
+          + "\(block) writes to 0x\(String(piece.address, radix: 16)).")
     }
     guard disk.count == diskSize else {
       throw Failure("The mic disk has \(disk.count) bytes, not \(diskSize).")
@@ -68,6 +52,36 @@ public enum UF2 {
       file.append(contentsOf: block)
     }
     return file
+  }
+
+  /// The data a UF2 file for the RP2350 carries, joined block by block in the file's order.
+  public static func data(of file: Data, named name: String) throws -> Data {
+    try blocks(of: file, named: name).reduce(into: Data()) { $0.append(contentsOf: $1.payload) }
+  }
+
+  /// The blocks of a UF2 file for the RP2350, in the file's order; `name` says which file a
+  /// failure is about.
+  static func blocks(of file: Data, named name: String) throws -> [(
+    address: UInt32, payload: ArraySlice<UInt8>
+  )] {
+    let bytes = [UInt8](file)
+    guard !bytes.isEmpty, bytes.count % 512 == 0 else {
+      throw Failure("\(name) isn’t a UF2 file: its size isn’t a multiple of 512.")
+    }
+    var blocks = [(address: UInt32, payload: ArraySlice<UInt8>)]()
+    for at in stride(from: 0, to: bytes.count, by: 512) {
+      let block = at / 512
+      guard word(bytes, at) == magic.0, word(bytes, at + 4) == magic.1,
+        word(bytes, at + 508) == magic.2
+      else { throw Failure("Block \(block) of \(name) isn’t a UF2 block.") }
+      guard word(bytes, at + 8) & flagFamily != 0, word(bytes, at + 28) == family else {
+        throw Failure("Block \(block) of \(name) isn’t for the RP2350.")
+      }
+      let size = Int(word(bytes, at + 16))
+      guard size <= 476 else { throw Failure("Block \(block) of \(name) is broken.") }
+      blocks.append((word(bytes, at + 12), bytes[(at + 32)..<(at + 32 + size)]))
+    }
+    return blocks
   }
 
   private static func word(_ bytes: [UInt8], _ at: Int) -> UInt32 {

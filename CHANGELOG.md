@@ -36,6 +36,9 @@ All notable changes to Tinktone are recorded here. The format follows
   cable and click Update to 0.2.1 in Settings → Mic.
 - The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
+- Settings → Mic sets up a mic on Teenage Engineering's firmware or CIRCUITPY: Install Tinktone
+  Firmware… shows how to reach the boot drive and flashes the mic once it appears. Restore… →
+  Stock firmware from a file… puts Teenage Engineering's firmware back the same way.
 - Notifications: the setup guide asks macOS to allow them, Settings →
   General turns them off, and Settings → Privacy shows whether macOS allows
   them. Clicking a notification opens the Settings tab it is about.

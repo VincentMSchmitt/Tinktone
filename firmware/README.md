@@ -36,11 +36,20 @@ sets up the mic. Flashing replaces the mic disk and the files on it.
 1. Download Teenage Engineering's firmware 1.1.2 from
    <https://teenage.engineering/downloads/ep-2350>, unzip it and keep the `.uf2` file: it
    restores the mic.
-2. Remove the lower lid and connect the mic to the Mac over USB-C.
-3. Fully squeeze the handle and double-click the small button above the USB port. A drive named
-   FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` names `Model: EP-2350`.
-4. Drag `Tinktone.uf2` onto that drive, still holding the handle fully squeezed until the mic
-   restarts. The mic comes back as TINKTONE, and Settings → Mic shows the firmware version.
+2. Remove the lower lid and connect the mic to the Mac over USB-C. With Teenage Engineering's
+   firmware its mic disk is FX MIC DISK or TINGDISK, and Settings → Mic says the mic runs
+   Teenage Engineering's firmware. A mic disk named CIRCUITPY gets the same offer.
+3. Click **Install Tinktone Firmware…** in Settings → Mic. From then on, Tinktone waits for the
+   mic's boot drive.
+4. Fully squeeze the handle and double-click the small button above the USB port. A drive named
+   FX MIC BOOT or TING BOOT appears, and Tinktone copies `Tinktone.uf2` onto it. Keep the handle
+   fully squeezed until the mic restarts. The mic comes back as TINKTONE, and Settings → Mic
+   shows the firmware version. If no mic disk is back 20 seconds after the boot drive went,
+   Settings → Mic says so; repeat step 4.
+
+Tinktone copies only onto a boot drive that appears after the click, and only one whose
+`INFO_UF2.TXT` names `Model: EP-2350`. By hand: drag `Tinktone.uf2` onto the boot drive in
+step 4.
 
 ## Update it
 
@@ -77,6 +86,12 @@ up.
 
 ## Restore the stock firmware
 
-Repeat steps 2–3, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
-restart. This hasn't been tried with this mic yet, and Tinktone doesn't work with the stock
+In Settings → Mic, click **Restore…**, then **Stock firmware from a file…**, and pick Teenage
+Engineering's `.uf2`. Tinktone names it, for example "Teenage Engineering's firmware 1.1.2 for
+the FX MIC", and refuses any other file. Then do step 4 above: Tinktone copies the file onto
+the boot drive, and the mic comes back as FX MIC DISK or TINGDISK. If the file is for the other
+mic than the boot drive's, Tinktone asks first.
+
+Tried once on 2026-12-18 with firmware 1.1.2: the mic took Teenage Engineering's firmware, and
+Install Tinktone Firmware… put the Tinktone firmware back. Tinktone doesn't work with the stock
 firmware.
