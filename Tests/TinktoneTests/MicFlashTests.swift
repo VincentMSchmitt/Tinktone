@@ -23,7 +23,7 @@ let bootInfo = """
     for volume in [pico, otherModel, noInfo] { #expect(BootDrive.find(volume) == nil) }
   }
 
-  @Test func aMicDiskOfOtherFirmwareIsFoundByItsName() {
+  @Test func aMicDiskOfTheStockFirmwareIsFoundByItsName() {
     let scratch = Scratch()
     let fxMic = scratch.put(["readme.pdf": ""], in: "A/FX MIC DISK")
     let ting = scratch.put(["readme.pdf": ""], in: "B/TINGDISK")
@@ -33,8 +33,9 @@ let bootInfo = """
     let tinktone = scratch.put(["boot_out.txt": micBootOut], in: "E/TINKTONE")
     #expect(OtherFirmware.find(in: [tinktone, fxMic]) == .stock(.fxMic))
     #expect(OtherFirmware.find(in: [ting]) == .stock(.ting))
-    #expect(OtherFirmware.find(in: [otherBoard, circuitPython]) == .circuitPython)
-    #expect(OtherFirmware.find(in: [otherBoard, tinktone]) == nil)
+    // CircuitPython alone happens only to a user who flashed it by hand; Tinktone leaves it to
+    // them (decided 2026-12-18).
+    #expect(OtherFirmware.find(in: [otherBoard, circuitPython, tinktone]) == nil)
   }
 }
 
@@ -264,10 +265,6 @@ extension MicFlashTests {
         == "The mic runs Teenage Engineering’s firmware. Tinktone works only with the Tinktone firmware."
     )
     #expect(otherFirmwareNote(.stock(.ting)) == otherFirmwareNote(.stock(.fxMic)))
-    #expect(
-      otherFirmwareNote(.circuitPython)
-        == "The mic runs CircuitPython without the Tinktone firmware. Tinktone works only with the Tinktone firmware."
-    )
   }
 
   @Test func eachStepOfTheFlashSaysWhatToDo() {
@@ -306,7 +303,6 @@ extension MicFlashTests {
 @Suite struct MicFlashPanelTests {
   @Test func theFirmwareRowNamesOtherFirmwareWhileItsMicDiskIsThere() {
     #expect(firmwareShown(.stock(.ting), read: "0.2.1") == "Teenage Engineering’s")
-    #expect(firmwareShown(.circuitPython, read: "0.2.1") == "CircuitPython")
     #expect(firmwareShown(nil, read: "0.2.1") == "0.2.1")
     #expect(firmwareShown(nil, read: nil) == "Not read yet")
   }
