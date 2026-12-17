@@ -58,8 +58,9 @@ Tinktone carries when the mic's is older. Click it:
 2. Tinktone backs up the firmware's files on the mic disk to
    `~/Library/Application Support/Tinktone/Mic backup/`, keeping the last 5, and copies the
    files that changed. The mic restarts the code, and Settings → Mic shows the new version.
-3. When `boot.py` changed, the mic runs a band of light down its LEDs and switches off. Fully
-   squeeze the handle to switch it on with the new firmware.
+3. When `boot.py` changed, the mic runs a band of light through its mode LEDs from the top,
+   then its slot LEDs, and switches off. Fully squeeze the handle to switch it on with the new
+   firmware.
 
 If the copy fails or the new firmware doesn't start, Tinktone puts the old files back and says
 why.

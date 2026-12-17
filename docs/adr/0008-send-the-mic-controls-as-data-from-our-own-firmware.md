@@ -62,8 +62,9 @@ hardware can do, and Tinktone chooses what to use.
     on `reload`, so it never starts half-copied code; the pause ends by itself after a minute. An
     older mic restarts the code by itself once the files are there.
   - A new `boot.py` runs only at power-on: Tinktone ejects the mic disk and sends `switch off`.
-    The mic runs a band of light down its LEDs and resets, which switches it off, and fully
-    squeezing the handle starts the new firmware.
+    The mic runs a band of light through its LEDs, the mode LEDs from the top and then the slot
+    LEDs, and resets, which switches it off, and fully squeezing the handle starts the new
+    firmware.
   - If the copy fails, or the new firmware doesn't answer within 20 seconds, the old files go
     back.
   - Putting CircuitPython and the firmware on a mic for the first time, and flashing `.uf2`

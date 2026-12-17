@@ -26,10 +26,11 @@ All notable changes to Tinktone are recorded here. The format follows
   firmware is older than Tinktone's. Tinktone backs up the mic's files first and puts them back
   if the update fails. A notification says when new firmware is ready, and when an update
   failed while Settings wasn't open.
-- Firmware 0.2.0: the mic pauses and restarts its code for Tinktone's firmware updates, and
-  after a new `boot.py` runs a band of light down its LEDs and switches off. The Adafruit
+- Firmware 0.2.1: the mic pauses and restarts its code for Tinktone's firmware updates, and
+  after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
+  then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
-  cable and click Update to 0.2.0 in Settings → Mic.
+  cable and click Update to 0.2.1 in Settings → Mic.
 - Notifications: the setup guide asks macOS to allow them, Settings →
   General turns them off, and Settings → Privacy shows whether macOS allows
   them. Clicking a notification opens the Settings tab it is about.

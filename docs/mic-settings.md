@@ -30,12 +30,12 @@ it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
 
 | Request | Answer |
 |---|---|
-| `hello` | `ok tinktone 0.2.0 protocol=3`: the firmware version and the protocol version |
+| `hello` | `ok tinktone 0.2.1 protocol=3`: the firmware version and the protocol version |
 | `get` | `ok sleep_after_s=300`: the sleep time in seconds |
 | `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
 | `pause` | `ok paused`: CircuitPython doesn't restart the code when files change on the mic disk, for a minute or until `reload` |
 | `reload` | `ok reloading`, then the mic restarts its code; ask `hello` until it answers |
-| `switch off` | `ok switching off`, then the mic says it goes to sleep, runs a band of light down its LEDs and resets, which switches it off |
+| `switch off` | `ok switching off`, then the mic says it goes to sleep, runs a band of light through its mode LEDs from the top, then its slot LEDs, and resets, which switches it off |
 
 The sleep time is how long the mic stays on unused on batteries before it switches off. It is a
 whole number of seconds from 60 to 3600, 300 unless set. A new sleep time applies at once.

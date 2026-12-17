@@ -350,20 +350,25 @@ class SleepTests(unittest.TestCase):
 
 
 class SweepTests(unittest.TestCase):
-    """The band of light that runs down the LEDs before the mic resets for a new boot.py."""
+    """The band of light that runs through the LEDs before the mic resets for a new boot.py:
+    the mode LEDs from the top, then the slot LEDs from the top."""
 
-    def test_all_rows_are_dark_at_the_start_and_the_end(self):
-        self.assertEqual(mic.sweep_levels(0), [0.0] * 4)
-        self.assertEqual(mic.sweep_levels(mic.SWEEP_MS), [0.0] * 4)
+    def test_all_leds_are_dark_at_the_start_and_the_end(self):
+        self.assertEqual(mic.sweep_levels(0), [0.0] * 8)
+        self.assertEqual(mic.sweep_levels(mic.SWEEP_MS), [0.0] * 8)
 
-    def test_each_row_lights_fully_once_from_top_to_bottom(self):
+    def test_each_led_lights_fully_once_red_from_the_top_then_white_from_the_top(self):
         peaks = []
-        for row in range(4):
-            levels = [mic.sweep_levels(ms)[row] for ms in range(0, mic.SWEEP_MS + 1, 10)]
+        for led in range(8):
+            levels = [mic.sweep_levels(ms)[led] for ms in range(0, mic.SWEEP_MS + 1, 5)]
             self.assertAlmostEqual(max(levels), 1.0, places=1)
             peaks.append(levels.index(max(levels)))
         self.assertEqual(peaks, sorted(peaks))
-        self.assertEqual(len(set(peaks)), 4)
+        self.assertEqual(len(set(peaks)), 8)
+
+    def test_the_white_leds_are_dark_while_the_band_is_on_the_upper_red_ones(self):
+        for ms in range(0, mic.SWEEP_MS // 4, 10):
+            self.assertEqual(mic.sweep_levels(ms)[4:], [0.0] * 4)
 
     def test_the_band_moves_smoothly(self):
         for ms in range(0, mic.SWEEP_MS, 10):

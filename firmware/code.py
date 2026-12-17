@@ -11,7 +11,7 @@
 # Over USB, Tinktone reads and changes the settings on the settings port that boot.py opens
 # (settings.py); the mic keeps them in the chip's non-volatile memory.
 # While Tinktone copies new firmware onto the mic disk, the mic pauses CircuitPython's reload,
-# then reloads, or, for a new boot.py, runs a band of light down its LEDs and resets.
+# then reloads, or, for a new boot.py, runs a band of light through its LEDs and resets.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
 # boot.py, protocol.py, mic.py and settings.py next to this file, and lib/adafruit_nau88l21.py and
@@ -241,12 +241,13 @@ SOFT_PWM_US = 5000
 
 
 def sweep():
-    """Runs a soft band of light down both columns of LEDs (mic.sweep_levels)."""
+    """Runs a soft band of light through the mode LEDs from the top, then the slot LEDs from the
+    top (mic.sweep_levels)."""
     for led in red + white:
         led.deinit()
-    pins = ((board.LED_RED1,), (board.LED_RED2, board.LED_WHITE2),
-            (board.LED_RED3, board.LED_WHITE3), (board.LED_RED4, board.LED_WHITE4))
-    rows = [[pwmio.PWMOut(pin, frequency=1000) for pin in row] for row in pins]
+    pins = (board.LED_RED1, board.LED_RED2, board.LED_RED3, board.LED_RED4,
+            None, board.LED_WHITE2, board.LED_WHITE3, board.LED_WHITE4)
+    leds = [None if pin is None else pwmio.PWMOut(pin, frequency=1000) for pin in pins]
     top_white = digitalio.DigitalInOut(board.LED_WHITE1)
     top_white.direction = digitalio.Direction.OUTPUT
     start = now_ms()
@@ -256,14 +257,14 @@ def sweep():
         elapsed = now_ms() - start
         if elapsed > mic_state.SWEEP_MS:
             break
-        # The hardware rows change every 10 ms; between, the loop only times the top white LED.
+        # The other LEDs change every 10 ms; between, the loop only times the top white LED.
         if elapsed - shown_ms >= 10:
             shown_ms = elapsed
             levels = mic_state.sweep_levels(elapsed)
-            for row, level in zip(rows, levels):
-                for led in row:
+            for led, level in zip(leds, levels):
+                if led is not None:
                     led.duty_cycle = mic_state.duty(level)
-            top_on_us = mic_state.duty(levels[0]) * SOFT_PWM_US // 65535
+            top_on_us = mic_state.duty(levels[4]) * SOFT_PWM_US // 65535
         top_white.value = (time.monotonic_ns() // 1000) % SOFT_PWM_US < top_on_us
     top_white.value = False
 
