@@ -188,31 +188,6 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
   }
 }
 
-@Suite struct FirmwareBackupTests {
-  @Test func aBackupKeepsTheFilesTheirVersionAndTime() throws {
-    let scratch = Scratch()
-    let backups = FirmwareBackups(folder: scratch.url.appendingPathComponent("Mic backup"))
-    let date = Date(timeIntervalSince1970: 1_797_000_000)
-    try backups.save(data(["code.py": "1", "lib/a.py": "a"]), firmware: "0.1.1", at: date)
-    let saved = backups.list()
-    #expect(saved.count == 1)
-    #expect(saved.first?.firmware == "0.1.1")
-    #expect(saved.first?.date == date)
-    #expect(saved.first?.files() == data(["code.py": "1", "lib/a.py": "a"]))
-  }
-
-  @Test func onlyTheNewestFiveAreKept() throws {
-    let scratch = Scratch()
-    let backups = FirmwareBackups(folder: scratch.url)
-    for day in 0..<7 {
-      try backups.save(
-        data(["code.py": "\(day)"]), firmware: "0.1.\(day)",
-        at: Date(timeIntervalSince1970: 1_797_000_000 + Double(day) * 86400))
-    }
-    #expect(backups.list().map(\.firmware) == ["0.1.6", "0.1.5", "0.1.4", "0.1.3", "0.1.2"])
-  }
-}
-
 /// Plays the mic and the Mac around a firmware update: the disk is a folder, the settings port a
 /// list of lines, and time moves only when a test says so.
 final class UpdateBench {
@@ -236,7 +211,6 @@ final class UpdateBench {
     let bench = Unowned()
     update = FirmwareUpdate(
       firmware: FirmwareSet(files: data(firmware)),
-      backups: FirmwareBackups(folder: scratch.url.appendingPathComponent("Mic backup")),
       findDisk: { diskFound ? MicDisk(root: root) : nil },
       send: { bench.value?.sent.append($0) },
       unmount: { url, done in
@@ -286,7 +260,7 @@ final class UpdateBench {
 
   @Test func aMicThatCanPauseIsPausedUpdatedAndReloaded() {
     let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     #expect(bench.sent == ["pause"])
     #expect(bench.disk["code.py"] == "code 1")
     bench.update.heard(.paused)
@@ -299,17 +273,9 @@ final class UpdateBench {
     #expect(bench.unmounted.isEmpty)
   }
 
-  @Test func theOldFilesAreBackedUpFirst() {
-    let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
-    let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
-    #expect(backups.list().first?.firmware == "0.1.1")
-    #expect(backups.list().first?.files() == data(old))
-  }
-
   @Test func anOlderMicIsCopiedToWithoutPausingAndAskedUntilItRuns() {
     let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 2, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 2)
     #expect(bench.disk == new)
     #expect(bench.sent.isEmpty)
     bench.wait()
@@ -326,7 +292,7 @@ final class UpdateBench {
     var changedBoot = new
     changedBoot["boot.py"] = "boot 2"
     let bench = UpdateBench(disk: old, firmware: changedBoot)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     #expect(bench.unmounted == [bench.diskRoot])
     #expect(bench.sent == ["pause", "switch off"])
@@ -342,7 +308,7 @@ final class UpdateBench {
     var changedBoot = new
     changedBoot["boot.py"] = "boot 2"
     let bench = UpdateBench(disk: old, firmware: changedBoot)
-    bench.update.start(protocolVersion: 2, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 2)
     bench.wait()
     bench.update.heard(.hello(firmware: "0.2.0", protocolVersion: 3))
     #expect(bench.unmounted == [bench.diskRoot])
@@ -353,7 +319,7 @@ final class UpdateBench {
   @Test func aFailedCopyPutsTheOldFilesBackAndSaysWhy() {
     let bench = UpdateBench(disk: old, firmware: new)
     bench.failWrites = true
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     #expect(bench.disk == old)
     #expect(bench.sent == ["pause", "reload"])
@@ -364,7 +330,7 @@ final class UpdateBench {
   @Test func firmwareThatDoesNotFitIsNeitherCopiedNorAnnounced() {
     let bench = UpdateBench(disk: old, firmware: new)
     bench.update.space = { _ in DiskSpace(free: 1000, cluster: 512) }
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     #expect(bench.disk == old)
     #expect(bench.sent.isEmpty)
     #expect(
@@ -372,14 +338,12 @@ final class UpdateBench {
         == .failed(
           "The new firmware doesn’t fit on the mic disk: it needs 4 KB more than is free. "
             + "Nothing was changed."))
-    let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
-    #expect(backups.list().isEmpty)
   }
 
   @Test func firmwareThatFitsExactlyIsCopied() {
     let bench = UpdateBench(disk: old, firmware: new)
     bench.update.space = { _ in DiskSpace(free: 4096, cluster: 512) }
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     #expect(bench.disk == new)
   }
@@ -390,7 +354,7 @@ final class UpdateBench {
     three["mic.py"] = "mic 2"
     let bench = UpdateBench(disk: old.merging(["mic.py": "mic 1"]) { a, _ in a }, firmware: three)
     bench.refuse = { $0 == "protocol.py" }
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     #expect(bench.attempts == ["mic.py", "protocol.py", "mic.py"])
     #expect(bench.disk == old.merging(["mic.py": "mic 1"]) { a, _ in a })
@@ -410,7 +374,7 @@ final class UpdateBench {
     bench.refuse = { [unowned bench] path in
       path == "mic.py" && bench.attempts.filter { $0 == path }.count > 1
     }
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     #expect(bench.disk["protocol.py"] == old["protocol.py"])
     #expect(bench.disk["mic.py"] == "mic 2")
@@ -418,13 +382,13 @@ final class UpdateBench {
       bench.update.state
         == .failed(
           "The disk is full. The old mic.py couldn’t be put back: Couldn’t open mic.py on the mic "
-            + "disk: Operation not permitted. A copy is in "
-            + "~/Library/Application Support/Tinktone/Mic backup."))
+            + "disk: Operation not permitted. To put the whole firmware back, flash it again: "
+            + "Settings → Mic → Restore."))
   }
 
   @Test func aMicThatDoesNotPauseFailsTheUpdateWithoutCopying() {
     let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.wait()
     #expect(bench.disk == old)
     #expect(bench.update.state == .failed("The mic didn’t answer. Nothing was changed."))
@@ -432,7 +396,7 @@ final class UpdateBench {
 
   @Test func newFirmwareThatDoesNotStartIsReplacedByTheOldOne() {
     let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.paused)
     for _ in 0..<FirmwareUpdate.helloTries { bench.wait() }
     #expect(bench.disk == old)
@@ -444,7 +408,7 @@ final class UpdateBench {
 
   @Test func withoutTheMicDiskNothingHappens() {
     let bench = UpdateBench(disk: old, firmware: new, diskFound: false)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     #expect(bench.sent.isEmpty)
     #expect(
       bench.update.state
@@ -454,7 +418,7 @@ final class UpdateBench {
 
   @Test func theMicRefusingToPauseFailsTheUpdate() {
     let bench = UpdateBench(disk: old, firmware: new)
-    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.start(protocolVersion: 3)
     bench.update.heard(.error("unknown"))
     #expect(bench.disk == old)
     #expect(bench.update.state == .failed("The mic refused the update: unknown"))
@@ -525,82 +489,9 @@ final class UpdateBench {
   }
 }
 
-@Suite struct FirmwareRestoreTests {
-  let bundled = [
-    "boot.py": "boot 1", "code.py": "code 3", "protocol.py": "FIRMWARE_VERSION = \"0.2.1\"",
-    "lib/new.py": "new",
-  ]
-  let older = [
-    "boot.py": "boot 1", "code.py": "code 1", "protocol.py": "FIRMWARE_VERSION = \"0.1.1\"",
-  ]
-
-  @Test func aRestorePointIsCopiedBackLikeAnUpdate() {
-    let bench = UpdateBench(disk: bundled, firmware: bundled)
-    bench.update.start(
-      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
-    #expect(bench.update.restoring)
-    bench.update.heard(.paused)
-    #expect(bench.disk == older)
-    #expect(bench.sent == ["pause", "reload"])
-    bench.update.heard(.hello(firmware: "0.1.1", protocolVersion: 2))
-    #expect(bench.update.state == .idle)
-    #expect(bench.finished == ["0.1.1"])
-  }
-
-  @Test func theFilesOnTheMicAreBackedUpBeforeARestore() {
-    let bench = UpdateBench(disk: bundled, firmware: bundled)
-    bench.update.start(
-      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
-    let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
-    #expect(backups.list().first?.firmware == "0.2.1")
-    #expect(backups.list().first?.files() == data(bundled))
-  }
-
-  @Test func aRestorePointThatDoesNotFitIsNotCopied() {
-    let bench = UpdateBench(disk: bundled, firmware: bundled)
-    bench.update.space = { _ in DiskSpace(free: 0, cluster: 512) }
-    bench.update.start(
-      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
-    #expect(bench.disk == bundled.filter { $0.key != "lib/new.py" })
-    #expect(bench.sent.isEmpty)
-    #expect(
-      bench.update.state
-        == .failed(
-          "The restore point doesn’t fit on the mic disk: it needs 4 KB more than is free. "
-            + "Nothing was changed."))
-  }
-
-  @Test func anUpdateAfterARestoreCopiesTheBundledFirmwareAgain() {
-    let bench = UpdateBench(disk: bundled, firmware: bundled)
-    bench.update.start(
-      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
-    bench.update.heard(.paused)
-    bench.update.heard(.hello(firmware: "0.1.1", protocolVersion: 2))
-    bench.update.start(protocolVersion: 2, firmware: "0.1.1")
-    #expect(!bench.update.restoring)
-    #expect(bench.disk["code.py"] == "code 3")
-  }
-
-  @Test func restorePointsNameTheirFirmwareAndTime() {
-    let backup = FirmwareBackups.Backup(
-      folder: URL(fileURLWithPath: "/x"), firmware: "0.1.1",
-      date: Date(timeIntervalSince1970: 1_797_514_830))
-    let title = restorePointTitle(backup)
-    #expect(title.hasPrefix("Firmware 0.1.1, "))
-    #expect(!title.contains("·"))
-    let unknown = FirmwareBackups.Backup(
-      folder: URL(fileURLWithPath: "/x"), firmware: nil, date: Date())
-    #expect(restorePointTitle(unknown).hasPrefix("Unknown firmware, "))
-  }
-
-  @Test func theNoteSaysWhenItIsARestore() {
-    #expect(
-      micFirmwareNote(
-        state: .updating, connected: true, available: false, bundled: "0.2.1", restoring: true)
-        == "Restoring the firmware…")
-    #expect(
-      micFirmwareNote(
-        state: .failed("The disk is full."), connected: true, available: false, bundled: "0.2.1",
-        restoring: true) == "The restore failed. The disk is full.")
+@Suite struct MicRestoreMenuTests {
+  @Test func theRestoreMenuNamesTheTinktoneFirmwareItFlashes() {
+    #expect(tinktoneRestoreTitle(bundled: "0.2.1") == "Tinktone firmware 0.2.1")
+    #expect(tinktoneRestoreTitle(bundled: nil) == "Tinktone firmware")
   }
 }

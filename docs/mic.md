@@ -88,7 +88,7 @@ With the Tinktone firmware:
 ## Update mode
 
 Tinktone's Settings → Mic flashes the mic this way: Install Tinktone Firmware… for the Tinktone
-firmware, and Restore… → Stock firmware from a file… for Teenage Engineering's
+firmware, and Restore → Stock firmware from a file… for Teenage Engineering's
 ([firmware/README.md](../firmware/README.md)). Both were tried on 2026-12-18.
 
 - Update mode: remove lower lid, attach USB-C, **fully squeeze the handle and double-click the small button above the USB port**. A single click turns the mic off. A disk **`FX MIC BOOT`** (or **`TING BOOT`**) appears (contains `INDEX.HTM`, `INFO_UF2.TXT`, which names `Model: EP-2350`). Drag the `.uf2` there, not onto the mic disk, which is too small; **don't release the handle until it restarts**.

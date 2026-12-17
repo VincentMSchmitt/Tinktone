@@ -23,12 +23,12 @@ All notable changes to Tinktone are recorded here. The format follows
   the permissions, a button test and a first dictation. Settings → General
   can show it again.
 - Settings → Mic updates the mic's firmware when the mic's USB cable is plugged in and its
-  firmware is older than Tinktone's. Tinktone backs up the mic's files first and puts them back
-  if the update fails. A notification says when new firmware is ready, and when an update
+  firmware is older than Tinktone's. Tinktone puts the mic's old files back if the update
+  fails. A notification says when new firmware is ready, and when an update
   failed while Settings wasn't open.
-- Settings → Mic → Restore puts the mic's firmware from before an earlier update back. It
-  offers the last 5 backups by firmware version and time, and backs up the files on the mic
-  first.
+- Settings → Mic → Restore flashes the Tinktone firmware again through the mic's boot drive, or
+  Teenage Engineering's firmware from a file. Nothing is saved on the Mac; earlier builds kept
+  backups in `~/Library/Application Support/Tinktone/Mic backup`, which you can delete.
 - Firmware 0.2.1: the mic pauses and restarts its code for Tinktone's firmware updates, and
   after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
   then the slot LEDs, and switches off. The Adafruit
@@ -37,8 +37,7 @@ All notable changes to Tinktone are recorded here. The format follows
 - The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
 - Settings → Mic sets up a mic on Teenage Engineering's firmware: Install Tinktone
-  Firmware… shows how to reach the boot drive and flashes the mic once it appears. Restore… →
-  Stock firmware from a file… puts Teenage Engineering's firmware back the same way.
+  Firmware… shows how to reach the boot drive and flashes the mic once it appears.
 - Notifications: the setup guide asks macOS to allow them, Settings →
   General turns them off, and Settings → Privacy shows whether macOS allows
   them. Clicking a notification opens the Settings tab it is about.

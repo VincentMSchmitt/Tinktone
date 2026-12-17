@@ -58,24 +58,23 @@ With the mic's USB cable plugged in, Settings → Mic shows **Update to** the fi
 Tinktone carries when the mic's is older. Click it:
 
 1. The first time, macOS asks whether Tinktone may access files on a removable volume. Allow it.
-2. Tinktone backs up the firmware's files on the mic disk to
-   `~/Library/Application Support/Tinktone/Mic backup/`, keeping the last 5, and copies the
-   files that changed. The mic restarts the code, and Settings → Mic shows the new version.
+2. Tinktone reads the firmware's files on the mic disk and copies the files that changed. The
+   mic restarts the code, and Settings → Mic shows the new version.
 3. When `boot.py` changed, the mic runs a band of light through its mode LEDs from the top,
    then its slot LEDs, and switches off. Fully squeeze the handle to switch it on with the new
    firmware.
 
-If the copy fails or the new firmware doesn't start, Tinktone puts the old files back and says
-why. It writes back only the files that changed. If it can't write one back, it still puts back
-the others and names that file; its old version is in the backup.
+If the copy fails or the new firmware doesn't start, Tinktone puts the old files it read back
+and says why. It writes back only the files that changed. If it can't write one back, it still
+puts back the others and names that file. Nothing is saved on the Mac: to put the whole firmware
+back, flash it again (below).
 
 Before it copies anything, Tinktone checks that the files fit on the mic disk. If they don't,
 it changes nothing and says how much space is missing; make room on TINKTONE and try again.
 
-To go back to the firmware from before an update, click **Restore…** in Settings → Mic, pick a
-restore point by its firmware version and time, and click Restore. Tinktone first backs up the
-files on the mic, so a restore can be undone the same way, and then puts the restore point back
-like an update.
+To put the whole Tinktone firmware back, for example when the mic no longer answers, click
+**Restore** in Settings → Mic, then **Tinktone firmware** with the version Tinktone carries, and
+do step 4 of "Put it on the mic". Flashing replaces the mic disk and the files on it.
 
 Copying the changed files to TINKTONE by hand with `cp -X` still works: the mic restarts the
 code on its own, and a changed `boot.py` takes effect only at the next power-on.
@@ -87,7 +86,7 @@ up.
 
 ## Restore the stock firmware
 
-In Settings → Mic, click **Restore…**, then **Stock firmware from a file…**, and pick Teenage
+In Settings → Mic, click **Restore**, then **Stock firmware from a file…**, and pick Teenage
 Engineering's `.uf2`. Tinktone names it, for example "Teenage Engineering's firmware 1.1.2 for
 the FX MIC", and refuses any other file. Then do step 4 above: Tinktone copies the file onto
 the boot drive, and the mic comes back as FX MIC DISK or TINGDISK. If the file is for the other
