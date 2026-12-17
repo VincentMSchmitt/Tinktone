@@ -10,5 +10,6 @@
 <key>CFBundleIconFile</key><string>Tinktone.icns</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
+<key>NSRemovableVolumesUsageDescription</key><string>Copy the firmware onto the mic disk TINKTONE when you update the mic.</string>
 <key>NSMicrophoneUsageDescription</key><string>Listen for speech and the buttons of the mic on your selected input.</string>
 </dict></plist>

@@ -17,5 +17,11 @@ cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
 cp packaging/Info.plist "$contents/"
 cp LICENSE "$contents/Resources/"
 cp packaging/Tinktone.icns "$contents/Resources/"
+# The firmware Tinktone puts on the mic (ADR 8): the modules next to code.py and lib/, the same
+# files FirmwareSet reads. -X leaves out extended attributes, which codesign refuses in a bundle.
+mkdir -p "$contents/Resources/Firmware"
+cp -X firmware/*.py "$contents/Resources/Firmware/"
+cp -RX firmware/lib "$contents/Resources/Firmware/"
+find "$contents/Resources/Firmware" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
 codesign --force --options runtime --sign "${TINKTONE_SIGN_IDENTITY:-Apple Development}" --entitlements packaging/Tinktone.entitlements "$app"
 codesign --verify --strict --verbose "$app"

@@ -47,6 +47,42 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(talk(self.settings, "get\n"), ["ok sleep_after_s=300"])
 
 
+class UpdateRequestTests(unittest.TestCase):
+    """The requests Tinktone sends while it copies new firmware onto the mic disk."""
+
+    def setUp(self):
+        self.settings = settings.Settings(None)
+
+    def test_each_update_request_is_answered_and_left_for_code_py(self):
+        for line, reply, request in (("pause", "ok paused", "pause"),
+                                     ("reload", "ok reloading", "reload"),
+                                     ("switch off", "ok switching off", "switch off")):
+            self.assertEqual(talk(self.settings, line + "\n"), [reply])
+            self.assertEqual(self.settings.take_request(), request)
+            self.assertIsNone(self.settings.take_request())
+
+    def test_nothing_is_left_for_code_py_after_other_requests(self):
+        talk(self.settings, "hello\nget\nswitch\n")
+        self.assertIsNone(self.settings.take_request())
+
+
+class PauseTests(unittest.TestCase):
+    def test_a_pause_ends_by_itself_after_its_time(self):
+        pause = settings.Pause()
+        self.assertFalse(pause.over(0))
+        pause.start(1000)
+        self.assertFalse(pause.over(1000 + settings.PAUSE_MS - 1))
+        self.assertTrue(pause.over(1000 + settings.PAUSE_MS))
+        self.assertFalse(pause.over(1000 + settings.PAUSE_MS + 1))
+
+    def test_pausing_again_starts_the_time_again(self):
+        pause = settings.Pause()
+        pause.start(0)
+        pause.start(50000)
+        self.assertFalse(pause.over(settings.PAUSE_MS))
+        self.assertTrue(pause.over(50000 + settings.PAUSE_MS))
+
+
 class SetTests(unittest.TestCase):
     def setUp(self):
         self.settings = settings.Settings(None)

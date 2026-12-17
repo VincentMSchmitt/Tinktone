@@ -29,11 +29,12 @@ SLEEP = 3  # the mic is about to switch itself off; byte 1 is PROTOCOL_VERSION
 WAKE = 4  # the mic has switched on; byte 1 is PROTOCOL_VERSION
 
 # Which messages and settings requests the firmware understands, sent with SLEEP and WAKE and
-# in the answer to hello. Raise it only when they change. 2: the settings port.
-PROTOCOL_VERSION = 2
+# in the answer to hello. Raise it only when they change. 2: the settings port. 3: pause, reload
+# and switch off, for firmware updates.
+PROTOCOL_VERSION = 3
 # Which firmware this is, in semantic versioning, sent only in the answer to hello. Raise it with
 # every change to the firmware, and name it in the CHANGELOG.
-FIRMWARE_VERSION = "0.1.1"
+FIRMWARE_VERSION = "0.2.0"
 
 # The controls, as numbered in PRESS and RELEASE.
 MODE_BUTTON = 0

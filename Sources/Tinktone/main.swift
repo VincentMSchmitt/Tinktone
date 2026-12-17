@@ -94,6 +94,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     controller = Controller()
     controller.notifier = notifier
     controller.refreshNotifications()
+    controller.settingsInFront = { [weak self] in
+      NSApp.isActive && self?.panel?.isKeyWindow == true
+    }
     controller.icon = { [weak self] active in self?.updateIcon(active) }
     controller.showSetup = { [weak self] in self?.showSetup() }
     updateIcon(false)

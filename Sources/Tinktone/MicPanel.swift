@@ -10,7 +10,25 @@ struct MicPanel: View {
   var body: some View {
     Form {
       Section("Mic") {
-        LabeledContent("Firmware", value: model.micFirmware ?? "Not read yet")
+        LabeledContent("Firmware") {
+          HStack(spacing: 10) {
+            Text(model.micFirmware ?? "Not read yet")
+            if model.updateState == .updating {
+              ProgressView().controlSize(.small).accessibilityLabel("Updating the firmware")
+            } else if model.micConnected && model.micUpdateAvailable,
+              let version = model.bundledFirmware
+            {
+              Button("Update to \(version)", action: model.updateMicFirmware)
+            }
+          }
+        }
+        if let note = micFirmwareNote(
+          state: model.updateState, connected: model.micConnected,
+          available: model.micUpdateAvailable, bundled: model.bundledFirmware)
+        {
+          Text(note).font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
         Picker(selection: Binding(
           get: { model.micSleepShown ?? notRead },
           set: { if $0 != notRead { model.setMicSleepAfter($0) } }
@@ -34,5 +52,21 @@ struct MicPanel: View {
         }
       }
     }.formStyle(.grouped)
+  }
+}
+
+/// What Settings → Mic says about the mic's firmware and its update, or nil.
+func micFirmwareNote(
+  state: FirmwareUpdate.State, connected: Bool, available: Bool, bundled: String?
+) -> String? {
+  switch state {
+  case .updating: return "Updating the firmware…"
+  case .squeeze: return "Fully squeeze the handle to switch the mic on."
+  case .failed(let reason): return "The update failed. " + reason
+  case .idle:
+    guard available, let bundled else { return nil }
+    return connected
+      ? "Tinktone has firmware \(bundled) for the mic."
+      : "Plug in the mic’s USB cable to update its firmware to \(bundled)."
   }
 }

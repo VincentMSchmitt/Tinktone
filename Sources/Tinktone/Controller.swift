@@ -44,6 +44,56 @@ final class Controller: ObservableObject {
     micFirmware = config["mic_firmware_version"] as? String
     micProtocol = config["mic_protocol_version"] as? Int
     micSleepAfter = config["mic_sleep_after_s"] as? Int
+    notifiedFirmware = config["notified_firmware_version"] as? String
+  }
+  /// Puts the firmware this build carries onto the mic; nil when the build carries none.
+  private(set) var firmwareUpdate: FirmwareUpdate?
+  @Published private(set) var updateState = FirmwareUpdate.State.idle
+  /// The firmware version this build carries.
+  var bundledFirmware: String? { firmwareUpdate?.version }
+  /// Whether the mic runs an older firmware than the one this build carries.
+  var micUpdateAvailable: Bool { firmwareIsOlder(micFirmware, than: bundledFirmware) }
+  /// The bundled version a notification already said was ready.
+  private var notifiedFirmware: String?
+  /// Whether the Settings window is in front, where the Mic tab shows what a notification would.
+  var settingsInFront: (() -> Bool)?
+  /// Uses `firmware` for updates. The real mic disk, settings port and clock do the work.
+  func useFirmware(_ firmware: FirmwareSet?) {
+    guard let firmware else { return firmwareUpdate = nil }
+    let update = FirmwareUpdate(
+      firmware: firmware, backups: .standard, findDisk: MicDisk.mounted,
+      send: { [weak self] in self?.micPort.send($0) },
+      unmount: { url, done in
+        fm.unmountVolume(at: url, options: [.withoutUI]) { done($0) }
+      },
+      work: { DispatchQueue.global(qos: .userInitiated).async(execute: $0) },
+      main: { DispatchQueue.main.async(execute: $0) },
+      after: { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) })
+    update.changed = { [weak self] in self?.updateChanged($0) }
+    firmwareUpdate = update
+  }
+  /// Settings → Mic → Update: puts the bundled firmware onto the mic.
+  func updateMicFirmware() {
+    guard micConnected, let micProtocol, let micFirmware else { return }
+    firmwareUpdate?.start(protocolVersion: micProtocol, firmware: micFirmware)
+  }
+  private func updateChanged(_ state: FirmwareUpdate.State) {
+    updateState = state
+    if case .failed(let reason) = state, settingsInFront?() != true {
+      notify(TinktoneNotification(
+        id: "firmware-update", title: "The firmware update failed", body: reason, pane: "Mic"))
+    }
+  }
+  /// Says once per bundled version that it is ready for the mic.
+  private func announceUpdate() {
+    guard micUpdateAvailable, let version = bundledFirmware, notifiedFirmware != version else {
+      return
+    }
+    notifiedFirmware = version
+    set("notified_firmware_version", version)
+    notify(TinktoneNotification(
+      id: "firmware-update", title: "Mic firmware \(version) is ready to install",
+      body: "Settings → Mic installs it while the mic’s USB cable is plugged in.", pane: "Mic"))
   }
   private func startMicPort() {
     micPort.heard = { [weak self] in self?.hearMicPort($0) }
@@ -69,15 +119,21 @@ final class Controller: ObservableObject {
       }
       rememberProtocol(version)
       micPort.send("get")
+      firmwareUpdate?.heard(MicReply.hello(firmware: firmware, protocolVersion: version))
+      announceUpdate()
     case .sleepAfter(let seconds):
       if micSleepPending == seconds { micSleepPending = nil }
       if micSleepAfter != seconds {
         micSleepAfter = seconds
         set("mic_sleep_after_s", seconds)
       }
+    case .error(let reason) where firmwareUpdate?.running == true:
+      firmwareUpdate?.heard(.error(reason))
     case .error(let reason):
       micSleepPending = nil
       last = "The mic refused the setting: " + reason
+    case .paused, .reloading, .switchingOff:
+      if let reply = MicReply(line) { firmwareUpdate?.heard(reply) }
     case nil:
       break
     }
@@ -298,6 +354,7 @@ final class Controller: ObservableObject {
       return
     }
     loadMic()
+    useFirmware(FirmwareSet.bundled)
     refreshLanguages()
     refresh()
     startMicPort()

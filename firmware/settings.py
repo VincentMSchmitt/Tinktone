@@ -5,6 +5,9 @@
 #
 # A request is one line of text, answered with one line: "ok ..." or "error ...". A set is
 # answered only once the new value is saved, so an "ok" always means it is kept.
+#
+# While Tinktone copies new firmware onto the mic disk, it asks the mic to pause, then to reload
+# or to switch off (ADR 8). Settings answers those and leaves the work to code.py.
 
 import mic
 import protocol
@@ -15,6 +18,10 @@ LINE_LIMIT = 64
 # The sleep time in seconds: from one minute to one hour.
 SLEEP_AFTER_MIN_S = 60
 SLEEP_AFTER_MAX_S = 3600
+
+# A pause keeps CircuitPython from restarting code.py while files change on the mic disk. It
+# ends by itself after this long, in milliseconds, should Tinktone never end it.
+PAUSE_MS = 60 * 1000
 
 # The stored record: MAGIC, the LAYOUT, the sleep time in seconds (2 bytes, high byte first),
 # then the CRC-16 of all that (2 bytes). A blank, damaged or unknown record means the defaults.
@@ -62,6 +69,7 @@ class Settings:
         self._line = bytearray()
         self._too_long = False
         self._waiting = 0
+        self._request_for_code = None
 
     @property
     def unsaved(self):
@@ -76,6 +84,11 @@ class Settings:
         """The record was saved: the replies to the sets that waited for it."""
         self._saved_value = self.sleep_after_s
         return self._release()
+
+    def take_request(self):
+        """What code.py should do now: "pause", "reload", "switch off" or None."""
+        request, self._request_for_code = self._request_for_code, None
+        return request
 
     def feed(self, data):
         """The replies to send now, for the bytes that arrived."""
@@ -113,6 +126,11 @@ class Settings:
                                                     protocol.PROTOCOL_VERSION)]
         if words == ["get"]:
             return [self._sleep_after()]
+        for request, reply in (("pause", "ok paused"), ("reload", "ok reloading"),
+                               ("switch off", "ok switching off")):
+            if words == request.split():
+                self._request_for_code = request
+                return [reply]
         if len(words) == 3 and words[0] == "set" and words[1] == "sleep_after_s":
             if not _whole_number(words[2]):
                 return ["error not a number"]
@@ -131,3 +149,20 @@ class Settings:
 
     def _sleep_after(self):
         return "ok sleep_after_s=%d" % self.sleep_after_s
+
+
+class Pause:
+    """When a pause that Tinktone didn't end is over."""
+
+    def __init__(self):
+        self._until_ms = None
+
+    def start(self, now_ms):
+        self._until_ms = now_ms + PAUSE_MS
+
+    def over(self, now_ms):
+        """True once, when the pause has run its time."""
+        if self._until_ms is None or now_ms < self._until_ms:
+            return False
+        self._until_ms = None
+        return True

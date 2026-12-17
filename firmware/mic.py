@@ -40,6 +40,26 @@ KNOB_MUTE = 3
 SLEEP_AFTER_MS = 5 * 60 * 1000
 
 
+# Before the mic resets for a new boot.py, a soft band of light runs down both columns of LEDs
+# in this many milliseconds.
+SWEEP_MS = 2000
+# LED brightness looks even to the eye when the duty cycle follows this power of the level.
+LED_GAMMA = 2.2
+
+
+def sweep_levels(elapsed_ms, rows=4):
+    """How bright each row is, top first, from 0.0 to 1.0, `elapsed_ms` into the sweep. The
+    band's middle moves from a row above the top to a row below the bottom, so it fades in and
+    out."""
+    middle = -1 + (rows + 1) * min(max(elapsed_ms, 0), SWEEP_MS) / SWEEP_MS
+    return [max(0.0, 1.0 - abs(row - middle)) for row in range(rows)]
+
+
+def duty(level):
+    """The 16-bit PWM duty cycle for a brightness from 0.0 to 1.0."""
+    return int(65535 * level ** LED_GAMMA + 0.5)
+
+
 def position_from_raw(raw, rest, span):
     """0 released to 255 fully squeezed, for a sensor that reads rest released and span counts
     less fully squeezed."""

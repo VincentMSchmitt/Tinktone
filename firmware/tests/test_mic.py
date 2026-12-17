@@ -349,5 +349,33 @@ class SleepTests(unittest.TestCase):
         self.assertFalse(state.sleep_due(mic.SLEEP_AFTER_MS))
 
 
+class SweepTests(unittest.TestCase):
+    """The band of light that runs down the LEDs before the mic resets for a new boot.py."""
+
+    def test_all_rows_are_dark_at_the_start_and_the_end(self):
+        self.assertEqual(mic.sweep_levels(0), [0.0] * 4)
+        self.assertEqual(mic.sweep_levels(mic.SWEEP_MS), [0.0] * 4)
+
+    def test_each_row_lights_fully_once_from_top_to_bottom(self):
+        peaks = []
+        for row in range(4):
+            levels = [mic.sweep_levels(ms)[row] for ms in range(0, mic.SWEEP_MS + 1, 10)]
+            self.assertAlmostEqual(max(levels), 1.0, places=1)
+            peaks.append(levels.index(max(levels)))
+        self.assertEqual(peaks, sorted(peaks))
+        self.assertEqual(len(set(peaks)), 4)
+
+    def test_the_band_moves_smoothly(self):
+        for ms in range(0, mic.SWEEP_MS, 10):
+            before, after = mic.sweep_levels(ms), mic.sweep_levels(ms + 10)
+            for a, b in zip(before, after):
+                self.assertLess(abs(a - b), 0.05)
+
+    def test_brightness_follows_the_eye(self):
+        self.assertEqual(mic.duty(0.0), 0)
+        self.assertEqual(mic.duty(1.0), 65535)
+        self.assertLess(mic.duty(0.5), 65535 // 2)
+
+
 if __name__ == "__main__":
     unittest.main()

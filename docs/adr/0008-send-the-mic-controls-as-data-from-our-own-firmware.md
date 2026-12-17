@@ -54,6 +54,20 @@ hardware can do, and Tinktone chooses what to use.
   requests and settings, which the mic keeps in its own memory, and the mic disk for firmware
   files. Tinktone installs and updates the firmware, and flashes the stock firmware back from a
   file the user downloads.
+  - The app carries the firmware, with the Adafruit libraries it needs (MIT) in `firmware/lib/`.
+    Settings → Mic offers an update when the mic's firmware version is older than the app's.
+  - An update backs up the firmware's files on the mic disk to the Mac, then copies only the
+    files that differ, `code.py` last, writing their bytes only and waiting until the disk has
+    them. A mic from protocol 3 on pauses CircuitPython's reload on `pause` and restarts the code
+    on `reload`, so it never starts half-copied code; the pause ends by itself after a minute. An
+    older mic restarts the code by itself once the files are there.
+  - A new `boot.py` runs only at power-on: Tinktone ejects the mic disk and sends `switch off`.
+    The mic runs a band of light down its LEDs and resets, which switches it off, and fully
+    squeezing the handle starts the new firmware.
+  - If the copy fails, or the new firmware doesn't answer within 20 seconds, the old files go
+    back.
+  - Putting CircuitPython and the firmware on a mic for the first time, and flashing `.uf2`
+    files, stay manual for now.
   - The firmware names everything on USB: the mic disk TINKTONE, the ports Tinktone Console and
     Tinktone Settings, and the device EP-2350 FX MIC by Teenage Engineering. Tinktone finds the
     settings port by its name and checks the answer to `hello`.
@@ -78,6 +92,9 @@ hardware can do, and Tinktone chooses what to use.
 - Up to 16 actions; the highest mode B tone and mode off stop being special cases.
 - The protocol has room for the accelerometer and the battery level later.
 - The mic has to be flashed once by hand, with the handle fully squeezed and a button pressed.
+- Later firmware updates take one click in Settings → Mic. Writing to the mic disk needs macOS's
+  permission for removable volumes, asked once, and again after every ad-hoc signed build.
+- The app carries copies of Adafruit's libraries, which are updated by hand.
 - Tinktone reads the mic one way only, but has a firmware to maintain. The tone detector, Load
   Tones and the tone steps of the setup guide go.
 - Tinktone no longer works with a mic on the stock firmware.
