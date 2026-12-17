@@ -24,30 +24,23 @@ when the messages or the settings requests change.
 | `settings.py` | The settings requests and how the settings are saved, without the hardware. |
 | `protocol.py` | The message and frame format, and the versions. |
 | `lib/` | Adafruit's NAU88L21 1.0.1 and Register 1.13.0 libraries, which `code.py` needs, with their MIT licences. |
+| `circuitpython/` | CircuitPython 11.0.0 for the EP-2350, from circuitpython.org, with its MIT licence. `make build` puts it into `Tinktone.uf2` with the firmware. |
 | `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
 
 ## Put it on the mic
 
-Flashing erases the mic disk and the files on it.
+`make build` writes `Tinktone.uf2` into the app, at `Tinktone.app/Contents/Resources/Tinktone.uf2`.
+It holds CircuitPython 11.0.0 and a mic disk named TINKTONE with the files above, so one flash
+sets up the mic. Flashing replaces the mic disk and the files on it.
 
 1. Download Teenage Engineering's firmware 1.1.2 from
    <https://teenage.engineering/downloads/ep-2350>, unzip it and keep the `.uf2` file: it
    restores the mic.
-2. Download CircuitPython 11.0.0 for the EP-2350 from
-   <https://circuitpython.org/board/teenage_engineering_ep2350/>.
-3. Remove the lower lid and connect the mic to the Mac over USB-C.
-4. Fully squeeze the handle and double-click the small button above the USB port. A drive named
-   FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` should name an RP2350.
-5. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
-   CIRCUITPY.
-6. Copy `boot.py`, `code.py`, `mic.py`, `settings.py`, `protocol.py` and the `lib` folder to
-   the root of CIRCUITPY, with `cp -X` so that macOS adds no `._` files. The mic starts the
-   code on its own.
-7. Switch the mic off and on, so `boot.py` runs: in the serial console
-   (`screen /dev/cu.usbmodem*`), press Ctrl-C, then enter
-   `import microcontroller; microcontroller.reset()`. The mic switches off. Fully squeeze the
-   handle to switch it on. The disk comes back as TINKTONE, and Settings → Mic shows the
-   firmware version.
+2. Remove the lower lid and connect the mic to the Mac over USB-C.
+3. Fully squeeze the handle and double-click the small button above the USB port. A drive named
+   FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` names `Model: EP-2350`.
+4. Drag `Tinktone.uf2` onto that drive, still holding the handle fully squeezed until the mic
+   restarts. The mic comes back as TINKTONE, and Settings → Mic shows the firmware version.
 
 ## Update it
 
@@ -84,6 +77,6 @@ up.
 
 ## Restore the stock firmware
 
-Repeat steps 3–4, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
+Repeat steps 2–3, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
 restart. This hasn't been tried with this mic yet, and Tinktone doesn't work with the stock
 firmware.

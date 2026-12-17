@@ -23,5 +23,10 @@ mkdir -p "$contents/Resources/Firmware"
 cp -X firmware/*.py "$contents/Resources/Firmware/"
 cp -RX firmware/lib "$contents/Resources/Firmware/"
 find "$contents/Resources/Firmware" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
+# The .uf2 that sets up a mic in one flash: CircuitPython, then a mic disk named TINKTONE that
+# already holds those files.
+"$bin/MakeMicImage" \
+  firmware/circuitpython/adafruit-circuitpython-teenage_engineering_ep2350-en_US-11.0.0.uf2 \
+  "$contents/Resources/Firmware" "$contents/Resources/Tinktone.uf2"
 codesign --force --options runtime --sign "${TINKTONE_SIGN_IDENTITY:-Apple Development}" --entitlements packaging/Tinktone.entitlements "$app"
 codesign --verify --strict --verbose "$app"

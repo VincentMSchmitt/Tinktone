@@ -6,9 +6,12 @@ let package = Package(
   platforms: [.macOS("26.0")],
   targets: [
     .executableTarget(name: "Tinktone"),
+    // The .uf2 that sets up a mic in one flash: CircuitPython and a mic disk with the firmware.
+    .target(name: "MicImage"),
+    .executableTarget(name: "MakeMicImage", dependencies: ["MicImage"]),
     .testTarget(
       name: "TinktoneTests",
-      dependencies: ["Tinktone"],
+      dependencies: ["Tinktone", "MicImage"],
       resources: [.copy("Fixtures")]
     ),
   ],

@@ -29,12 +29,14 @@ The options were:
 We will build Tinktone as a Swift package: one executable target
 `Tinktone` in `Sources/Tinktone/` and one test target `TinktoneTests` in
 `Tests/TinktoneTests/`, written with Swift Testing, with its fixtures
-declared as test resources.
+declared as test resources. A library target `MicImage` and an executable
+target `MakeMicImage`, which the build runs, write the `.uf2` that sets up
+a mic (ADR 8); the tests import the library.
 
 We will keep the bundle inputs (`Info.plist`, the icon and the
 entitlements) in `packaging/`, and `packaging/build-swift.sh` will run the
-tests, build the release binary with `swift build` and wrap it into the
-app bundle.
+tests, build the release binary with `swift build`, wrap it into the
+app bundle and put the `.uf2` there.
 
 ## Consequences
 
