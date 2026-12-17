@@ -30,7 +30,7 @@ over the line-out. For agents. Written after `spike/faster-link` (2026-12-17).
 
 ## Run it
 
-1. Quit Tinktone if the spike plays anything near 18 kHz. Tinktone takes that for the pilot,
+1. Quit Tinktone if the spike plays anything from 18 to 19.5 kHz. Tinktone takes that for the pilot,
    counts the handle as held and starts a dictation.
 2. Copy the spike's files to the mic disk. CircuitPython restarts `code.py` by itself.
 3. Check the start over the serial console `/dev/cu.usbmodem1101`: send Ctrl-C, then Ctrl-D,
@@ -61,6 +61,6 @@ over the line-out. For agents. Written after `spike/faster-link` (2026-12-17).
 ## Put everything back
 
 1. Copy `firmware/code.py`, `mic.py` and `protocol.py` from `main` to the mic disk, delete the
-   spike's own files there, and check the start line: `tinktone firmware: 500 bit/s, …`.
+   spike's own files there, and check the start line: `tinktone firmware: 16 pitches …`.
 2. Reopen Tinktone from `~/Applications/Tinktone.app`.
 3. Commit the spike to its branch and write the result into its README. Never merge it.

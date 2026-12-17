@@ -13,7 +13,7 @@ import Testing
   @Test func liveDrawingFollowsTheFirmware() throws {
     // Execute pressed in mode 3, slot 2, with the handle a fifth of the way in.
     let message = try #require(MicMessage([0x11, 0x02, 0x0B, 0x0C, 51, 0]))
-    let drawing = MicDrawing(live: message, held: true)
+    let drawing = MicDrawing(live: message, held: true, position: 51)
     #expect(drawing.mode == 3)
     #expect(drawing.slot == 1)
     #expect(drawing.lit == [.execute])
@@ -23,17 +23,23 @@ import Testing
 
   @Test func lightlyHeldHandleIsDrawnWhereItIs() throws {
     let lightly = try #require(MicMessage([0x00, 0, 0x01, 0x08, 0, 0]))
-    let drawing = MicDrawing(live: lightly, held: true)
+    let drawing = MicDrawing(live: lightly, held: true, position: 0)
     #expect(drawing.squeeze == 0)
     #expect(drawing.held)
-    #expect(!MicDrawing(live: lightly, held: false).held)
+    #expect(!MicDrawing(live: lightly, held: false, position: 0).held)
   }
 
-  @Test func liveHandleFollowsThePilotAndPosition() throws {
+  @Test func liveHandleFollowsThePilot() throws {
     let squeezed = try #require(MicMessage([0x00, 0, 0x00, 0x08, 255, 0]))
-    #expect(MicDrawing(live: squeezed, held: true).squeeze == 1)
-    #expect(MicDrawing(live: squeezed, held: false).squeeze == 0)
-    #expect(MicDrawing(live: squeezed, held: true).title == "Mode off, slot 1")
+    #expect(MicDrawing(live: squeezed, held: true, position: 255).squeeze == 1)
+    #expect(MicDrawing(live: squeezed, held: false, position: 0).squeeze == 0)
+    #expect(MicDrawing(live: squeezed, held: true, position: 255).title == "Mode off, slot 1")
+  }
+
+  /// The pilot says where the handle is every 20 ms; a message says where it was when sent.
+  @Test func theHandleIsDrawnWhereThePilotSaysNotTheMessage() throws {
+    let older = try #require(MicMessage([0x00, 0, 0x01, 0x08, 255, 0]))
+    #expect(MicDrawing(live: older, held: true, position: 51).squeeze == 0.2)
   }
 
   @Test func slotLEDsFillUpToTheSlot() {

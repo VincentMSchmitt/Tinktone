@@ -1,9 +1,10 @@
-# Tinktone's firmware for the EP-2350 "Ting" mic, on CircuitPython 11 (ADR 8).
+# Tinktone's firmware for the EP-2350 "Ting" mic, on CircuitPython 11 (ADR 8, ADR 10).
 #
 # It replaces the stock voice effects and sound playback. Over the line-out at 48 kHz:
 # - the voice while the handle is held, low-passed below the data band, at the knob's level;
-# - a pilot tone while the handle is held;
-# - messages at 500 bits/s with every press, the handle and the knob (protocol.py, mic.py).
+# - a pilot tone while the handle is held, its pitch saying how far it is squeezed;
+# - messages in 72 ms frames of 16 pitches with every press, the handle and the knob
+#   (protocol.py, mic.py).
 # The mode and slot LEDs fill up as on the stock mic.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
@@ -28,11 +29,7 @@ import adafruit_nau88l21
 import mic as mic_state
 import protocol
 
-RATE = 48000
-SAMPLES_PER_BIT = 96  # 500 bits/s
-SPACE_HZ = 15000  # bit 0: 30 whole cycles per bit
-MARK_HZ = 16000  # bit 1: 32 whole cycles per bit, so the phase never jumps between bits
-PILOT_HZ = 18000
+RATE = protocol.RATE
 # Levels and filter as measured on the branch spike/high-band-data (robust-link).
 DATA_AMPLITUDE = 1900
 PILOT_AMPLITUDE = 1500
@@ -53,11 +50,12 @@ def tone(frequency, amplitude, length):
     )
 
 
-MARK = tone(MARK_HZ, DATA_AMPLITUDE, SAMPLES_PER_BIT)
-SPACE = tone(SPACE_HZ, DATA_AMPLITUDE, SAMPLES_PER_BIT)
+# One 2 ms step for each data pitch, a whole number of cycles each, so the phase never jumps.
+STEPS = [tone(f, DATA_AMPLITUDE, protocol.SAMPLES_PER_STEP) for f in protocol.PITCHES]
 # Two frame buffers made once and filled in place: CircuitPython keeps up at 48 kHz only when
 # sending allocates no sample memory.
-buffers = [array.array("h", [0] * (protocol.FRAME_BITS * SAMPLES_PER_BIT)) for _ in range(2)]
+FRAME_SAMPLES = protocol.FRAME_STEPS * protocol.SAMPLES_PER_STEP
+buffers = [array.array("h", [0] * FRAME_SAMPLES) for _ in range(2)]
 views = [memoryview(b) for b in buffers]
 samples = [audiocore.RawSample(b, channel_count=1, sample_rate=RATE) for b in buffers]
 
@@ -65,9 +63,9 @@ samples = [audiocore.RawSample(b, channel_count=1, sample_rate=RATE) for b in bu
 def fill(which, message):
     view = views[which]
     at = 0
-    for bit in protocol.frame_bits(message):
-        view[at:at + SAMPLES_PER_BIT] = MARK if bit else SPACE
-        at += SAMPLES_PER_BIT
+    for step in protocol.frame_steps(message):
+        view[at:at + protocol.SAMPLES_PER_STEP] = STEPS[step]
+        at += protocol.SAMPLES_PER_STEP
     return samples[which]
 
 
@@ -101,10 +99,14 @@ mixer = audiomixer.Mixer(
     sample_rate=RATE,
 )
 i2s.play(mixer, loop=True)
-pilot = audiocore.RawSample(
-    tone(PILOT_HZ, PILOT_AMPLITUDE, SAMPLES_PER_BIT), channel_count=1, sample_rate=RATE
-)
-mixer.voice[PILOT].play(pilot, loop=True)
+# The pilot's pitch says the handle position: one looped 20 ms sound for each pitch.
+pilots = {
+    f: audiocore.RawSample(tone(f, PILOT_AMPLITUDE, protocol.PILOT_SAMPLES), channel_count=1,
+                           sample_rate=RATE)
+    for f in protocol.PILOT_PITCHES
+}
+pilot_pitch = protocol.PILOT_PITCHES[0]
+mixer.voice[PILOT].play(pilots[pilot_pitch], loop=True)
 mixer.voice[PILOT].level = 0.0
 mixer.voice[VOICE].level = 0.0
 lowpass = audiofilters.Filter(
@@ -169,6 +171,10 @@ def show(state):
         led.value = on
 
 
+def now_ms():
+    return time.monotonic_ns() // 1000000
+
+
 def apply_voice(state):
     held = state.held
     mixer.voice[VOICE].level = mic_state.voice_level(state.knob) if held else 0.0
@@ -179,13 +185,15 @@ state = mic_state.Mic()
 state.set_knob(knob.value)
 # The handle first, so a handle held at power-on doesn't teach the wrong rest position.
 read_handle(state)
-state.set_position(position.value)
+state.set_position(position.value, now_ms())
 codec.dac_soft_mute = False
 codec.dac_volume = DAC_VOLUME_DB
 apply_voice(state)
 show(state)
 which = 0
-print("tinktone firmware: 500 bit/s, %d/%d Hz, pilot %d Hz" % (SPACE_HZ, MARK_HZ, PILOT_HZ))
+print("tinktone firmware: %d pitches %d-%d Hz, pilot %d-%d Hz" % (
+    len(protocol.PITCHES), protocol.PITCHES[0], protocol.PITCHES[-1],
+    protocol.PILOT_PITCHES[0], protocol.PILOT_PITCHES[-1]))
 
 while True:
     shown = (state.mode, state.slot)
@@ -205,7 +213,10 @@ while True:
     knob_moved = state.set_knob(knob.value)
     if state.held != was_held or knob_moved:
         apply_voice(state)
-    state.set_position(position.value)
+    state.set_position(position.value, now_ms())
+    if state.held and state.pilot_pitch != pilot_pitch:
+        pilot_pitch = state.pilot_pitch
+        mixer.voice[PILOT].play(pilots[pilot_pitch], loop=True)
 
     if not mixer.voice[DATA].playing:
         message = state.next_message()

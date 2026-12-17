@@ -25,7 +25,7 @@ func rms(_ samples: some Collection<Int16>) -> Double {
     #expect(abs(gain(frequency)) < 0.5)
   }
 
-  @Test(arguments: [15000.0, 16000, 18000])
+  @Test(arguments: [9000.0, 12500, 16500, 18000, 19500])
   func dataAndPilotAreRemoved(frequency: Double) {
     #expect(gain(frequency) < -70)
   }

@@ -116,7 +116,7 @@ _Avoid_: custom firmware, our firmware
 
 **Pilot**:
 The high tone the mic plays with the Tinktone firmware while the handle is
-held.
+held. Its pitch says the handle position.
 _Avoid_: carrier, handle tone
 
 **Message**:

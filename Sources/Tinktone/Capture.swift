@@ -5,12 +5,13 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
   let queue = DispatchQueue(label: "Tinktone audio")
   private var pipeline: InputPipeline
   private var pilot = false
+  private var position = 0
   /// Gets each block's speech events, RMS and whether speech is on. An RMS below 0 means the
   /// input's format is unsupported.
   var deliver: (([SpeechEvent], Double, Bool) -> Void)?
-  /// Gets the new messages from the Tinktone firmware and whether its pilot is heard, whenever
-  /// either changes.
-  var deliverData: (([MicMessage], Bool) -> Void)?
+  /// Gets the new messages from the Tinktone firmware, whether its pilot is heard, and the
+  /// handle position its pitch says, whenever any of them changes.
+  var deliverData: (([MicMessage], Bool, Int) -> Void)?
   static var inputs: [AVCaptureDevice] {
     AVCaptureDevice.DiscoverySession(
       deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified
@@ -51,15 +52,17 @@ final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
     }
     guard status == 0 else { return }
     let (messages, blocks) = pipeline.process(chunk)
-    if !messages.isEmpty || pipeline.pilot != pilot {
+    if !messages.isEmpty || pipeline.pilot != pilot || pipeline.position != position {
       pilot = pipeline.pilot
-      deliverData?(messages, pilot)
+      position = pipeline.position
+      deliverData?(messages, pilot, position)
     }
     for block in blocks { deliver?(block.events, block.rms, block.speaking) }
   }
 }
 
-/// What the 48 kHz input gives: the firmware's messages and whether its pilot is heard, and for
+/// What the 48 kHz input gives: the firmware's messages, whether its pilot is heard and the
+/// handle position its pitch says, and for
 /// every 50 ms block at 16 kHz the speech events, RMS and whether a dictation is open. The
 /// dictation follows the pilot (ADR 9).
 struct InputPipeline {
@@ -73,6 +76,7 @@ struct InputPipeline {
   private var receiver = MicDataReceiver()
   private var samples = [Int16]()
   var pilot: Bool { receiver.pilot }
+  var position: Int { receiver.position }
   init(_ detector: Detector) { self.detector = detector }
   mutating func process(_ chunk: [Int16]) -> (messages: [MicMessage], blocks: [Block]) {
     let messages = receiver.process(chunk)

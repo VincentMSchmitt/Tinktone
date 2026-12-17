@@ -1,19 +1,21 @@
 import Foundation
 
-/// The data the Tinktone firmware sends over the line-out, above the voice (ADR 8). The format
-/// is `firmware/protocol.py`; docs/mic-data-protocol.md describes it.
+/// The data the Tinktone firmware sends over the line-out, above the voice (ADR 8, ADR 10). The
+/// format is `firmware/protocol.py`; docs/mic-data-protocol.md describes it.
 enum MicData {
   static let rate = 48000
-  static let samplesPerBit = 96  // 500 bits/s
-  static let spaceHz = 15000.0  // bit 0
-  static let markHz = 16000.0  // bit 1
-  static let pilotHz = 18000.0
-  static let leadBits = 4
-  static let sync: [UInt8] = [0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0]
+  /// A frame is sent in steps of 2 ms, each at one of 16 pitches, a whole number of cycles each.
+  static let samplesPerStep = 96
+  static let pitches = Array(stride(from: 9000.0, through: 16500, by: 500))
+  static let bitsPerStep = 4
+  static let syncSteps = [0, 9, 3, 14, 6, 11, 1, 12]
+  /// While the handle is held the pilot plays at one of these, from just held to fully squeezed.
+  static let pilotPitches = Array(stride(from: 18000.0, through: 19500, by: 50))
   static let messageBytes = 6
   /// Each byte of the message and its CRC-16 is sent as two Hamming(7,4) code words.
   static let codeWords = 2 * (messageBytes + 2)
   static let payloadBits = 7 * codeWords
+  static let payloadSteps = payloadBits / bitsPerStep
 
   /// CRC-16/CCITT-FALSE.
   static func crc16(_ data: [UInt8]) -> UInt16 {
@@ -36,7 +38,7 @@ enum MicData {
     return (b[2] << 3 | b[4] << 2 | b[5] << 1 | b[6], syndrome != 0)
   }
 
-  /// The message in the `payloadBits` after the sync word, how many bits were repaired, and
+  /// The message in the `payloadBits` after the sync steps, how many bits were repaired, and
   /// whether its CRC holds. Payload bit `j × codeWords + i` is bit `j` of code word `i`.
   static func decodePayload(_ bits: [UInt8]) -> (message: [UInt8], repaired: Int, intact: Bool) {
     var nibbles = [UInt8]()
@@ -50,6 +52,19 @@ enum MicData {
     let message = Array(data.prefix(messageBytes))
     let check = UInt16(data[messageBytes]) << 8 | UInt16(data[messageBytes + 1])
     return (message, repaired, crc16(message) == check)
+  }
+
+  /// The message in the `payloadSteps` pitch indexes after the sync steps. Each step carries 4
+  /// bits, Gray-coded so a neighbouring pitch costs one bit.
+  static func decodeSteps(_ steps: [Int]) -> (message: [UInt8], repaired: Int, intact: Bool) {
+    var bits = [UInt8]()
+    for step in steps {
+      let value = step ^ step >> 1 ^ step >> 2 ^ step >> 3
+      for shift in stride(from: bitsPerStep - 1, through: 0, by: -1) {
+        bits.append(UInt8(value >> shift & 1))
+      }
+    }
+    return decodePayload(bits)
   }
 }
 
@@ -103,63 +118,69 @@ struct MicMessage: Equatable {
   }
 }
 
-/// Finds the firmware's frames in the 48 kHz input and decodes them, and hears the pilot.
-/// Ported from the receiver of the robust-link spike, which lost 2 of 1,197 frames on the mic.
+/// Finds the firmware's frames in the 48 kHz input and decodes them, and hears the pilot and its
+/// pitch. Ported from the analyzer of the spike `spike/faster-link` (ADR 10).
 struct MicDataReceiver {
-  private static let n = MicData.samplesPerBit
-  /// The block over which the noise in the band and the pilot are measured: 20 ms.
+  private static let n = MicData.samplesPerStep
+  /// How often the pitches are measured while frames come in, in samples: 24 times a step.
+  private static let hop = 4
+  private static let perStep = n / hop
+  /// The block over which the noise and the pilot are measured: 20 ms.
   private static let block = 960
-  private static let noiseHz = [13000.0, 14000.0]
-  /// The weakest data counted, as a sine's amplitude, and how far above the noise it must be.
+  /// Between the data and the pilot: nothing is sent there, only what spills over.
+  private static let noiseHz = [17250.0, 17500.0]
+  /// The weakest data and pilot counted, as a sine's amplitude, and how far above the noise
+  /// they must be.
   private static let minAmplitude = 30.0
   private static let margin = 3.0
-  /// The pilot must be this many times stronger than the noise in the band, and at least this
-  /// share of its usual strength, so a short blip doesn't count while loud speech, which raises
-  /// the noise, doesn't drown it.
+  /// The pilot must be this many times stronger than the noise, and at least this share of its
+  /// usual strength, so a short blip doesn't count while loud speech doesn't drown it.
   private static let pilotMargin = 3.0
   private static let pilotFloor = 1.0 / 3
   /// How fast the usual strength follows the pilot, per 20 ms: about a second to settle.
   private static let pilotLearning = 0.05
-  /// How far the sync word may move the timing found from the lead-in, in samples.
-  private static let slack = 24
-  private static let afterLead = MicData.sync.count + MicData.payloadBits
-  private static let syncSigns = MicData.sync.map { $0 == 1 ? 1.0 : -1.0 }
+  /// How many sync steps must have the right pitch as the strongest. On the line each step
+  /// blurs into the next, so how clean a step sounds says less than which pitch wins.
+  private static let syncMatches = MicData.syncSteps.count - 2
+  /// Measurements kept: a whole frame and some.
+  private static let kept = 1024
+  /// Events remembered, so a copy that arrives after newer events is still known as a copy.
+  private static let rememberedEvents = 8
 
   /// Whether the pilot was in the latest 20 ms: the handle is held.
   private(set) var pilot = false
+  /// How far the handle is squeezed, from the pilot's pitch in the latest 20 ms: 0 just held
+  /// to 255 fully squeezed, and 0 while it is released.
+  private(set) var position = 0
   /// The pilot's usual strength, learned from every block where it clears the noise, so it
   /// follows the input volume down as well as up. 0 until the pilot is first heard.
   private(set) var usualPilot = 0.0
-  /// Frames whose CRC held, and frames found but beyond repair.
+  /// Frames whose CRC held, and frames whose sync was clear but whose message was beyond repair.
   private(set) var intactFrames = 0
   private(set) var damagedFrames = 0
 
-  private enum Phase { case idle, lead, frame }
-  private var phase = Phase.idle
   private var history = [Double](repeating: 0, count: n)
   private var at = 0
-  private var count = 0
+  private var sample = 0
   private let rotation: [(re: Double, im: Double)]
-  private var bins = [(re: 0.0, im: 0.0), (re: 0.0, im: 0.0)]  // space, mark
-  private var threshold = minAmplitude * margin * Double(n) / 2
-  private var run = 0
-  private var start = 0
-  /// Mark minus space for each window while a frame comes in; index i is the window that ends
-  /// at sample `start - slack + i`.
-  private var diff = [Double]()
-  /// The same for the latest samples, so the start of a frame, which lies before the moment it
-  /// is recognised, is still at hand.
-  private var recent = [Double](repeating: 0, count: n / 2 + slack + 1)
-  private var recentAt = 0
+  private var bins: [(re: Double, im: Double)]
+  /// For every hop: each pitch's amplitude, their sum, and the strongest pitch.
+  private var amplitudes: [[Float]]
+  private var sums = [Float](repeating: 1, count: kept)
+  private var strongest = [Int](repeating: 0, count: kept)
+  private var hops = 0
+  private var skipUntil = 0
+  private var threshold = minAmplitude * margin
   private var blockSamples = [Double]()
-  private var lastEvent: (MicMessage.Kind, Int, MicMessage.Control?)?
+  private var events = [Int]()
 
   init() {
-    rotation = [MicData.spaceHz, MicData.markHz].map {
-      let k = Double(Int($0) * Self.n / MicData.rate)
-      let angle = 2 * Double.pi * k / Double(Self.n)
+    rotation = MicData.pitches.map {
+      let angle = 2 * Double.pi * (Double(Self.n) * $0 / Double(MicData.rate)) / Double(Self.n)
       return (cos(angle), sin(angle))
     }
+    bins = Array(repeating: (0, 0), count: MicData.pitches.count)
+    amplitudes = Array(repeating: [Float](repeating: 0, count: Self.kept), count: MicData.pitches.count)
     blockSamples.reserveCapacity(Self.block)
   }
 
@@ -167,8 +188,8 @@ struct MicDataReceiver {
   /// always count.
   mutating func process(_ samples: [Int16]) -> [MicMessage] {
     var messages = [MicMessage]()
-    for sample in samples {
-      let x = Double(sample)
+    for value in samples {
+      let x = Double(value)
       if let message = step(x) { messages.append(message) }
       blockSamples.append(x)
       if blockSamples.count == Self.block {
@@ -178,96 +199,96 @@ struct MicDataReceiver {
     }
     return messages.filter { message in
       guard message.kind != .state else { return true }
-      let event = (message.kind, message.number, message.control)
-      if let last = lastEvent, last == event { return false }
-      lastEvent = event
+      if events.contains(message.number) { return false }
+      events.append(message.number)
+      if events.count > Self.rememberedEvents { events.removeFirst() }
       return true
     }
   }
 
+  /// Moves the 2 ms window on by one sample, and every `hop` samples looks for a frame that
+  /// has just ended.
   private mutating func step(_ x: Double) -> MicMessage? {
     let old = history[at]
     history[at] = x
     at = (at + 1) % Self.n
-    for i in 0..<2 {
+    for i in bins.indices {
       let re = bins[i].re + x - old
       let im = bins[i].im
       bins[i] = (re * rotation[i].re - im * rotation[i].im, re * rotation[i].im + im * rotation[i].re)
     }
-    let space = (bins[0].re * bins[0].re + bins[0].im * bins[0].im).squareRoot()
-    let mark = (bins[1].re * bins[1].re + bins[1].im * bins[1].im).squareRoot()
-    recent[recentAt] = mark - space
-    recentAt = (recentAt + 1) % recent.count
-    let sampleIndex = count
-    count += 1
-    switch phase {
-    case .idle:
-      run = mark > threshold && mark > 2 * space ? run + 1 : 0
-      if run >= Self.n {
-        phase = .lead
-        run = 0
-      }
-    case .lead:
-      run += 1
-      if space > threshold && space > mark {
-        // Half of the first sync bit, a 0, is in the window: it started n/2 samples ago.
-        start = sampleIndex - Self.n / 2
-        diff = (0..<recent.count).map { recent[(recentAt + $0) % recent.count] }
-        phase = .frame
-      } else if mark < threshold || run > Self.n * (MicData.leadBits + 4) {
-        phase = .idle
-        run = 0
-      }
-    case .frame:
-      diff.append(mark - space)
-      if sampleIndex >= start + Self.afterLead * Self.n + Self.slack {
-        phase = .idle
-        run = 0
-        return finish()
-      }
+    sample += 1
+    guard sample % Self.hop == 0 else { return nil }
+    let slot = hops % Self.kept
+    var sum: Float = 1
+    var top = 0
+    for i in bins.indices {
+      let amplitude = Float((bins[i].re * bins[i].re + bins[i].im * bins[i].im).squareRoot() * 2 / Double(Self.n))
+      amplitudes[i][slot] = amplitude
+      sum += amplitude
+      if amplitude > amplitudes[top][slot] { top = i }
     }
-    return nil
-  }
-
-  /// Mark minus space for the window that covers `bit` fully, with the timing moved by `offset`.
-  private func value(_ offset: Int, _ bit: Int) -> Double {
-    let i = Self.slack + offset + Self.n * (bit + 1) - 1
-    return diff.indices.contains(i) ? diff[i] : 0
-  }
-
-  private mutating func finish() -> MicMessage? {
-    // Fine timing: the offset at which the sync word reads most clearly.
-    let offset = (-Self.slack...Self.slack).max { a, b in
-      correlation(a) < correlation(b)
-    }!
-    let sync = MicData.sync.indices.map { value(offset, $0) > 0 ? UInt8(1) : 0 }
-    guard zip(sync, MicData.sync).filter({ $0 != $1 }).count <= 2 else { return nil }
-    let bits = (0..<MicData.payloadBits).map {
-      value(offset, MicData.sync.count + $0) > 0 ? UInt8(1) : 0
-    }
-    let (bytes, _, intact) = MicData.decodePayload(bits)
+    sums[slot] = sum
+    strongest[slot] = top
+    hops += 1
+    // The sync ends here if a frame ends now, with half a step to spare for the fine timing.
+    let end = hops - 1 - MicData.payloadSteps * Self.perStep - Self.perStep / 2
+    // The fine timing below reaches half a step before the first sync step.
+    let oldest = end - Self.perStep / 2 - Self.perStep * (MicData.syncSteps.count - 1)
+    guard end >= skipUntil, oldest >= max(0, hops - Self.kept),
+      matches(end) >= Self.syncMatches, level(end) > Float(threshold)
+    else { return nil }
+    // Fine timing: where the sync steps stand out most clearly, within half a step.
+    let around = (end - Self.perStep / 2)...(end + Self.perStep / 2)
+    let best = around.max { score($0) < score($1) }!
+    guard best == end else { return nil }
+    skipUntil = end + Self.perStep / 2 + 1
+    let payload = (1...MicData.payloadSteps).map { strongest[(end + $0 * Self.perStep) % Self.kept] }
+    let (bytes, _, intact) = MicData.decodeSteps(payload)
     guard intact else {
-      damagedFrames += 1
+      if matches(end) == MicData.syncSteps.count { damagedFrames += 1 }
       return nil
     }
     intactFrames += 1
+    skipUntil = end + (MicData.payloadSteps + MicData.syncSteps.count) * Self.perStep - Self.perStep
     return MicMessage(bytes)
   }
 
-  private func correlation(_ offset: Int) -> Double {
-    Self.syncSigns.enumerated().reduce(0) { $0 + $1.element * value(offset, $1.offset) }
+  /// The hop whose window covers sync step `j` exactly, for a sync that ends at `end`.
+  private func syncHop(_ end: Int, _ j: Int) -> Int {
+    (end - (MicData.syncSteps.count - 1 - j) * Self.perStep) % Self.kept
+  }
+
+  private func matches(_ end: Int) -> Int {
+    MicData.syncSteps.enumerated().filter { strongest[syncHop(end, $0.offset)] == $0.element }.count
+  }
+
+  private func level(_ end: Int) -> Float {
+    MicData.syncSteps.enumerated().reduce(0) { $0 + amplitudes[$1.element][syncHop(end, $1.offset)] }
+      / Float(MicData.syncSteps.count)
+  }
+
+  /// How much of each sync step's sound is at its pitch.
+  private func score(_ end: Int) -> Float {
+    MicData.syncSteps.enumerated().reduce(0) {
+      let slot = syncHop(end, $1.offset)
+      return $0 + amplitudes[$1.element][slot] / sums[slot]
+    }
   }
 
   private mutating func measure(_ block: [Double]) {
-    let noise = Self.noiseHz.map { Self.amplitude(block, $0) }.max()!
-    let pilotLevel = Self.amplitude(block, MicData.pilotHz)
+    let noise = Self.noiseHz.map { Self.amplitude(block, $0) }.reduce(0, +) / Double(Self.noiseHz.count)
+    let levels = MicData.pilotPitches.map { Self.amplitude(block, $0) }
+    let index = levels.indices.max { levels[$0] < levels[$1] }!
+    let pilotLevel = levels[index]
     let clearsNoise = pilotLevel > max(noise, Self.minAmplitude) * Self.pilotMargin
     if clearsNoise {
       usualPilot = usualPilot == 0 ? pilotLevel : usualPilot + (pilotLevel - usualPilot) * Self.pilotLearning
     }
     pilot = clearsNoise && pilotLevel >= usualPilot * Self.pilotFloor
-    let windowNoise = (Double(Self.block) / Double(Self.n)).squareRoot()
-    threshold = max(noise * windowNoise, Self.minAmplitude) * Self.margin * Double(Self.n) / 2
+    let steps = MicData.pilotPitches.count - 1
+    position = pilot ? (index * 255 + steps / 2) / steps : 0
+    threshold = max(noise, Self.minAmplitude) * Self.margin
   }
 
   /// The amplitude of the sine at `frequency` in `block` (Goertzel).

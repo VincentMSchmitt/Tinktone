@@ -10,6 +10,8 @@ struct DataFixture {
   let samples: [Int16]
   let held: ClosedRange<Double>
   let sent: [[UInt8]]
+  /// When the pilot started each pitch, in seconds; 0 when it stopped.
+  let pilot: [(at: Double, pitch: Int)]
 
   init() throws {
     let wav = try #require(
@@ -30,6 +32,8 @@ struct DataFixture {
     held = range[0]...range[1]
     let messages = try #require(object["messages"] as? [[String: Any]])
     sent = try messages.map { try #require(bytes(hex: $0["message"] as? String ?? "")) }
+    let changes = try #require(object["pilot"] as? [[Double]])
+    pilot = changes.map { ($0[0], Int($0[1])) }
   }
 }
 
@@ -99,15 +103,54 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(receiver.intactFrames == fixture.sent.count)
     #expect(receiver.damagedFrames == 0)
 
+    // Each event goes out twice, and a newer event may go out between an event and its copy.
     var expected = [MicMessage]()
+    var events = [Int]()
     for bytes in fixture.sent {
       let message = try #require(MicMessage(bytes))
-      if message.kind != .state, let last = expected.last, last == message { continue }
+      if message.kind != .state {
+        if events.contains(message.number) { continue }
+        events.append(message.number)
+      }
       expected.append(message)
     }
+    #expect(fixture.sent.count > expected.count)
     #expect(heard == expected)
     let executes = heard.filter { $0.kind == .press && $0.control == .execute }
     #expect(executes.map { [$0.mode, $0.slot] } == [[1, 2]])
+  }
+
+  /// A copy that arrives after a newer event is still a copy: Execute must not fire twice.
+  @Test func aLateCopyOfAnEventIsLeftOut() throws {
+    let fixture = try DataFixture()
+    var receiver = MicDataReceiver()
+    let heard = receiver.process(fixture.samples)
+    let events = heard.filter { $0.kind != .state }.map(\.number)
+    #expect(events.count == Set(events).count)
+  }
+
+  /// The pilot's pitch says how far the handle is squeezed, read every 20 ms.
+  @Test func handlePositionFollowsThePilotPitch() throws {
+    let fixture = try DataFixture()
+    var receiver = MicDataReceiver()
+    let block = 960
+    var checked = 0
+    var wrong = [String]()
+    for start in stride(from: 0, to: fixture.samples.count - block, by: block) {
+      _ = receiver.process(Array(fixture.samples[start..<start + block]))
+      // Only blocks that lie wholly within one pitch tell what the reading should be.
+      let from = Double(start) / 48000, to = Double(start + block) / 48000
+      guard let current = fixture.pilot.last(where: { $0.at <= from }), current.pitch != 0,
+        !fixture.pilot.contains(where: { $0.at > from && $0.at < to })
+      else { continue }
+      let expected = ((current.pitch - 18000) / 50 * 255 + 15) / 30
+      checked += 1
+      if receiver.position != expected {
+        wrong.append(String(format: "%.2f s: %d, not %d", from, receiver.position, expected))
+      }
+    }
+    #expect(checked > 100)
+    #expect(wrong.isEmpty)
   }
 
   @Test func pilotFollowsTheHandle() throws {
@@ -158,15 +201,28 @@ func bytes(hex: String) -> [UInt8]? {
 }
 
 @Suite struct PilotTests {
-  /// 20 ms blocks at 48 kHz: the pilot at `pilot`, and tones at 13 and 14 kHz, where the noise
-  /// is measured, at `noise`.
-  func blocks(_ count: Int, pilot: Double, noise: Double = 0) -> [Int16] {
+  /// 20 ms blocks at 48 kHz: the pilot at `pilot` and `pitch`, and tones at 17.25 and
+  /// 17.5 kHz, where the noise is measured, at `noise`.
+  func blocks(_ count: Int, pilot: Double, pitch: Double = 18000, noise: Double = 0) -> [Int16] {
     (0..<(960 * count)).map { i in
       let t = Double(i) / 48000
       return Int16(
-        pilot * sin(2 * .pi * 18000 * t) + noise * sin(2 * .pi * 13000 * t)
-          + noise * sin(2 * .pi * 14000 * t))
+        pilot * sin(2 * .pi * pitch * t) + noise * sin(2 * .pi * 17250 * t)
+          + noise * sin(2 * .pi * 17500 * t))
     }
+  }
+
+  @Test func thePilotPitchSaysHowFarTheHandleIsSqueezed() {
+    var receiver = MicDataReceiver()
+    _ = receiver.process(blocks(2, pilot: 1400, pitch: 18000))
+    #expect(receiver.position == 0)
+    _ = receiver.process(blocks(2, pilot: 1400, pitch: 18750))
+    #expect(receiver.position == 128)
+    _ = receiver.process(blocks(2, pilot: 1400, pitch: 19500))
+    #expect(receiver.position == 255)
+    _ = receiver.process(blocks(10, pilot: 0))
+    #expect(!receiver.pilot)
+    #expect(receiver.position == 0)
   }
 
   @Test func aShortBlipFarBelowTheUsualPilotDoesntCount() {

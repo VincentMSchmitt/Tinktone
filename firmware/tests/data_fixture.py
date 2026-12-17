@@ -4,11 +4,12 @@ a few presses, as the Mac would hear it.
     python3 firmware/tests/data_fixture.py
 
 writes Tests/TinktoneTests/Fixtures/mic-data.wav (48 kHz, 16-bit, one channel) and
-mic-data.json, which lists every message sent and when the pilot plays. The messages come from
-mic.py and the frames from protocol.py, so the Swift decoder is checked against the same code
-the mic runs. Added to the signal, as the robust-link spike measured or assumed: the data 10 dB
-weaker than sent, the adapter's noise, loud speech through the mic's voice filter while the
-handle is held, 8 interference bursts a second, and the mic's clock 0.02 % slow.
+mic-data.json, which lists every message sent, when the handle is held, and when the pilot
+starts each pitch while the handle is squeezed and eased off. The messages and the pilot come
+from mic.py and the frames from protocol.py, so the Swift decoder is checked against the same
+code the mic runs. Added to the signal, as the robust-link spike measured or assumed: the data
+10 dB weaker than sent, the adapter's noise, loud speech through the mic's voice filter while
+the handle is held, 8 interference bursts a second, and the mic's clock 0.02 % slow.
 """
 
 import json
@@ -25,9 +26,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 import mic  # noqa: E402
 import protocol  # noqa: E402
 
-RATE = 48000
-SAMPLES_PER_BIT = 96
-SPACE_HZ, MARK_HZ, PILOT_HZ = 15000, 16000, 18000
+RATE = protocol.RATE
+STEP = protocol.SAMPLES_PER_STEP
 DATA_LEVEL = 1800
 PILOT_LEVEL = 1400
 STRETCH = 1.0002
@@ -66,6 +66,21 @@ def script():
     ]
 
 
+REST, FULL = 31900, 29380  # the handle position sensor released and fully squeezed
+
+
+def handle(seconds):
+    """The handle position sensor's reading: squeezed fully from 0.8 to 1.2 s, eased back to
+    halfway from 2.0 to 2.3 s, and back at rest by 5.0 s."""
+    def between(a, b, t0, t1):
+        return a + (b - a) * min(1.0, max(0.0, (seconds - t0) / (t1 - t0)))
+    if seconds < 2.0:
+        return int(between(REST, FULL, 0.8, 1.2))
+    if seconds < 4.6:
+        return int(between(FULL, (REST + FULL) // 2, 2.0, 2.3))
+    return int(between((REST + FULL) // 2, REST, 4.6, 5.0))
+
+
 def main():
     random.seed(8)
     seconds = 7.5
@@ -75,12 +90,15 @@ def main():
     state = mic.Mic()
     actions = script()
     sent = []
+    pilot = []  # (seconds, pitch) whenever the pilot starts, changes pitch or stops
     held_from = held_to = None
     at = 0  # where the next frame may start, in samples
-    marks = [DATA_LEVEL * math.sin(2 * math.pi * MARK_HZ * i / RATE) for i in range(SAMPLES_PER_BIT)]
-    spaces = [DATA_LEVEL * math.sin(2 * math.pi * SPACE_HZ * i / RATE) for i in range(SAMPLES_PER_BIT)]
+    steps = [[DATA_LEVEL * math.sin(2 * math.pi * f * i / RATE) for i in range(STEP)]
+             for f in protocol.PITCHES]
+    frame = protocol.FRAME_STEPS * STEP
+    pitch, phase = None, 0.0
     clock = 0
-    while clock < total - protocol.FRAME_BITS * SAMPLES_PER_BIT * 2:
+    while clock < total - frame * 2:
         while actions and actions[0][0] * RATE <= clock:
             _, action = actions.pop(0)
             if action == "hold":
@@ -92,19 +110,26 @@ def main():
             elif action != "start":
                 kind, control = action
                 (state.press if kind == "press" else state.release)(control)
+        # The firmware's loop: a reading every 2 ms, then the pilot, then the next frame.
+        state.set_position(handle(clock / RATE), clock * 1000 // RATE)
+        if state.pilot_pitch != pitch:
+            pitch, phase = state.pilot_pitch, 0.0  # a new looped sound starts from its beginning
+            pilot.append([round(clock / RATE, 4), pitch or 0])
+        for i in range(clock, clock + STEP):
+            if pitch:
+                signal[i] += PILOT_LEVEL * math.sin(phase)
+                phase += 2 * math.pi * pitch / RATE
         if clock >= at:
             message = state.next_message()
             if message is not None:
-                for k, bit in enumerate(protocol.frame_bits(message)):
-                    for j, v in enumerate(marks if bit else spaces):
-                        signal[clock + int((k * SAMPLES_PER_BIT + j) * STRETCH)] += v
+                for k, step in enumerate(protocol.frame_steps(message)):
+                    for j, v in enumerate(steps[step]):
+                        signal[clock + int((k * STEP + j) * STRETCH)] += v
                 sent.append({"at": round(clock / RATE, 4), "message": message.hex()})
                 # The firmware's loop notices the frame ended within a few milliseconds.
-                at = clock + int(protocol.FRAME_BITS * SAMPLES_PER_BIT * STRETCH) + 150
-        clock += 96
+                at = clock + int(frame * STRETCH) + 150
+        clock += STEP
 
-    for i in range(held_from, held_to):
-        signal[i] += PILOT_LEVEL * math.sin(2 * math.pi * PILOT_HZ * i / RATE)
     speech_from, speech_to = held_from + RATE // 4, held_to - RATE // 4
     speech = lowpass([random.uniform(-25000, 25000) for _ in range(speech_from, speech_to)], 7000, 4)
     for i, v in enumerate(speech):
@@ -124,6 +149,7 @@ def main():
         json.dump({
             "held": [round(held_from / RATE, 4), round(held_to / RATE, 4)],
             "messages": sent,
+            "pilot": pilot,
         }, out, indent=2)
         out.write("\n")
     print("%d messages, handle held %.2f-%.2f s" % (len(sent), held_from / RATE, held_to / RATE))
