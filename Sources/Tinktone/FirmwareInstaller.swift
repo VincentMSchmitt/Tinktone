@@ -91,8 +91,8 @@ struct FirmwarePlan {
   }
 
   /// The most free space the copy takes from the disk at any moment, on a disk that gives files
-  /// whole `cluster`-byte clusters. While a file is copied the disk holds the more of the old and
-  /// the new file, and the "._" file.
+  /// whole `cluster`-byte clusters. While a file is copied the disk holds the larger of the old
+  /// and the new file, and the "._" file.
   func spaceNeeded(cluster: Int) -> Int {
     func onDisk(_ bytes: Int) -> Int { (bytes + cluster - 1) / cluster * cluster }
     var used = 0
@@ -346,7 +346,8 @@ final class FirmwareUpdate {
         let before = disk.read(paths)
         // A copy that runs out of space can leave the mic disk with files that are neither
         // the old nor the new ones (#28), so nothing starts unless all of it fits.
-        let missing = space(disk).map { FirmwarePlan(firmware: target, disk: before).missing(in: $0) }
+        let plan = FirmwarePlan(firmware: target, disk: before)
+        let missing = space(disk).map { plan.missing(in: $0) }
         if let missing, missing > 0 {
           outcome = .failure(
             Failure(
