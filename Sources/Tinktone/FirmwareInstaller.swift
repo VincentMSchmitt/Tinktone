@@ -125,14 +125,13 @@ struct MicDisk {
 
   /// The mounted volume named TINKTONE whose boot_out.txt names the EP-2350.
   static func find(in volumes: [URL]) -> MicDisk? {
-    for volume in volumes where volume.lastPathComponent == name {
-      let bootOut = (try? Data(contentsOf: volume.appendingPathComponent("boot_out.txt")))
-        .map { String(decoding: $0, as: UTF8.self) }
-      if bootOut?.split(whereSeparator: \.isNewline).contains(where: { $0 == board }) == true {
-        return MicDisk(root: volume)
-      }
-    }
-    return nil
+    volumes.first { $0.lastPathComponent == name && namesMic($0) }.map(MicDisk.init)
+  }
+  /// Whether the volume's boot_out.txt, which CircuitPython writes, names the EP-2350.
+  static func namesMic(_ volume: URL) -> Bool {
+    let bootOut = (try? Data(contentsOf: volume.appendingPathComponent("boot_out.txt")))
+      .map { String(decoding: $0, as: UTF8.self) }
+    return bootOut?.split(whereSeparator: \.isNewline).contains { $0 == board } == true
   }
   static func mounted() -> MicDisk? {
     find(
