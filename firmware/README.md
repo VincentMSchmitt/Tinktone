@@ -23,6 +23,7 @@ when the messages or the settings requests change.
 | `mic.py` | Mode, slot, LEDs, voice level, when to sleep and which message goes next, without the hardware. |
 | `settings.py` | The settings requests and how the settings are saved, without the hardware. |
 | `protocol.py` | The message and frame format, and the versions. |
+| `lib/` | Adafruit's NAU88L21 1.0.1 and Register 1.13.0 libraries, which `code.py` needs, with their MIT licences. |
 | `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
 
 ## Put it on the mic
@@ -34,25 +35,38 @@ Flashing erases the mic disk and the files on it.
    restores the mic.
 2. Download CircuitPython 11.0.0 for the EP-2350 from
    <https://circuitpython.org/board/teenage_engineering_ep2350/>.
-3. Download `adafruit_nau88l21.py` from
-   <https://github.com/adafruit/Adafruit_CircuitPython_NAU88L21> and the `adafruit_register`
-   folder from <https://github.com/adafruit/Adafruit_CircuitPython_Register>.
-4. Remove the lower lid and connect the mic to the Mac over USB-C.
-5. Fully squeeze the handle and double-click the small button above the USB port. A drive named
+3. Remove the lower lid and connect the mic to the Mac over USB-C.
+4. Fully squeeze the handle and double-click the small button above the USB port. A drive named
    FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` should name an RP2350.
-6. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
+5. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
    CIRCUITPY.
-7. Copy `boot.py`, `code.py`, `mic.py`, `settings.py` and `protocol.py` to the root of
-   CIRCUITPY, and `adafruit_nau88l21.py` and `adafruit_register/` into a folder `lib`. The mic
-   starts the code on its own.
-8. Switch the mic off and on, so `boot.py` runs: in the serial console
+6. Copy `boot.py`, `code.py`, `mic.py`, `settings.py`, `protocol.py` and the `lib` folder to
+   the root of CIRCUITPY, with `cp -X` so that macOS adds no `._` files. The mic starts the
+   code on its own.
+7. Switch the mic off and on, so `boot.py` runs: in the serial console
    (`screen /dev/cu.usbmodem*`), press Ctrl-C, then enter
    `import microcontroller; microcontroller.reset()`. The mic switches off. Fully squeeze the
    handle to switch it on. The disk comes back as TINKTONE, and Settings → Mic shows the
    firmware version.
 
-To update the firmware later, copy the changed files to TINKTONE; the mic restarts the code on
-its own. A changed `boot.py` takes effect only at the next power-on.
+## Update it
+
+With the mic's USB cable plugged in, Settings → Mic shows **Update to** the firmware version
+Tinktone carries when the mic's is older. Click it:
+
+1. The first time, macOS asks whether Tinktone may access files on a removable volume. Allow it.
+2. Tinktone backs up the firmware's files on the mic disk to
+   `~/Library/Application Support/Tinktone/Mic backup/`, keeping the last 5, and copies the
+   files that changed. The mic restarts the code, and Settings → Mic shows the new version.
+3. When `boot.py` changed, the mic runs a band of light through its mode LEDs from the top,
+   then its slot LEDs, and switches off. Fully squeeze the handle to switch it on with the new
+   firmware.
+
+If the copy fails or the new firmware doesn't start, Tinktone puts the old files back and says
+why.
+
+Copying the changed files to TINKTONE by hand with `cp -X` still works: the mic restarts the
+code on its own, and a changed `boot.py` takes effect only at the next power-on.
 
 The serial console, the USB port named Tinktone Console (`screen /dev/cu.usbmodem1101`, the
 number depends on the USB socket), prints the firmware version, the protocol version, the sleep
@@ -61,6 +75,6 @@ up.
 
 ## Restore the stock firmware
 
-Repeat steps 4–5, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
+Repeat steps 3–4, drag Teenage Engineering's `.uf2` onto the boot drive and wait for the
 restart. This hasn't been tried with this mic yet, and Tinktone doesn't work with the stock
 firmware.

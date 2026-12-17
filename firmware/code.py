@@ -10,6 +10,8 @@
 # connected over USB. Fully squeezing the handle switches it on again.
 # Over USB, Tinktone reads and changes the settings on the settings port that boot.py opens
 # (settings.py); the mic keeps them in the chip's non-volatile memory.
+# While Tinktone copies new firmware onto the mic disk, the mic pauses CircuitPython's reload,
+# then reloads, or, for a new boot.py, runs a band of light through its LEDs and resets.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
 # boot.py, protocol.py, mic.py and settings.py next to this file, and lib/adafruit_nau88l21.py and
@@ -29,6 +31,7 @@ import board
 import digitalio
 import keypad
 import microcontroller
+import pwmio
 import supervisor
 import synthio
 import usb_cdc
@@ -37,6 +40,9 @@ import adafruit_nau88l21
 import mic as mic_state
 import protocol
 import settings as mic_settings
+
+# A pause never outlives a restart of code.py (settings.Pause).
+supervisor.runtime.autoreload = True
 
 RATE = protocol.RATE
 # Levels and filter as measured on the branch spike/high-band-data (robust-link).
@@ -196,9 +202,8 @@ def send(message):
     which = 1 - which
 
 
-def switch_off(state):
-    """Says that the mic is going to sleep, then lets go of the power. Fully squeezing the handle
-    switches the mic on again, and code.py starts from the top."""
+def say_sleep(state):
+    """Tells Tinktone, over the line-out, that the mic is going to sleep."""
     state.sleep()
     message = state.next_message()
     while message is not None:
@@ -210,6 +215,12 @@ def switch_off(state):
         time.sleep(LOOP_SLEEP)
     # The mixer and the codec still hold the end of the last frame.
     time.sleep(0.2)
+
+
+def switch_off(state):
+    """Says that the mic is going to sleep, then lets go of the power. Fully squeezing the handle
+    switches the mic on again, and code.py starts from the top."""
+    say_sleep(state)
     for led in red + white:
         led.value = False
     # CircuitPython holds POWER_HOLD high from the start without claiming the pin. Low lets go.
@@ -222,6 +233,60 @@ def switch_off(state):
     power.deinit()
     state.wake()
     show(state)
+
+
+# The top white LED shares its PWM channel with the top red one, so the sweep dims it in
+# software, switching it on for its share of every period of this many microseconds.
+SOFT_PWM_US = 5000
+
+
+def sweep():
+    """Runs a soft band of light through the mode LEDs from the top, then the slot LEDs from the
+    top (mic.sweep_levels)."""
+    for led in red + white:
+        led.deinit()
+    pins = (board.LED_RED1, board.LED_RED2, board.LED_RED3, board.LED_RED4,
+            None, board.LED_WHITE2, board.LED_WHITE3, board.LED_WHITE4)
+    leds = [None if pin is None else pwmio.PWMOut(pin, frequency=1000) for pin in pins]
+    top_white = digitalio.DigitalInOut(board.LED_WHITE1)
+    top_white.direction = digitalio.Direction.OUTPUT
+    start = now_ms()
+    shown_ms = -1
+    top_on_us = 0
+    while True:
+        elapsed = now_ms() - start
+        if elapsed > mic_state.SWEEP_MS:
+            break
+        # The other LEDs change every 10 ms; between, the loop only times the top white LED.
+        if elapsed - shown_ms >= 10:
+            shown_ms = elapsed
+            levels = mic_state.sweep_levels(elapsed)
+            for led, level in zip(leds, levels):
+                if led is not None:
+                    led.duty_cycle = mic_state.duty(level)
+            top_on_us = mic_state.duty(levels[4]) * SOFT_PWM_US // 65535
+        top_white.value = (time.monotonic_ns() // 1000) % SOFT_PWM_US < top_on_us
+    top_white.value = False
+
+
+def act(request, state):
+    """Does what Tinktone asked for while it copies firmware onto the mic disk."""
+    if request == "pause":
+        supervisor.runtime.autoreload = False
+        pause.start(now_ms())
+    elif request == "reload":
+        # Reload stays as it is across a reload: on, so that should the new code.py fail before
+        # it starts, the old files that Tinktone puts back still restart it.
+        supervisor.runtime.autoreload = True
+        port.flush()
+        supervisor.reload()
+    elif request == "switch off":
+        port.flush()
+        # A new boot.py runs only at power-on, and a reset switches this mic off: fully
+        # squeezing the handle switches it on again.
+        say_sleep(state)
+        sweep()
+        microcontroller.reset()
 
 
 # The chip's non-volatile memory: 4 KB on the EP-2350 (measured on spike/mic-settings). Saving
@@ -243,6 +308,7 @@ def reply(lines):
 which = 0
 state = mic_state.Mic()
 prefs = mic_settings.Settings(NVM[0:mic_settings.RECORD_BYTES])
+pause = mic_settings.Pause()
 state.sleep_after_ms = prefs.sleep_after_s * 1000
 state.set_knob(knob.value)
 # The handle first, so a handle held at power-on doesn't teach the wrong rest position.
@@ -287,6 +353,9 @@ while True:
     if port is not None and port.in_waiting:
         reply(prefs.feed(port.read(port.in_waiting)))
         state.sleep_after_ms = prefs.sleep_after_s * 1000
+        act(prefs.take_request(), state)
+    if pause.over(now_ms()):
+        supervisor.runtime.autoreload = True
     if prefs.unsaved and not state.held and not mixer.voice[DATA].playing:
         NVM[0:mic_settings.RECORD_BYTES] = prefs.record()
         reply(prefs.saved())

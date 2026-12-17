@@ -89,7 +89,7 @@ The firmware has two version numbers:
 - The **protocol version** says which messages and settings requests the firmware understands.
   It is a counter that rises only when they change, and goes in byte 1 of sleep and wake and in
   the answer to `hello` on the [settings port](mic-settings.md). 1 was the first firmware; 2
-  added the settings port.
+  added the settings port; 3 added the requests for firmware updates.
 - The **firmware version** says which firmware it is, in semantic versioning, such as 0.1.0. It
   goes only in the answer to `hello`.
 

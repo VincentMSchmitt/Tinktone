@@ -30,9 +30,12 @@ it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
 
 | Request | Answer |
 |---|---|
-| `hello` | `ok tinktone 0.1.0 protocol=2`: the firmware version and the protocol version |
+| `hello` | `ok tinktone 0.2.1 protocol=3`: the firmware version and the protocol version |
 | `get` | `ok sleep_after_s=300`: the sleep time in seconds |
 | `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
+| `pause` | `ok paused`: CircuitPython doesn't restart the code when files change on the mic disk, for a minute or until `reload` |
+| `reload` | `ok reloading`, then the mic restarts its code; ask `hello` until it answers |
+| `switch off` | `ok switching off`, then the mic says it goes to sleep, runs a band of light through its mode LEDs from the top, then its slot LEDs, and resets, which switches it off |
 
 The sleep time is how long the mic stays on unused on batteries before it switches off. It is a
 whole number of seconds from 60 to 3600, 300 unless set. A new sleep time applies at once.
@@ -46,6 +49,16 @@ Errors:
 | `error out of range` | the value is outside 60–3600 |
 | `error too long` | the line is longer than 64 bytes |
 | `error not text` | the line has bytes that aren't printable ASCII |
+
+## Firmware updates
+
+Settings → Mic updates the firmware ([firmware/README.md](../firmware/README.md#update-it)).
+Tinktone sends `pause` and waits up to 3 seconds for `ok paused`, copies the changed files onto
+the mic disk, then sends `reload` and asks `hello` once a second until the mic answers with the
+new firmware version. When `boot.py` changed, Tinktone ejects the mic disk and sends
+`switch off` instead of `reload`: the new `boot.py` runs at the next power-on. A mic before
+protocol 3 knows none of these requests; Tinktone copies the files without pausing, and the mic
+restarts its code by itself.
 
 ## Saving
 
@@ -69,4 +82,5 @@ A blank, damaged or unknown record means the defaults. A new layout gets a new l
 
 [The mic's data protocol](mic-data-protocol.md#versions) explains the firmware version and the
 protocol version. A mic whose protocol version is below 2 has no settings port: Settings → Mic
-then asks for a firmware update instead of the USB cable.
+then asks for a firmware update instead of the USB cable. `pause`, `reload` and `switch off`
+came with protocol 3.

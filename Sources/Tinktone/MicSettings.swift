@@ -10,6 +10,8 @@ enum MicReply: Equatable {
   case sleepAfter(Int)
   /// The mic refused a request, and why.
   case error(String)
+  /// The answers to the requests of a firmware update (FirmwareUpdate).
+  case paused, reloading, switchingOff
 
   /// Nil for a line that isn't one of the replies above.
   init?(_ line: String) {
@@ -19,6 +21,12 @@ enum MicReply: Equatable {
       return
     }
     guard words.first == "ok" else { return nil }
+    switch words.dropFirst().joined(separator: " ") {
+    case "paused": self = .paused; return
+    case "reloading": self = .reloading; return
+    case "switching off": self = .switchingOff; return
+    default: break
+    }
     if words.count == 4, words[1] == "tinktone", words[3].hasPrefix("protocol="),
       let version = Int(words[3].dropFirst("protocol=".count))
     {
