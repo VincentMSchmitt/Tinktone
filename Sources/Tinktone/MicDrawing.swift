@@ -19,6 +19,8 @@ struct MicDrawing: View {
   var title = ""
   /// How brightly the handle glows, 0 to 1.
   var glow = 0.0
+  /// Whether the drawing follows the mic as it reports itself, many times a second.
+  var live = false
   var onMode: (() -> Void)?
   var onSlot: (() -> Void)?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,8 +31,19 @@ struct MicDrawing: View {
   static func modeLEDs(_ mode: Int) -> [Bool] { (0..<4).map { $0 < mode } }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
+  /// How long the handle and the buttons take to show a change. Live, the pilot's pitch is read
+  /// every 20 ms, so a change is reached within two readings; otherwise it eases.
+  static func motionSeconds(live: Bool, reduceMotion: Bool) -> Double {
+    live ? 0.04 : reduceMotion ? 0.2 : 0.3
+  }
   private var spring: Animation {
-    reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.45)
+    live
+      ? .linear(duration: Self.motionSeconds(live: true, reduceMotion: reduceMotion))
+      : reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.45)
+  }
+  private var handleMotion: Animation {
+    let seconds = Self.motionSeconds(live: live, reduceMotion: reduceMotion)
+    return live ? .linear(duration: seconds) : .easeInOut(duration: seconds)
   }
 
   private func hardwareLabel(_ label: String, _ color: Color, _ part: Part) -> some View {
@@ -72,7 +85,7 @@ struct MicDrawing: View {
         .brightness(0.12 * glow)
         .shadow(color: orange.opacity(0.9 * glow), radius: 14 * glow)
         .rotationEffect(.degrees(-17 * (1 - squeeze))).offset(x: 14 + 19 * squeeze, y: 24)
-        .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.3), value: squeeze)
+        .animation(handleMotion, value: squeeze)
         .accessibilityHidden(true)
       VStack(spacing: 0) {
         Canvas { context, size in
@@ -149,6 +162,6 @@ extension MicDrawing {
       mode: message.mode, slot: message.slot - 1, lit: Set(message.down.compactMap { parts[$0] }),
       held: held, squeeze: held ? Double(position) / 255 : 0,
       title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
-        + ", slot " + String(message.slot))
+        + ", slot " + String(message.slot), live: true)
   }
 }

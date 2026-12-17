@@ -36,6 +36,19 @@ import Testing
     #expect(MicDrawing(live: squeezed, held: true, position: 255).title == "Mode off, slot 1")
   }
 
+  /// The pilot's pitch is read every 20 ms. The live drawing reaches each reading within two
+  /// readings, so it keeps up with the handle instead of easing behind it.
+  @Test func theLiveDrawingKeepsUpWithThePilot() throws {
+    let message = try #require(MicMessage([0x00, 0, 0x01, 0x08, 0, 0]))
+    let live = MicDrawing(live: message, held: true, position: 128)
+    #expect(live.live)
+    #expect(MicDrawing.motionSeconds(live: true, reduceMotion: false) <= 0.04)
+    #expect(MicDrawing.motionSeconds(live: true, reduceMotion: true) <= 0.04)
+    // The setup guide's drawing only toggles the handle, and eases it.
+    #expect(!MicDrawing().live)
+    #expect(MicDrawing.motionSeconds(live: false, reduceMotion: false) == 0.3)
+  }
+
   /// The pilot says where the handle is every 20 ms; a message says where it was when sent.
   @Test func theHandleIsDrawnWhereThePilotSaysNotTheMessage() throws {
     let older = try #require(MicMessage([0x00, 0, 0x01, 0x08, 255, 0]))
