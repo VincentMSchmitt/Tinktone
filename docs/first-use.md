@@ -21,9 +21,13 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
    install its speech assets in macOS and refresh the list. You can change
    the language later in Settings → Audio.
 6. Allow Accessibility, so Tinktone can type and send keys.
-7. Try it: squeeze the handle, speak and let go. The dictation appears in
+7. Allow notifications, so Tinktone can tell you when a firmware update for
+   the mic is ready. Continue asks macOS, and the guide goes on whatever you
+   answer. Settings → General turns notifications off, and Settings →
+   Privacy shows whether macOS allows them.
+8. Try it: squeeze the handle, speak and let go. The dictation appears in
    the guide.
-8. Choose whether Tinktone starts at login, then click Finish.
+9. Choose whether Tinktone starts at login, then click Finish.
 
 Steps that need the mic at hand can be skipped. To run the guide again,
 open Settings → General and click Show Setup Guide.

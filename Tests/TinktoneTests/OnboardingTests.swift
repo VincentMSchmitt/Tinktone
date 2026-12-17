@@ -75,9 +75,28 @@ import Testing
       #expect(!setup.isComplete(step))
       #expect(step.skippable)
     }
-    for step in [SetupStep.welcome, .microphone, .language, .accessibility, .done] {
+    for step in [SetupStep.welcome, .microphone, .language, .accessibility, .notifications, .done] {
       #expect(!step.skippable)
     }
+  }
+
+  @Test func notificationStepAsksOnceThenGoesOn() {
+    let model = Controller(settings: [:])
+    let notifier = FakeNotifier()
+    model.notifier = notifier
+    let setup = Setup(model: model)
+    while setup.step != .notifications { setup.forward() }
+    #expect(setup.isComplete(.notifications))
+    setup.forward()
+    #expect(notifier.asked == 1)
+    #expect(setup.step == .notifications)
+    notifier.answer(.denied)
+    #expect(model.notifications == .denied)
+    #expect(setup.step == .trial)
+    setup.backward()
+    setup.forward()
+    #expect(notifier.asked == 1)
+    #expect(setup.step == .trial)
   }
 
   @Test func languageStepFollowsSpeechReadiness() {

@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The steps of the setup guide, in order.
 enum SetupStep: Int, CaseIterable {
-  case welcome, connect, microphone, level, buttons, language, accessibility, trial, done
+  case welcome, connect, microphone, level, buttons, language, accessibility, notifications, trial,
+    done
   /// Steps that need the mic at hand can be skipped.
   var skippable: Bool { [.connect, .level, .buttons, .trial].contains(self) }
 }
@@ -68,6 +69,7 @@ final class Setup: ObservableObject {
       model.$devices.map { _ in }.eraseToAnyPublisher(),
       model.$mic.map { _ in }.eraseToAnyPublisher(),
       model.$access.map { _ in }.eraseToAnyPublisher(),
+      model.$notifications.map { _ in }.eraseToAnyPublisher(),
       model.$speechLanguages.map { _ in }.eraseToAnyPublisher(),
       model.$micMessage.map { _ in }.eraseToAnyPublisher(),
       model.$login.map { _ in }.eraseToAnyPublisher(),
@@ -90,6 +92,8 @@ final class Setup: ObservableObject {
     case .buttons: return buttons.passed
     case .language: return model.speechReady
     case .accessibility: return model.access
+    // Either answer to the system prompt is fine: Continue asks it.
+    case .notifications: return true
     case .trial: return !transcript.isEmpty
     }
   }
@@ -98,6 +102,13 @@ final class Setup: ObservableObject {
       close()
       model.set("onboarding_done", true)
       return finished()
+    }
+    // Continue brings up the system prompt, and the guide goes on after any answer.
+    if step == .notifications && model.notifications == .notAsked {
+      return model.askNotifications { [weak self] in
+        guard let self, self.step == .notifications else { return }
+        self.go(next, back: false)
+      }
     }
     go(next, back: false)
   }
@@ -302,6 +313,7 @@ struct SetupView: View {
     case .buttons: return "Test the Buttons"
     case .language: return "Choose a Language"
     case .accessibility: return "Allow Accessibility"
+    case .notifications: return "Allow Notifications"
     case .trial: return "Try It"
     case .done: return "You’re All Set"
     }
@@ -321,6 +333,8 @@ struct SetupView: View {
     case .language: return "Choose a language installed on this Mac for speech recognition."
     case .accessibility:
       return "Tinktone needs Accessibility access to type your dictation and send keys."
+    case .notifications:
+      return "Tinktone tells you when a firmware update for the mic is ready."
     case .trial: return "Squeeze the handle, say something, and let go."
     case .done:
       return "Tinktone now runs in the menu bar."
@@ -385,6 +399,16 @@ struct SetupView: View {
           action: setup.allowAccessibility)
         Text("Turn on Tinktone in the list. This step finishes by itself.")
           .font(.callout).foregroundStyle(.secondary)
+      }
+    case .notifications:
+      switch model.notifications {
+      case .notAsked:
+        Text("Continue asks macOS to allow them. You can turn them off in Settings → General.")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      case .allowed:
+        StatusLine(done: true, text: "Notifications allowed")
+      case .denied:
+        StatusLine(done: false, text: "Notifications are off in System Settings")
       }
     case .trial:
       Group {

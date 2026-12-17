@@ -98,6 +98,30 @@ final class Controller: ObservableObject {
     micProtocol = version
     set("mic_protocol_version", version)
   }
+  /// Shows notifications; nil in tests and previews, where nothing is asked or shown.
+  var notifier: Notifying?
+  /// Whether macOS lets Tinktone show notifications, as last read.
+  @Published private(set) var notifications = NotificationPermission.notAsked
+  /// Settings → General → Show notifications.
+  var showNotifications: Bool { config["show_notifications"] as? Bool ?? true }
+  func refreshNotifications() {
+    notifier?.permission { [weak self] permission in
+      if self?.notifications != permission { self?.notifications = permission }
+    }
+  }
+  /// Brings up the system prompt the first time; later answers come from System Settings.
+  func askNotifications(then done: @escaping () -> Void = {}) {
+    guard let notifier else { return done() }
+    notifier.ask { [weak self] permission in
+      self?.notifications = permission
+      done()
+    }
+  }
+  /// Shows `notification` if it is switched on in Settings and allowed in macOS.
+  func notify(_ notification: TinktoneNotification) {
+    guard showNotifications, notifications == .allowed else { return }
+    notifier?.post(notification)
+  }
   /// Follows whether the handle is held and how far, from the pilot. A held handle means the mic
   /// is awake.
   func hearPilot(_ held: Bool, position: Int) {
@@ -321,6 +345,7 @@ final class Controller: ObservableObject {
     let was = mic
     mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     access = AXIsProcessTrusted()
+    refreshNotifications()
     let inputs = Capture.inputs
     devices = inputs.map { $0.localizedName }
     if was != mic || old.contains(device) != devices.contains(device) || connection == .starting {
