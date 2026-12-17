@@ -61,6 +61,40 @@ import Testing
     #expect(MicDrawing.slotLEDs(slot: 3) == [true, true, true, true])
   }
 
+  @Test func theMicIsAsleepFromItsSleepMessageUntilItShowsItIsAwake() {
+    let model = Controller(settings: ["enabled": false])
+    model.hear(micMessage(.wake))
+    #expect(!model.micAsleep)
+    model.hear(micMessage(.sleep, number: 1))
+    #expect(model.micAsleep)
+    // The mic repeats its state after the message, before it switches off.
+    model.hear(micMessage(.state, number: 1))
+    #expect(model.micAsleep)
+    model.hearPilot(false, position: 0)
+    #expect(model.micAsleep)
+    model.hear(micMessage(.wake, number: 1))
+    #expect(!model.micAsleep)
+
+    model.hear(micMessage(.sleep, number: 2))
+    model.hearPilot(true, position: 40)
+    #expect(!model.micAsleep)
+    #expect(model.handleHeld)
+
+    model.hear(micMessage(.sleep, number: 3))
+    model.hear(micMessage(.press, .mode, number: 4))
+    #expect(!model.micAsleep)
+  }
+
+  @Test func anAsleepMicIsDrawnDarkAndReleased() {
+    let message = micMessage(.press, .execute, mode: 2, slot: 3, held: true, position: 200)
+    let drawing = MicDrawing(live: message, held: true, position: 200, asleep: true)
+    #expect(drawing.asleep)
+    #expect(drawing.lit.isEmpty)
+    #expect(!drawing.held)
+    #expect(drawing.squeeze == 0)
+    #expect(!MicDrawing(live: message, held: true, position: 200).asleep)
+  }
+
   @Test func executeSelectsTheSlotItWasPressedIn() {
     let model = Controller(settings: ["enabled": false])
     model.show(micMessage(.press, .execute, mode: 3, slot: 2))

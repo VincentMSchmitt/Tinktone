@@ -54,9 +54,11 @@ class ModeAndSlotTests(unittest.TestCase):
 
 
 class MessageTests(unittest.TestCase):
-    def test_sends_its_state_after_starting(self):
-        kinds = [m["kind"] for m in drain(mic.Mic())]
-        self.assertEqual(kinds, [protocol.STATE] * mic.STATE_REPEATS)
+    def test_says_it_woke_up_after_starting_then_sends_its_state(self):
+        messages = drain(mic.Mic())
+        self.assertEqual([m["kind"] for m in messages],
+                         [protocol.WAKE] * mic.EVENT_COPIES + [protocol.STATE] * mic.STATE_REPEATS)
+        self.assertEqual(messages[0]["control"], protocol.VERSION)
 
     def test_says_nothing_while_nothing_changes(self):
         self.assertIsNone(settled().next_message())
@@ -282,6 +284,62 @@ class ReadingTests(unittest.TestCase):
         # The knob at 120 made the voice -21 dB with the old curve, too quiet to dictate.
         self.assertGreater(mic.voice_level(120), 10 ** (-7 / 20))
         self.assertLess(mic.voice_level(60), mic.voice_level(120))
+
+
+class SleepTests(unittest.TestCase):
+    def test_sleep_is_due_once_the_mic_went_unused_for_the_time(self):
+        state = settled()
+        self.assertFalse(state.sleep_due(1000))
+        self.assertFalse(state.sleep_due(1000 + mic.SLEEP_AFTER_MS - 1))
+        self.assertTrue(state.sleep_due(1000 + mic.SLEEP_AFTER_MS))
+
+    def test_every_use_starts_the_time_again(self):
+        uses = [
+            lambda s: (s.press(protocol.SLOT_BUTTON), s.release(protocol.SLOT_BUTTON)),
+            lambda s: s.set_knob(65535),
+            lambda s: s.used(),
+        ]
+        for use in uses:
+            state = settled()
+            state.sleep_due(0)
+            use(state)
+            self.assertFalse(state.sleep_due(mic.SLEEP_AFTER_MS))
+            self.assertFalse(state.sleep_due(2 * mic.SLEEP_AFTER_MS - 1))
+            self.assertTrue(state.sleep_due(2 * mic.SLEEP_AFTER_MS))
+
+    def test_a_wobbling_knob_is_no_use(self):
+        state = settled()
+        state.sleep_due(0)
+        state.set_knob(256)
+        self.assertTrue(state.sleep_due(mic.SLEEP_AFTER_MS))
+
+    def test_sleep_is_never_due_while_the_handle_is_held_or_a_button_is_down(self):
+        state = settled()
+        state.sleep_due(0)
+        state.set_handle(True)
+        self.assertFalse(state.sleep_due(3 * mic.SLEEP_AFTER_MS))
+        state.set_handle(False)
+        self.assertFalse(state.sleep_due(4 * mic.SLEEP_AFTER_MS - 1))
+        self.assertTrue(state.sleep_due(4 * mic.SLEEP_AFTER_MS))
+        state.press(protocol.EXECUTE_BUTTON)
+        self.assertFalse(state.sleep_due(9 * mic.SLEEP_AFTER_MS))
+
+    def test_going_to_sleep_goes_out_twice_with_the_version(self):
+        state = settled()
+        state.sleep()
+        messages = drain(state)
+        self.assertEqual([m["kind"] for m in messages[:mic.EVENT_COPIES]],
+                         [protocol.SLEEP] * mic.EVENT_COPIES)
+        self.assertEqual(messages[0]["control"], protocol.VERSION)
+
+    def test_waking_goes_out_and_starts_the_time_again(self):
+        state = settled()
+        state.sleep_due(0)
+        state.sleep()
+        state.wake()
+        kinds = [m["kind"] for m in drain(state) if m["kind"] != protocol.STATE]
+        self.assertEqual(kinds, [protocol.SLEEP, protocol.WAKE] * mic.EVENT_COPIES)
+        self.assertFalse(state.sleep_due(mic.SLEEP_AFTER_MS))
 
 
 if __name__ == "__main__":

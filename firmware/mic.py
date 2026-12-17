@@ -34,6 +34,11 @@ KNOB_DEADBAND = 3
 # -6 dB. Turned fully down it mutes the voice.
 KNOB_MUTE = 3
 
+# The mic switches off once it went unused for this long, in milliseconds, unless a computer is
+# connected over USB (code.py). Batteries aren't charged in the mic, and nothing else ends their
+# drain.
+SLEEP_AFTER_MS = 5 * 60 * 1000
+
 
 def position_from_raw(raw, rest, span):
     """0 released to 255 fully squeezed, for a sensor that reads rest released and span counts
@@ -70,6 +75,9 @@ class Mic:
         self._queue = []
         self._copies = []
         self._repeats = STATE_REPEATS
+        self._used = True
+        self._used_at = None
+        self.wake()
 
     @property
     def held(self):
@@ -94,6 +102,27 @@ class Mic:
     def release(self, control):
         self.switches &= ~_DOWN[control]
         self._event(protocol.RELEASE, control)
+
+    def used(self):
+        """Something used the mic: the time until it sleeps starts again."""
+        self._used = True
+
+    def sleep_due(self, now):
+        """Whether the mic went unused for SLEEP_AFTER_MS at `now`, in milliseconds. A press, a
+        release, the knob and used() are uses, and so is every moment the handle is held or a
+        button is down."""
+        if self._used or self.switches or self._used_at is None:
+            self._used = False
+            self._used_at = now
+        return now - self._used_at >= SLEEP_AFTER_MS
+
+    def sleep(self):
+        """Says that the mic is going to sleep."""
+        self._event(protocol.SLEEP, protocol.VERSION)
+
+    def wake(self):
+        """Says that the mic woke up, and with which firmware version."""
+        self._event(protocol.WAKE, protocol.VERSION)
 
     def set_handle(self, held):
         """Whether the handle is held."""
@@ -142,6 +171,7 @@ class Mic:
         if abs(value - self.knob) >= KNOB_DEADBAND or (value != self.knob and value in (0, 255)):
             self.knob = value
             self._repeats = STATE_REPEATS
+            self._used = True
             return True
         return False
 
@@ -165,6 +195,7 @@ class Mic:
         while len(self._queue) + len(self._copies) > QUEUE_LIMIT:
             (self._copies or self._queue).pop(0)
         self._repeats = STATE_REPEATS
+        self._used = True
 
     def _message(self, kind, control):
         return protocol.encode_message(

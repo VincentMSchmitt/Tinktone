@@ -25,6 +25,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - Tinktone's own firmware for the mic, in `firmware/`. It sends every press,
   the handle and the knob as data above the voice on the line-out, and
   Tinktone reads it.
+- The mic switches itself off after 5 minutes without use, so its batteries
+  last, and stays on while a computer is connected over USB. Settings →
+  Buttons shows when the mic is asleep.
 
 ### Changed
 

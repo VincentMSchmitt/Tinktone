@@ -32,6 +32,11 @@ The handle squeezed all the way in, as far as it goes. A held handle need
 not be fully squeezed. Fully squeezing the handle switches the mic on.
 _Avoid_: fully in, handle in, seated
 
+**Asleep**:
+The mic switched off by its firmware after going unused. Fully squeezing the
+handle wakes it.
+_Avoid_: standby, power-save, idle
+
 **Mode button**:
 The mic's orange button; it moves to the next mode, and after mode 4 to mode off.
 _Avoid_: orange button, preset button

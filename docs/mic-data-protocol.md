@@ -43,9 +43,9 @@ steps (8 ms), are repaired.
 
 | Byte | Bits | Field |
 |---|---|---|
-| 0 | 7–4 | kind: 0 state, 1 press, 2 release |
+| 0 | 7–4 | kind: 0 state, 1 press, 2 release, 3 sleep, 4 wake |
 | 0 | 3–0 | event number, 0–15 |
-| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute; else 0 |
+| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Firmware version for sleep and wake, now 1. 0 for state |
 | 2 | 2–0 | mode: 0 mode off, 1–4 |
 | 2 | 4–3 | slot − 1 (0–3 for slots 1–4) |
 | 3 | 0 | Mode button down |
@@ -61,7 +61,7 @@ which mode and slot it was pressed in.
 
 ## When the mic sends
 
-- Each press and release goes out twice with the same event number. The copy waits until every
+- Each event (a press, a release, sleep and wake) goes out twice with the same event number. The copy waits until every
   newer event has gone out once, so a quick second press isn't held up. Act on the first copy
   and ignore an event whose number was among the last 8 events.
 - After anything changes (a press, the handle being held or released, the knob), the state goes
@@ -69,6 +69,11 @@ which mode and slot it was pressed in.
   says where it is.
 - At most 8 messages wait. When more come, the oldest copies are dropped, then the oldest events.
 - While nothing changes, the mic sends no data.
+- When the mic switches on, it sends wake as its first event, and counts its events from 1 again.
+- Unused for 5 minutes, the mic sends sleep and then switches itself off. A press, a release and
+  the knob are uses, and so is every moment the handle is held, a button is down or a computer is
+  connected over USB. If the mic still has power a second later, it holds the power again and
+  sends wake.
 - The handle position is smoothed over time: a change shows by two thirds after about 25 ms,
   however fast the firmware's loop runs. The pilot moves to the next pitch only once the position
   is well past the current one, so a handle between two pitches doesn't make it flicker.
@@ -85,7 +90,9 @@ stand out most, and each payload step is its strongest pitch. Every 20 ms it mea
 between the data and the pilot, at 17 250 and 17 500 Hz, to set how strong the data must be, and
 reads the strongest pilot pitch. It counts the pilot as heard when it is 3 times stronger than that
 noise and at least a third of its usual strength, which it learns as the pilot comes and goes, and
-takes the handle position from its pitch. Dictation gets the input at 16 kHz,
+takes the handle position from its pitch. A wake makes it forget the events it remembers, since
+the mic counts them from the start again; the same wake within 2 s is its copy. Dictation gets
+the input at 16 kHz,
 low-passed first so the pilot and the data stay out of it.
 
 `firmware/tests/data_fixture.py` makes the recording its tests replay from the firmware's own

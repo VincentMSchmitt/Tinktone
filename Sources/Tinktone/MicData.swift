@@ -72,6 +72,8 @@ enum MicData {
 struct MicMessage: Equatable {
   enum Kind: UInt8 {
     case state = 0, press, release
+    /// The mic is about to switch itself off, or has switched on.
+    case sleep, wake
   }
   enum Control: UInt8 {
     case mode = 0, slot, execute
@@ -79,8 +81,10 @@ struct MicMessage: Equatable {
   let kind: Kind
   /// Counts events from 0 to 15, so a repeated event can be told apart from a new one.
   let number: Int
-  /// The control pressed or released; nil for a state message.
+  /// The control pressed or released; nil for any other message.
   let control: Control?
+  /// The mic's firmware version, when it says it goes to sleep or woke up.
+  let firmwareVersion: Int?
   /// 0 for mode off, then 1–4.
   let mode: Int
   /// 1–4.
@@ -99,11 +103,17 @@ struct MicMessage: Equatable {
     }
     self.kind = kind
     number = Int(bytes[0] & 0x0F)
-    if kind == .state {
+    switch kind {
+    case .state:
       control = nil
-    } else {
+      firmwareVersion = nil
+    case .press, .release:
       guard let control = Control(rawValue: bytes[1]) else { return nil }
       self.control = control
+      firmwareVersion = nil
+    case .sleep, .wake:
+      control = nil
+      firmwareVersion = Int(bytes[1])
     }
     mode = Int(bytes[2] & 0x07)
     guard mode <= 4 else { return nil }
@@ -146,6 +156,9 @@ struct MicDataReceiver {
   private static let kept = 1024
   /// Events remembered, so a copy that arrives after newer events is still known as a copy.
   private static let rememberedEvents = 8
+  /// How long after the mic woke up the same message still counts as its copy, in samples. A mic
+  /// that switched on counts its events from the start again, so an older one is a new start.
+  private static let wakeCopyWithin = 2 * MicData.rate
 
   /// Whether the pilot was in the latest 20 ms: the handle is held.
   private(set) var pilot = false
@@ -173,6 +186,7 @@ struct MicDataReceiver {
   private var threshold = minAmplitude * margin
   private var blockSamples = [Double]()
   private var events = [Int]()
+  private var wokeAt: Int?
 
   init() {
     rotation = MicData.pitches.map {
@@ -199,6 +213,15 @@ struct MicDataReceiver {
     }
     return messages.filter { message in
       guard message.kind != .state else { return true }
+      if message.kind == .wake {
+        // The mic started again and numbers its events from the start: forget the old ones.
+        if let wokeAt, sample - wokeAt < Self.wakeCopyWithin, events.contains(message.number) {
+          return false
+        }
+        wokeAt = sample
+        events = [message.number]
+        return true
+      }
       if events.contains(message.number) { return false }
       events.append(message.number)
       if events.count > Self.rememberedEvents { events.removeFirst() }
