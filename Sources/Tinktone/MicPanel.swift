@@ -182,7 +182,8 @@ func firmwareShown(_ other: OtherFirmware?, read: String?) -> String {
   }
 }
 
-/// Settings → Mic → Restore → Stock firmware from a file…: picks Teenage Engineering's .uf2.
+/// Settings → Mic → Restore → Stock firmware from a file…: picks Teenage Engineering's
+/// .uf2.
 func chooseStockFirmware(_ model: Controller) {
   let panel = NSOpenPanel()
   panel.title = "Choose Teenage Engineering’s firmware"

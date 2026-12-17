@@ -137,7 +137,8 @@ final class Controller: ObservableObject {
       in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
         ?? [])
   }
-  /// Settings → Mic → Install Tinktone Firmware…: the go-ahead to flash once the boot drive shows.
+  /// Settings → Mic → Install Tinktone Firmware…: the go-ahead to flash once the boot drive
+  /// shows.
   func installTinktoneFirmware() { micFlash.listen(.tinktone) }
   /// Settings → Mic → Restore → Stock firmware from a file….
   func flashStockFirmware(from url: URL) { micFlash.listen(stockFileAt: url) }
