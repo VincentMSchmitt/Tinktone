@@ -63,7 +63,8 @@ Tinktone carries when the mic's is older. Click it:
    firmware.
 
 If the copy fails or the new firmware doesn't start, Tinktone puts the old files back and says
-why.
+why. It writes back only the files that changed. If it can't write one back, it still puts back
+the others and names that file; its old version is in the backup.
 
 Before it copies anything, Tinktone checks that the files fit on the mic disk. If they don't,
 it changes nothing and says how much space is missing; make room on TINKTONE and try again.

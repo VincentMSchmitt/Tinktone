@@ -67,9 +67,9 @@ hardware can do, and Tinktone chooses what to use.
     The mic runs a band of light through its LEDs, the mode LEDs from the top and then the slot
     LEDs, and resets, which switches it off, and fully squeezing the handle starts the new
     firmware.
-  - If the copy fails, or the new firmware doesn't answer within 20 seconds, the old files go
-    back. Tinktone keeps the last 5 backups, and Settings → Mic → Restore puts one back the same
-    way, after backing up what is on the mic.
+  - If the copy fails, or the new firmware doesn't answer within 20 seconds, the files that
+    changed go back, each one even when another can't. Tinktone keeps the last 5 backups, and
+    Settings → Mic → Restore puts one back the same way, after backing up what is on the mic.
   - Putting CircuitPython and the firmware on a mic for the first time, and flashing `.uf2`
     files, stay manual for now.
   - The firmware names everything on USB: the mic disk TINKTONE, the ports Tinktone Console and
