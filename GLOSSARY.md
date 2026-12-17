@@ -6,9 +6,9 @@ button presses become keystrokes.
 ## Language
 
 **Mic**:
-The Teenage Engineering EP-2350 "Ting" handheld microphone that Tinktone
-listens to.
-_Avoid_: Tink, FX MIC, device
+The Teenage Engineering EP-2350 handheld microphone that Tinktone listens
+to, sold as "FX MIC" and earlier as "Ting". Both are the same hardware.
+_Avoid_: Tink, device
 
 **Handle**:
 The mic's push-to-talk grip; the mic passes voice only while it is held.

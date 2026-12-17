@@ -9,8 +9,9 @@ For a new feature or a new dependency, please open an issue first, so we
 can check together whether it fits and you don't do the work for nothing.
 Corrections don't need one.
 
-Tinktone is built around the Teenage Engineering EP-2350 "Ting" mic. Support
-for other microphones is out of scope for now.
+Tinktone is built around the Teenage Engineering EP-2350 mic, sold as
+"FX MIC" and earlier as "Ting". Support for other microphones is out of scope
+for now.
 
 ## Questions and bugs
 
