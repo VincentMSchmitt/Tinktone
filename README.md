@@ -55,7 +55,7 @@ you from the permissions to the first dictation and button press.
 - [Assign shortcuts](docs/assign-shortcuts.md) to the sixteen slots.
 - [Listening status and sounds](docs/listening-status-and-sounds.md) lists
   what the status row, the menu and the alert sounds mean.
-- [The mic](docs/ting-mic.md) describes the hardware.
+- [The mic](docs/mic.md) describes the hardware.
 
 Version numbers cover the settings file `~/.tinktone/config.json` and the
 Tinktone firmware's data. A change that makes an existing settings file or

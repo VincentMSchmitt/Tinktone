@@ -112,7 +112,7 @@ struct MicDrawing: View {
         color: .black.opacity(0.2), radius: 5, y: 4
       ).offset(x: 39, y: 10)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ting mic")
+        .accessibilityLabel("Mic")
         .accessibilityValue(asleep ? "Asleep" : title + (held ? ", handle held" : ""))
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
