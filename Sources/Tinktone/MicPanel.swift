@@ -187,8 +187,6 @@ func chooseStockFirmware(_ model: Controller) {
   let panel = NSOpenPanel()
   panel.title = "Choose Teenage Engineering’s firmware"
   panel.prompt = "Flash"
-  panel.message =
-    "Pick the .uf2 file from teenage.engineering/downloads/ep-2350. Tinktone then shows how to reach the mic’s boot drive."
   panel.allowedContentTypes = [UTType(filenameExtension: "uf2") ?? .data]
   panel.allowsOtherFileTypes = false
   panel.canChooseDirectories = false
