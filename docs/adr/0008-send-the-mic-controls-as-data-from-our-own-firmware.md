@@ -70,8 +70,13 @@ hardware can do, and Tinktone chooses what to use.
   - If the copy fails, or the new firmware doesn't answer within 20 seconds, the files that
     changed go back, each one even when another can't. Tinktone keeps the last 5 backups, and
     Settings → Mic → Restore puts one back the same way, after backing up what is on the mic.
-  - Putting CircuitPython and the firmware on a mic for the first time, and flashing `.uf2`
-    files, stay manual for now.
+  - For the first install, the build writes one `.uf2`, `Tinktone.uf2` in the app: CircuitPython
+    11.0.0 for the EP-2350, kept in `firmware/circuitpython/` with its MIT licence, and a 1 MB
+    FAT12 mic disk named TINKTONE with the firmware, written byte by byte, at flash 0x10100000,
+    where CircuitPython 11 keeps the mic disk on this board. CircuitPython keeps a disk it finds,
+    so one flash through the boot drive sets up the mic. A mic disk named CIRCUITPY isn't
+    supported; it is flashed like any other.
+  - Flashing a `.uf2`, Tinktone's own and the stock firmware, is still done by hand.
   - The firmware names everything on USB: the mic disk TINKTONE, the ports Tinktone Console and
     Tinktone Settings, and the device EP-2350 FX MIC by Teenage Engineering. Tinktone finds the
     settings port by its name and checks the answer to `hello`.
@@ -95,7 +100,9 @@ hardware can do, and Tinktone chooses what to use.
   handle as they change.
 - Up to 16 actions; the highest mode B tone and mode off stop being special cases.
 - The protocol has room for the accelerometer and the battery level later.
-- The mic has to be flashed once by hand, with the handle fully squeezed and a button pressed.
+- The mic has to be flashed once, with the handle fully squeezed and a button pressed.
+- Each firmware release ties the first install to one CircuitPython version, and a new
+  CircuitPython means checking where it keeps the mic disk.
 - Later firmware updates take one click in Settings → Mic. Writing to the mic disk needs macOS's
   permission for removable volumes, asked once, and again after every ad-hoc signed build.
 - The app carries copies of Adafruit's libraries, which are updated by hand.

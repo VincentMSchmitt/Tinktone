@@ -34,6 +34,8 @@ All notable changes to Tinktone are recorded here. The format follows
   then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
   cable and click Update to 0.2.1 in Settings → Mic.
+- The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
+  one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
 - Notifications: the setup guide asks macOS to allow them, Settings →
   General turns them off, and Settings → Privacy shows whether macOS allows
   them. Clicking a notification opens the Settings tab it is about.
