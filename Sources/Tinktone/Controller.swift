@@ -28,6 +28,76 @@ final class Controller: ObservableObject {
   @Published private(set) var micMessage: MicMessage?
   /// Whether the mic said it goes to sleep and nothing has shown it awake since.
   @Published private(set) var micAsleep = false
+  /// The mic's settings port (docs/mic-settings.md), open while its USB cable is plugged in.
+  let micPort = MicSettingsPort()
+  /// Whether the settings port is open and the Tinktone firmware answered on it.
+  @Published private(set) var micConnected = false
+  /// What the mic said last, kept in the config so the Mic tab shows it without USB.
+  @Published private(set) var micFirmware: String?
+  @Published private(set) var micProtocol: Int?
+  @Published private(set) var micSleepAfter: Int?
+  /// A sleep time sent to the mic that it hasn't confirmed yet.
+  @Published private(set) var micSleepPending: Int?
+  /// The sleep time the Mic tab shows: the one chosen until the mic confirms it.
+  var micSleepShown: Int? { micSleepPending ?? micSleepAfter }
+  private func loadMic() {
+    micFirmware = config["mic_firmware_version"] as? String
+    micProtocol = config["mic_protocol_version"] as? Int
+    micSleepAfter = config["mic_sleep_after_s"] as? Int
+  }
+  private func startMicPort() {
+    micPort.heard = { [weak self] in self?.hearMicPort($0) }
+    micPort.changed = { [weak self] open in open ? self?.greetMic() : self?.micPortClosed() }
+    micPort.start()
+  }
+  private func greetMic() {
+    micPort.send("hello")
+    // The firmware may still be starting: ask again until it answers.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+      guard let self, self.micPort.isOpen, !self.micConnected else { return }
+      self.greetMic()
+    }
+  }
+  /// Acts on a line the mic answered on its settings port.
+  func hearMicPort(_ line: String) {
+    switch MicReply(line) {
+    case .hello(let firmware, let version):
+      micConnected = true
+      if micFirmware != firmware {
+        micFirmware = firmware
+        set("mic_firmware_version", firmware)
+      }
+      rememberProtocol(version)
+      micPort.send("get")
+    case .sleepAfter(let seconds):
+      if micSleepPending == seconds { micSleepPending = nil }
+      if micSleepAfter != seconds {
+        micSleepAfter = seconds
+        set("mic_sleep_after_s", seconds)
+      }
+    case .error(let reason):
+      micSleepPending = nil
+      last = "The mic refused the setting: " + reason
+    case nil:
+      break
+    }
+  }
+  /// The settings port closed: the cable was unplugged or the mic switched off.
+  func micPortClosed() {
+    micConnected = false
+    micSleepPending = nil
+  }
+  /// Asks the mic to switch off after `seconds` unused on batteries.
+  func setMicSleepAfter(_ seconds: Int) {
+    guard micConnected, seconds != micSleepShown else { return }
+    micSleepPending = seconds
+    micPort.send("set sleep_after_s \(seconds)")
+  }
+  private func rememberProtocol(_ version: Int) {
+    guard micProtocol != version else { return }
+    micProtocol = version
+    set("mic_protocol_version", version)
+  }
   /// Follows whether the handle is held and how far, from the pilot. A held handle means the mic
   /// is awake.
   func hearPilot(_ held: Bool, position: Int) {
@@ -203,14 +273,17 @@ final class Controller: ObservableObject {
       connection = .configuration
       return
     }
+    loadMic()
     refreshLanguages()
     refresh()
+    startMicPort()
   }
   /// Shows the given settings without reading or writing ~/.tinktone and without touching
   /// audio devices or permissions, so the settings panes can be measured in tests.
   init(settings: Config) {
     config = settings
     readonly = true
+    loadMic()
   }
   func set(_ key: String, _ value: Any) {
     guard !readonly else { return }
@@ -343,6 +416,7 @@ final class Controller: ObservableObject {
   /// mode fires its slot's action.
   func hear(_ message: MicMessage) {
     micMessage = message
+    if let version = message.protocolVersion { rememberProtocol(version) }
     // The state the mic repeats after saying it goes to sleep doesn't wake it.
     if message.kind == .sleep {
       micAsleep = true

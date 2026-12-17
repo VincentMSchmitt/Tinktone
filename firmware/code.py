@@ -6,11 +6,14 @@
 # - messages in 72 ms frames of 16 pitches with every press, the handle and the knob
 #   (protocol.py, mic.py).
 # The mode and slot LEDs fill up as on the stock mic.
-# Unused for mic.SLEEP_AFTER_MS, the mic says so and switches itself off, unless a computer is
+# Unused for its sleep time, the mic says so and switches itself off, unless a computer is
 # connected over USB. Fully squeezing the handle switches it on again.
+# Over USB, Tinktone reads and changes the settings on the settings port that boot.py opens
+# (settings.py); the mic keeps them in the chip's non-volatile memory.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
-# protocol.py and mic.py next to this file, and lib/adafruit_nau88l21.py and lib/adafruit_register/.
+# boot.py, protocol.py, mic.py and settings.py next to this file, and lib/adafruit_nau88l21.py and
+# lib/adafruit_register/.
 
 import array
 import math
@@ -25,12 +28,15 @@ import audiomixer
 import board
 import digitalio
 import keypad
+import microcontroller
 import supervisor
 import synthio
+import usb_cdc
 
 import adafruit_nau88l21
 import mic as mic_state
 import protocol
+import settings as mic_settings
 
 RATE = protocol.RATE
 # Levels and filter as measured on the branch spike/high-band-data (robust-link).
@@ -218,8 +224,26 @@ def switch_off(state):
     show(state)
 
 
+# The chip's non-volatile memory: 4 KB on the EP-2350 (measured on spike/mic-settings). Saving
+# erases a flash sector and stalls everything for about 40 ms, so code.py saves only while the
+# handle is released and no frame is playing: the voice and the pilot are muted then.
+NVM = microcontroller.nvm
+# The settings port, or None without boot.py. Reads and writes never wait.
+port = usb_cdc.data
+if port is not None:
+    port.timeout = 0
+    port.write_timeout = 0
+
+
+def reply(lines):
+    for line in lines:
+        port.write((line + "\n").encode())
+
+
 which = 0
 state = mic_state.Mic()
+prefs = mic_settings.Settings(NVM[0:mic_settings.RECORD_BYTES])
+state.sleep_after_ms = prefs.sleep_after_s * 1000
 state.set_knob(knob.value)
 # The handle first, so a handle held at power-on doesn't teach the wrong rest position.
 read_handle(state)
@@ -228,9 +252,9 @@ codec.dac_soft_mute = False
 codec.dac_volume = DAC_VOLUME_DB
 apply_voice(state)
 show(state)
-print("tinktone firmware %d: %d pitches %d-%d Hz, pilot %d-%d Hz, ready %.1f s after power-on" % (
-    protocol.VERSION, len(protocol.PITCHES), protocol.PITCHES[0], protocol.PITCHES[-1],
-    protocol.PILOT_PITCHES[0], protocol.PILOT_PITCHES[-1], time.monotonic()))
+print("tinktone firmware %s, protocol %d: sleep after %d s, settings port %s, ready %.1f s after "
+      "power-on" % (protocol.FIRMWARE_VERSION, protocol.PROTOCOL_VERSION, prefs.sleep_after_s,
+                    "on" if port is not None else "off (no boot.py)", time.monotonic()))
 
 while True:
     shown = (state.mode, state.slot)
@@ -259,6 +283,13 @@ while True:
         message = state.next_message()
         if message is not None:
             send(message)
+
+    if port is not None and port.in_waiting:
+        reply(prefs.feed(port.read(port.in_waiting)))
+        state.sleep_after_ms = prefs.sleep_after_s * 1000
+    if prefs.unsaved and not state.held and not mixer.voice[DATA].playing:
+        NVM[0:mic_settings.RECORD_BYTES] = prefs.record()
+        reply(prefs.saved())
 
     # A computer on USB counts as use: the mic disk and the serial console stay.
     if supervisor.runtime.usb_connected:

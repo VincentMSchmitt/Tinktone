@@ -58,7 +58,7 @@ class MessageTests(unittest.TestCase):
         messages = drain(mic.Mic())
         self.assertEqual([m["kind"] for m in messages],
                          [protocol.WAKE] * mic.EVENT_COPIES + [protocol.STATE] * mic.STATE_REPEATS)
-        self.assertEqual(messages[0]["control"], protocol.VERSION)
+        self.assertEqual(messages[0]["control"], protocol.PROTOCOL_VERSION)
 
     def test_says_nothing_while_nothing_changes(self):
         self.assertIsNone(settled().next_message())
@@ -324,13 +324,20 @@ class SleepTests(unittest.TestCase):
         state.press(protocol.EXECUTE_BUTTON)
         self.assertFalse(state.sleep_due(9 * mic.SLEEP_AFTER_MS))
 
-    def test_going_to_sleep_goes_out_twice_with_the_version(self):
+    def test_the_sleep_time_can_change_while_the_mic_runs(self):
+        state = settled()
+        state.sleep_due(0)
+        state.sleep_after_ms = 60 * 1000
+        self.assertFalse(state.sleep_due(60 * 1000 - 1))
+        self.assertTrue(state.sleep_due(60 * 1000))
+
+    def test_going_to_sleep_goes_out_twice_with_the_protocol_version(self):
         state = settled()
         state.sleep()
         messages = drain(state)
         self.assertEqual([m["kind"] for m in messages[:mic.EVENT_COPIES]],
                          [protocol.SLEEP] * mic.EVENT_COPIES)
-        self.assertEqual(messages[0]["control"], protocol.VERSION)
+        self.assertEqual(messages[0]["control"], protocol.PROTOCOL_VERSION)
 
     def test_waking_goes_out_and_starts_the_time_again(self):
         state = settled()

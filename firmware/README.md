@@ -6,15 +6,23 @@ It sends every press, the handle and the knob as data above the voice on the lin
 
 Tinktone works only with this firmware on the mic.
 
-Unused for 5 minutes, the mic says that it goes to sleep and switches itself off, so the
+Unused for its sleep time, the mic says that it goes to sleep and switches itself off, so the
 batteries last. Fully squeezing the handle switches it on again. It stays on while a computer is
-connected over USB; a plain USB charger counts as batteries.
+connected over USB; a plain USB charger counts as batteries. The sleep time is 5 minutes unless
+you set another in Tinktone's Settings → Mic, with the mic's USB cable plugged in; the mic keeps
+it through a power-off ([the mic's settings port](../docs/mic-settings.md)).
+
+The firmware version is in `protocol.py` (`FIRMWARE_VERSION`), in semantic versioning: raise it
+with every change to the firmware and name it in the CHANGELOG. `PROTOCOL_VERSION` rises only
+when the messages or the settings requests change.
 
 | File | What it does |
 |---|---|
-| `code.py` | Runs on the mic: audio, pins and LEDs. |
+| `boot.py` | Runs at power-on: names the mic disk TINKTONE and the USB ports, and opens the settings port. |
+| `code.py` | Runs on the mic: audio, pins, LEDs and the settings port. |
 | `mic.py` | Mode, slot, LEDs, voice level, when to sleep and which message goes next, without the hardware. |
-| `protocol.py` | The message and frame format. |
+| `settings.py` | The settings requests and how the settings are saved, without the hardware. |
+| `protocol.py` | The message and frame format, and the versions. |
 | `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
 
 ## Put it on the mic
@@ -34,12 +42,22 @@ Flashing erases the mic disk and the files on it.
    FX MIC BOOT or TING BOOT appears; its `INFO_UF2.TXT` should name an RP2350.
 6. Drag the CircuitPython `.uf2` onto that drive, still holding it fully squeezed. The mic restarts as
    CIRCUITPY.
-7. Copy `code.py`, `mic.py` and `protocol.py` to the root of CIRCUITPY, and
-   `adafruit_nau88l21.py` and `adafruit_register/` into a folder `lib`. The mic starts the code
-   on its own.
+7. Copy `boot.py`, `code.py`, `mic.py`, `settings.py` and `protocol.py` to the root of
+   CIRCUITPY, and `adafruit_nau88l21.py` and `adafruit_register/` into a folder `lib`. The mic
+   starts the code on its own.
+8. Switch the mic off and on, so `boot.py` runs: in the serial console
+   (`screen /dev/cu.usbmodem*`), press Ctrl-C, then enter
+   `import microcontroller; microcontroller.reset()`. The mic switches off. Fully squeeze the
+   handle to switch it on. The disk comes back as TINKTONE, and Settings → Mic shows the
+   firmware version.
 
-The serial console (`screen /dev/tty.usbmodem*`) prints the firmware version and how long after
-power-on it was ready, and `overflow` when the audio can't keep up.
+To update the firmware later, copy the changed files to TINKTONE; the mic restarts the code on
+its own. A changed `boot.py` takes effect only at the next power-on.
+
+The serial console, the USB port named Tinktone Console (`screen /dev/cu.usbmodem1101`, the
+number depends on the USB socket), prints the firmware version, the protocol version, the sleep
+time and how long after power-on the mic was ready, and `overflow` when the audio can't keep
+up.
 
 ## Restore the stock firmware
 

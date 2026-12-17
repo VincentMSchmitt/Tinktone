@@ -15,10 +15,10 @@ with TE web docs.
 
 ## TL;DR
 
-1. **The mic is NOT a USB audio interface.** Its USB-C port only does **power + file management** (mounts as a disk: FX MIC DISK or TINGDISK with the stock firmware, CIRCUITPY with the Tinktone firmware). Audio does **not** travel over USB.
+1. **The mic is NOT a USB audio interface.** Its USB-C port only does **power + file management** (mounts as a disk: FX MIC DISK or TINGDISK with the stock firmware, TINKTONE with the Tinktone firmware), and with the Tinktone firmware a [settings port](mic-settings.md). Audio does **not** travel over USB.
 2. **Audio reaches the Mac via the analog line-out → Ugreen USB adapter.** A C-Media adapter shows up in macOS as **`USB Audio Device`** (1 input channel, 48 kHz).
 3. **With the stock firmware the buttons send NO data to the computer**: no HID, MIDI, keyboard or any other data channel. The **Tinktone firmware sends every press, the handle and the knob as data** above the voice on the line-out, at 9–16.5 kHz, and plays a pilot from 18 to 19.5 kHz whose pitch says how far the handle is squeezed.
-4. **With the stock firmware the mic is only live while the handle is pushed.** Pushing the handle powers on AND enables the microphone. Releasing → (battery) power-save after 5 min, off after 20 min; on USB it stays powered. The Tinktone firmware switches the mic off 5 min after its last use, unless a computer is connected over USB.
+4. **With the stock firmware the mic is only live while the handle is pushed.** Pushing the handle powers on AND enables the microphone. Releasing → (battery) power-save after 5 min, off after 20 min; on USB it stays powered. The Tinktone firmware switches the mic off after its sleep time unused (5 min unless set in Settings → Mic), unless a computer is connected over USB.
 
 ---
 
@@ -50,7 +50,7 @@ With the stock firmware:
 With the Tinktone firmware:
 
 - **Handle** — held or released, and how far it is squeezed, all sent as data. Fully squeezing it switches the mic on.
-- **Sleep** — unused for 5 minutes (no press, the knob not turned, the handle released), the mic says that it goes to sleep and switches itself off. It stays on while a computer is connected over USB; a plain USB charger counts as batteries.
+- **Sleep** — unused for its sleep time, 5 minutes unless set in Settings → Mic (no press, the knob not turned, the handle released), the mic says that it goes to sleep and switches itself off. It stays on while a computer is connected over USB; a plain USB charger counts as batteries.
 - **Mode button** — cycles mode off (no mode LED) and modes 1–4; the mode LEDs fill up from the top.
 - **Slot button** — cycles slots 1–4; the slot LEDs fill up from the top.
 - **Execute button** — Tinktone sends the action of the slot it is pressed in. In mode off it sends nothing.

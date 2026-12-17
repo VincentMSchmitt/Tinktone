@@ -11,7 +11,7 @@ over the line-out. For agents. Written after `spike/faster-link` (2026-12-17).
 - The mic disk and the serial console need the USB cable, which the user usually keeps unplugged:
   with the USB audio adapter it forms a ground loop that adds noise to the input. Ask them to plug
   it in, and say that the measurement then includes that noise.
-- Check `/Volumes/CIRCUITPY/boot_out.txt` for the CircuitPython version, and back up `code.py`,
+- Check `/Volumes/TINKTONE/boot_out.txt` (`/Volumes/CIRCUITPY` before `boot.py` renamed it) for the CircuitPython version, and back up `code.py`,
   `mic.py` and `protocol.py` from the mic disk.
 
 ## Lay out the spike

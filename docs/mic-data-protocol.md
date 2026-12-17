@@ -45,7 +45,7 @@ steps (8 ms), are repaired.
 |---|---|---|
 | 0 | 7–4 | kind: 0 state, 1 press, 2 release, 3 sleep, 4 wake |
 | 0 | 3–0 | event number, 0–15 |
-| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Firmware version for sleep and wake, now 1. 0 for state |
+| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Protocol version for sleep and wake, now 2 (see below). 0 for state |
 | 2 | 2–0 | mode: 0 mode off, 1–4 |
 | 2 | 4–3 | slot − 1 (0–3 for slots 1–4) |
 | 3 | 0 | Mode button down |
@@ -70,7 +70,8 @@ which mode and slot it was pressed in.
 - At most 8 messages wait. When more come, the oldest copies are dropped, then the oldest events.
 - While nothing changes, the mic sends no data.
 - When the mic switches on, it sends wake as its first event, and counts its events from 1 again.
-- Unused for 5 minutes, the mic sends sleep and then switches itself off. A press, a release and
+- Unused for its sleep time (5 minutes, unless Tinktone set another over the
+  [settings port](mic-settings.md)), the mic sends sleep and then switches itself off. A press, a release and
   the knob are uses, and so is every moment the handle is held, a button is down or a computer is
   connected over USB. If the mic still has power a second later, it holds the power again and
   sends wake.
@@ -80,6 +81,19 @@ which mode and slot it was pressed in.
 - The handle position counts from where the handle rests, which the mic learns while the handle
   is released. Until it sees the handle squeezed further, 255 is the board file's span below that.
 - Mode and Slot work whether the handle is held or released.
+
+## Versions
+
+The firmware has two version numbers:
+
+- The **protocol version** says which messages and settings requests the firmware understands.
+  It is a counter that rises only when they change, and goes in byte 1 of sleep and wake and in
+  the answer to `hello` on the [settings port](mic-settings.md). 1 was the first firmware; 2
+  added the settings port.
+- The **firmware version** says which firmware it is, in semantic versioning, such as 0.1.0. It
+  goes only in the answer to `hello`.
+
+Both are in `firmware/protocol.py`.
 
 ## Receiving
 

@@ -1,0 +1,72 @@
+# The mic's settings port
+
+Reference for the serial port over USB on which Tinktone reads and changes the mic's settings
+([ADR 8](adr/0008-send-the-mic-controls-as-data-from-our-own-firmware.md)). The Tinktone firmware
+opens it in `firmware/boot.py` and answers on it in `firmware/settings.py`; Tinktone talks to it
+in `Sources/Tinktone/MicSettings.swift`. Settings → Mic shows what it says.
+
+## Finding the port
+
+With the mic's USB cable plugged in, the firmware shows two serial ports next to the mic disk:
+
+| USB name | What it is |
+|---|---|
+| Tinktone Console | CircuitPython's serial console: the firmware's start line, `overflow`, and the REPL |
+| Tinktone Settings | The settings port |
+
+macOS names the port files after the USB socket, such as `/dev/cu.usbmodem1101` for the console
+and `/dev/cu.usbmodem1103` for the settings port, so Tinktone finds the settings port by the name
+of its USB interface, `Tinktone Settings`, and checks that the answer to `hello` comes from the
+Tinktone firmware. Tinktone keeps the port to itself while it is open.
+
+The ports and the names exist only with `boot.py` on the mic, and only after the power-on that
+follows copying it there.
+
+## Requests
+
+A request is one line of text ending in a newline; the mic answers each with one line, `ok …` or
+`error …`. A carriage return before the newline is ignored, and so are empty lines. You can try
+it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
+
+| Request | Answer |
+|---|---|
+| `hello` | `ok tinktone 0.1.0 protocol=2`: the firmware version and the protocol version |
+| `get` | `ok sleep_after_s=300`: the sleep time in seconds |
+| `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
+
+The sleep time is how long the mic stays on unused on batteries before it switches off. It is a
+whole number of seconds from 60 to 3600, 300 unless set. A new sleep time applies at once.
+
+Errors:
+
+| Answer | Why |
+|---|---|
+| `error unknown` | not one of the requests above |
+| `error not a number` | the value isn't a whole number |
+| `error out of range` | the value is outside 60–3600 |
+| `error too long` | the line is longer than 64 bytes |
+| `error not text` | the line has bytes that aren't printable ASCII |
+
+## Saving
+
+Saving erases a flash sector and stalls the mic for about 40 ms. So the mic saves only a changed
+value, and only while the handle is released and no frame is playing, when the voice and the pilot
+are muted. It answers a `set` only once the value is saved: while the handle is held, the answer
+waits until it is released. A set back to the saved value before saving is answered at once.
+
+The settings are one record at the start of the chip's non-volatile memory (4 KB):
+
+| Bytes | Content |
+|---|---|
+| 0–1 | `TT` |
+| 2 | layout, now 1 |
+| 3–4 | sleep time in seconds, high byte first |
+| 5–6 | CRC-16/CCITT-FALSE of bytes 0–4, high byte first |
+
+A blank, damaged or unknown record means the defaults. A new layout gets a new layout number.
+
+## Versions
+
+[The mic's data protocol](mic-data-protocol.md#versions) explains the firmware version and the
+protocol version. A mic whose protocol version is below 2 has no settings port: Settings → Mic
+then asks for a firmware update instead of the USB cable.

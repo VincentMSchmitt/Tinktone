@@ -36,7 +36,7 @@ KNOB_MUTE = 3
 
 # The mic switches off once it went unused for this long, in milliseconds, unless a computer is
 # connected over USB (code.py). Batteries aren't charged in the mic, and nothing else ends their
-# drain.
+# drain. Tinktone can change it over the settings port (settings.py).
 SLEEP_AFTER_MS = 5 * 60 * 1000
 
 
@@ -77,6 +77,7 @@ class Mic:
         self._repeats = STATE_REPEATS
         self._used = True
         self._used_at = None
+        self.sleep_after_ms = SLEEP_AFTER_MS
         self.wake()
 
     @property
@@ -108,21 +109,21 @@ class Mic:
         self._used = True
 
     def sleep_due(self, now):
-        """Whether the mic went unused for SLEEP_AFTER_MS at `now`, in milliseconds. A press, a
+        """Whether the mic went unused for sleep_after_ms at `now`, in milliseconds. A press, a
         release, the knob and used() are uses, and so is every moment the handle is held or a
         button is down."""
         if self._used or self.switches or self._used_at is None:
             self._used = False
             self._used_at = now
-        return now - self._used_at >= SLEEP_AFTER_MS
+        return now - self._used_at >= self.sleep_after_ms
 
     def sleep(self):
         """Says that the mic is going to sleep."""
-        self._event(protocol.SLEEP, protocol.VERSION)
+        self._event(protocol.SLEEP, protocol.PROTOCOL_VERSION)
 
     def wake(self):
-        """Says that the mic woke up, and with which firmware version."""
-        self._event(protocol.WAKE, protocol.VERSION)
+        """Says that the mic woke up, and which protocol version it speaks."""
+        self._event(protocol.WAKE, protocol.PROTOCOL_VERSION)
 
     def set_handle(self, held):
         """Whether the handle is held."""

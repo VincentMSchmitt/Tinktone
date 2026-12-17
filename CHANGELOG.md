@@ -28,6 +28,13 @@ All notable changes to Tinktone are recorded here. The format follows
 - The mic switches itself off after 5 minutes without use, so its batteries
   last, and stays on while a computer is connected over USB. Settings →
   Buttons shows when the mic is asleep.
+- Settings → Mic shows the mic's firmware version and sets how long the mic
+  stays on unused before it switches off, from 1 minute to 1 hour, while
+  its USB cable is plugged in. The mic keeps the setting itself.
+- Firmware 0.1.0: the mic opens a settings port over USB, keeps its
+  settings through a power-off, and names its disk TINKTONE. Copy the new
+  `boot.py` and `settings.py` onto the mic as `firmware/README.md` says,
+  then switch the mic off and on.
 
 ### Changed
 
