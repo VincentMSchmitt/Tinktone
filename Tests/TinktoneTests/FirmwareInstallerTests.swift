@@ -479,5 +479,9 @@ final class UpdateBench {
       micFirmwareNote(
         state: .updating, connected: true, available: false, bundled: "0.2.1", restoring: true)
         == "Restoring the firmware…")
+    #expect(
+      micFirmwareNote(
+        state: .failed("The disk is full."), connected: true, available: false, bundled: "0.2.1",
+        restoring: true) == "The restore failed. The disk is full.")
   }
 }

@@ -110,7 +110,7 @@ func micFirmwareNote(
   switch state {
   case .updating: return restoring ? "Restoring the firmware…" : "Updating the firmware…"
   case .squeeze: return "Fully squeeze the handle to switch the mic on."
-  case .failed(let reason): return "The update failed. " + reason
+  case .failed(let reason): return (restoring ? "The restore failed. " : "The update failed. ") + reason
   case .idle:
     guard available, let bundled else { return nil }
     return connected
