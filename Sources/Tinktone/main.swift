@@ -84,8 +84,16 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   let activity = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let toggle = NSMenuItem(title: "Pause", action: #selector(pause), keyEquivalent: "")
   var symbol = ""
+  var notifier: Notifier!
+  /// The notifier becomes the notification center's delegate before launch finishes.
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    notifier = Notifier()
+    notifier.opened = { [weak self] pane in self?.show(pane: pane) }
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     controller = Controller()
+    controller.notifier = notifier
+    controller.refreshNotifications()
     controller.icon = { [weak self] active in self?.updateIcon(active) }
     controller.showSetup = { [weak self] in self?.showSetup() }
     updateIcon(false)
@@ -227,6 +235,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     if panel.isMiniaturized { panel.deminiaturize(nil) }
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+  }
+  /// Opens Settings at the tab labelled `pane`, such as "Mic".
+  func show(pane: String) {
+    let tabs = panel.contentViewController as? SettingsTabs
+    if let index = tabs?.tabViewItems.firstIndex(where: { $0.label == pane }) {
+      tabs?.selectedTabViewItemIndex = index
+    }
+    show(nil)
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

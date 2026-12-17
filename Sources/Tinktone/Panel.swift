@@ -128,6 +128,13 @@ struct Panel: View {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         privacy("Accessibility")
       }
+      permission("Notifications", model.notifications == .allowed) {
+        if model.notifications == .notAsked {
+          model.askNotifications()
+        } else {
+          openNotificationSettings()
+        }
+      }
     }
   }
   var service: some View {
@@ -296,6 +303,13 @@ struct Panel: View {
         Form {
           Section("General") {
             Toggle("Start at login", isOn: Binding(get: { model.login }, set: model.toggleLogin))
+            Toggle(isOn: field("show_notifications", true)) {
+              VStack(alignment: .leading, spacing: 3) {
+                Text("Show notifications")
+                Text("Such as when a firmware update for the mic is ready.")
+                  .font(.callout).foregroundStyle(.secondary)
+              }
+            }
             Toggle("Log dictations and actions to disk", isOn: field("log_activity", false))
             Button("Open Configuration Folder") { NSWorkspace.shared.open(folder) }
             Button("Show Setup Guide…") { model.showSetup?() }

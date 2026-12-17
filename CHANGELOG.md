@@ -22,6 +22,9 @@ All notable changes to Tinktone are recorded here. The format follows
 - A setup guide on first launch that walks you through connecting the mic,
   the permissions, a button test and a first dictation. Settings → General
   can show it again.
+- Notifications: the setup guide asks macOS to allow them, Settings →
+  General turns them off, and Settings → Privacy shows whether macOS allows
+  them. Clicking a notification opens the Settings tab it is about.
 - Tinktone's own firmware for the mic, in `firmware/`. It sends every press,
   the handle and the knob as data above the voice on the line-out, and
   Tinktone reads it.
