@@ -3,7 +3,7 @@ import MicImage
 import Testing
 
 /// One 512-byte UF2 block, laid out as the UF2 specification says.
-private struct Block: Equatable {
+struct Block: Equatable {
   var flags: UInt32 = 0x2000
   var address: UInt32
   var number: UInt32 = 0

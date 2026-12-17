@@ -90,6 +90,60 @@ final class Controller: ObservableObject {
   func refreshRestorePoints() { restorePoints = FirmwareBackups.standard.list() }
   /// Whether the running or last firmware job is a restore.
   var restoringFirmware: Bool { firmwareUpdate?.restoring == true }
+  /// The firmware on the mic while its mic disk is FX MIC DISK, TINGDISK or CIRCUITPY.
+  @Published private(set) var otherFirmware: OtherFirmware?
+  /// The .uf2 this build carries (#35), which sets up a mic in one flash.
+  let bundledUF2 = Bundle.main.resourceURL?.appendingPathComponent("Tinktone.uf2")
+  /// Flashes the mic's boot drive after the user's click (#33).
+  private(set) lazy var micFlash: MicFlash = {
+    let flash = MicFlash(
+      tinktone: { [bundledUF2] in bundledUF2.flatMap { try? Data(contentsOf: $0) } },
+      copy: { try copyToBootDrive($0, named: $1, onto: $2) },
+      work: { DispatchQueue.global(qos: .userInitiated).async(execute: $0) },
+      main: { DispatchQueue.main.async(execute: $0) },
+      after: { DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1) })
+    flash.changed = { [weak self] in self?.flashState = $0 }
+    return flash
+  }()
+  @Published private(set) var flashState = MicFlash.State.idle
+  /// Whether this build carries the .uf2 that Install Tinktone Firmware… flashes.
+  var canInstallTinktone: Bool { bundledUF2.map { fm.fileExists(atPath: $0.path) } ?? false }
+  private var volumeObservers = [NSObjectProtocol]()
+  /// Follows disks coming and going: the mic disk of other firmware, and the boot drive while a
+  /// flash waits for it.
+  private func watchVolumes() {
+    let center = NSWorkspace.shared.notificationCenter
+    func volume(_ note: Notification) -> URL? {
+      note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+    }
+    volumeObservers = [
+      center.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) {
+        [weak self] note in
+        guard let self, let url = volume(note) else { return }
+        self.micFlash.mounted(url)
+        self.refreshOtherFirmware()
+      },
+      center.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) {
+        [weak self] note in
+        guard let self, let url = volume(note) else { return }
+        self.micFlash.unmounted(url)
+        self.refreshOtherFirmware()
+      },
+    ]
+    refreshOtherFirmware()
+  }
+  private func refreshOtherFirmware() {
+    otherFirmware = OtherFirmware.find(
+      in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
+        ?? [])
+  }
+  /// Settings → Mic → Install Tinktone Firmware…: the go-ahead to flash once the boot drive shows.
+  func installTinktoneFirmware() { micFlash.listen(.tinktone) }
+  /// Settings → Mic → Restore → Stock firmware from a file….
+  func flashStockFirmware(from url: URL) { micFlash.listen(stockFileAt: url) }
+  /// Flashes the stock firmware although it is for the other mic than the boot drive's.
+  func flashAnyway() { micFlash.goOn() }
+  func cancelFlash() { micFlash.cancel() }
   private func updateChanged(_ state: FirmwareUpdate.State) {
     updateState = state
     if state != .updating { refreshRestorePoints() }
@@ -373,6 +427,7 @@ final class Controller: ObservableObject {
     refreshLanguages()
     refresh()
     startMicPort()
+    watchVolumes()
   }
   /// Shows the given settings without reading or writing ~/.tinktone and without touching
   /// audio devices or permissions, so the settings panes can be measured in tests.

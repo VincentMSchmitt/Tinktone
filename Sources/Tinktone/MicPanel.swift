@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings → Mic: what belongs to the mic as a whole. The mic keeps its settings itself, so
 /// they change only while its USB cable is plugged in; otherwise the tab shows what the mic
@@ -14,7 +15,7 @@ struct MicPanel: View {
       Section("Mic") {
         LabeledContent("Firmware") {
           HStack(spacing: 10) {
-            Text(model.micFirmware ?? "Not read yet")
+            Text(firmwareShown(model.otherFirmware, read: model.micFirmware))
             if model.updateState == .updating {
               ProgressView().controlSize(.small).accessibilityLabel("Updating the firmware")
             } else if model.micConnected && model.micUpdateAvailable,
@@ -27,8 +28,8 @@ struct MicPanel: View {
                 model.refreshRestorePoints()
                 restore.chosen = model.restorePoints.first?.folder
                 restore.shown = true
-              }.disabled(!model.micConnected || model.restorePoints.isEmpty)
-                .help("Put the mic’s files from before an earlier update back")
+              }.disabled(!flashOffered(model.flashState))
+                .help("Put the mic’s files from before an earlier update back, or the stock firmware")
             }
           }
         }
@@ -39,6 +40,33 @@ struct MicPanel: View {
         {
           Text(note).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+        }
+        if let other = model.otherFirmware, model.canInstallTinktone,
+          flashOffered(model.flashState)
+        {
+          Text(otherFirmwareNote(other)).font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          Button("Install Tinktone Firmware…", action: model.installTinktoneFirmware)
+        }
+        if let note = micFlashNote(model.flashState) {
+          HStack(alignment: .top, spacing: 10) {
+            if case .copying = model.flashState {
+              ProgressView().controlSize(.small).accessibilityLabel("Flashing the mic")
+            }
+            Text(note).font(.callout).foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          switch model.flashState {
+          case .mismatch:
+            HStack {
+              Button("Flash Anyway", action: model.flashAnyway)
+              Button("Cancel", action: model.cancelFlash)
+            }
+          case .waiting, .notBack:
+            Button("Cancel", action: model.cancelFlash)
+          default:
+            EmptyView()
+          }
         }
         Picker(selection: Binding(
           get: { model.micSleepShown ?? notRead },
@@ -84,10 +112,19 @@ struct RestoreSheet: View {
       Text(
         "Tinktone backs up the mic’s files before every update and restore. Pick the files to put back. The files on the mic now are backed up first."
       ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      Picker("Restore point", selection: $restore.chosen) {
-        ForEach(model.restorePoints) { Text(restorePointTitle($0)).tag(Optional($0.folder)) }
+      if model.restorePoints.isEmpty {
+        Text("No restore points yet.").foregroundStyle(.secondary)
+      } else {
+        Picker("Restore point", selection: $restore.chosen) {
+          ForEach(model.restorePoints) { Text(restorePointTitle($0)).tag(Optional($0.folder)) }
+        }
       }
       HStack {
+        Button("Stock firmware from a file…") {
+          restore.shown = false
+          // After the sheet has gone, so the file panel isn't stacked on it.
+          DispatchQueue.main.async { chooseStockFirmware(model) }
+        }.help("Put Teenage Engineering’s firmware back from a .uf2 file you downloaded")
         Spacer()
         Button("Cancel") { restore.shown = false }.keyboardShortcut(.cancelAction)
         Button("Restore") {
@@ -125,4 +162,36 @@ func restorePointTitle(_ backup: FirmwareBackups.Backup) -> String {
   let firmware = backup.firmware.map { "Firmware " + $0 } ?? "Unknown firmware"
   return firmware + ", "
     + backup.date.formatted(.dateTime.day().month(.wide).year().hour().minute())
+}
+
+/// Whether Settings → Mic offers to start a flash: no flash is waiting or running.
+func flashOffered(_ state: MicFlash.State) -> Bool {
+  switch state {
+  case .idle, .failed, .refused: return true
+  default: return false
+  }
+}
+
+/// The Firmware row: the other firmware's name while its mic disk is there, else the Tinktone
+/// firmware version the mic said last.
+func firmwareShown(_ other: OtherFirmware?, read: String?) -> String {
+  switch other {
+  case .stock: return "Teenage Engineering’s"
+  case .circuitPython: return "CircuitPython"
+  case nil: return read ?? "Not read yet"
+  }
+}
+
+/// Settings → Mic → Restore → Stock firmware from a file…: picks Teenage Engineering's .uf2.
+func chooseStockFirmware(_ model: Controller) {
+  let panel = NSOpenPanel()
+  panel.title = "Choose Teenage Engineering’s firmware"
+  panel.prompt = "Flash"
+  panel.message =
+    "Pick the .uf2 file from teenage.engineering/downloads/ep-2350. Tinktone then shows how to reach the mic’s boot drive."
+  panel.allowedContentTypes = [UTType(filenameExtension: "uf2") ?? .data]
+  panel.allowsOtherFileTypes = false
+  panel.canChooseDirectories = false
+  panel.allowsMultipleSelection = false
+  if panel.runModal() == .OK, let url = panel.url { model.flashStockFirmware(from: url) }
 }

@@ -54,6 +54,11 @@ public enum UF2 {
     return file
   }
 
+  /// The data a UF2 file for the RP2350 carries, joined block by block in the file's order.
+  public static func data(of file: Data, named name: String) throws -> Data {
+    try blocks(of: file, named: name).reduce(into: Data()) { $0.append(contentsOf: $1.payload) }
+  }
+
   /// The blocks of a UF2 file for the RP2350, in the file's order; `name` says which file a
   /// failure is about.
   static func blocks(of file: Data, named name: String) throws -> [(
