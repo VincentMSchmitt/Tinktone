@@ -159,7 +159,8 @@ struct FirmwareBackups {
     folder: home.appendingPathComponent("Library/Application Support/Tinktone/Mic backup"))
   let folder: URL
 
-  struct Backup {
+  struct Backup: Identifiable {
+    var id: URL { folder }
     let folder: URL
     let firmware: String?
     let date: Date
@@ -208,7 +209,7 @@ struct FirmwareBackups {
 /// protocol 3 restarts code.py by itself once the files are there. A new boot.py runs only at
 /// power-on, so then Tinktone ejects the disk and asks the mic to switch off: fully squeezing the
 /// handle switches it on with the new firmware. If the copy fails, or the new firmware doesn't
-/// answer, the old files go back.
+/// answer, the old files go back. A restore puts a backup back the same way.
 final class FirmwareUpdate {
   enum State: Equatable {
     case idle
@@ -234,7 +235,12 @@ final class FirmwareUpdate {
   /// Writes one file; tests replace it to make writes fail.
   var writer: (MicDisk, Data, String) throws -> Void = { try $0.write($1, to: $2) }
 
+  /// The firmware this build carries.
   private let firmware: FirmwareSet
+  /// What goes on the mic: the bundled firmware, or a restore point.
+  private var target: FirmwareSet
+  /// Whether the running or last job put a restore point back.
+  private(set) var restoring = false
   private let backups: FirmwareBackups
   private let findDisk: () -> MicDisk?
   private let send: (String) -> Void
@@ -264,6 +270,7 @@ final class FirmwareUpdate {
     after: @escaping (TimeInterval, @escaping () -> Void) -> Void
   ) {
     self.firmware = firmware
+    target = firmware
     self.backups = backups
     self.findDisk = findDisk
     self.send = send
@@ -276,12 +283,17 @@ final class FirmwareUpdate {
   var version: String? { firmware.version }
   var running: Bool { step != .none }
 
-  /// Starts the update of a mic that answered hello with `protocolVersion` and `firmware`.
-  func start(protocolVersion: Int, firmware micFirmware: String) {
+  /// Starts the update of a mic that answered hello with `protocolVersion` and `firmware`, or,
+  /// with `backup`, puts that restore point back the same way.
+  func start(
+    protocolVersion: Int, firmware micFirmware: String, restoring backup: FirmwareSet? = nil
+  ) {
     guard !running else { return }
+    target = backup ?? firmware
+    restoring = backup != nil
     state = .updating
     go(.preparing)
-    let paths = Array(firmware.files.keys)
+    let paths = Array(Set(firmware.files.keys).union(target.files.keys))
     let backups = self.backups
     let findDisk = self.findDisk
     work { [weak self] in
@@ -310,7 +322,7 @@ final class FirmwareUpdate {
     case .success(let (disk, before)):
       self.disk = disk
       self.before = before
-      plan = FirmwarePlan(firmware: firmware, disk: before)
+      plan = FirmwarePlan(firmware: target, disk: before)
       if protocolVersion >= Self.pauseProtocol {
         go(.pausing)
         send("pause")
@@ -332,9 +344,9 @@ final class FirmwareUpdate {
       paused = true
       copy()
     case (.pausing, .error(let reason)):
-      fail("The mic refused the update: " + reason)
+      fail("The mic refused the \(restoring ? "restore" : "update"): " + reason)
     case (.starting, .hello(let version, _)), (.squeeze, .hello(let version, _)):
-      guard version == firmware.version else { return }
+      guard target.version == nil || version == target.version else { return }
       if step == .starting && plan?.bootChanged == true {
         switchOff()
       } else {
@@ -347,7 +359,7 @@ final class FirmwareUpdate {
   private func copy() {
     guard let disk, let plan else { return }
     go(.copying)
-    let files = firmware.files
+    let files = target.files
     let before = self.before
     let writer = self.writer
     work { [weak self] in
@@ -396,7 +408,8 @@ final class FirmwareUpdate {
     let writer = self.writer
     work { [weak self] in
       let note = Self.putBack(plan.copies, from: before, on: disk, with: writer)
-      self?.main { self?.fail("The new firmware didn’t start. " + note) }
+      let started = self?.restoring == true ? "The restored firmware" : "The new firmware"
+      self?.main { self?.fail(started + " didn’t start. " + note) }
     }
   }
 

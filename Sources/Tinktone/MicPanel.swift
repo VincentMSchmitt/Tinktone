@@ -7,6 +7,8 @@ struct MicPanel: View {
   @ObservedObject var model: Controller
   /// The picker's tag while the mic's sleep time hasn't been read yet.
   private let notRead = -1
+  /// The Restore sheet. The panel is the root of its window, so it keeps this object.
+  @ObservedObject var restore = RestoreChoice()
   var body: some View {
     Form {
       Section("Mic") {
@@ -20,11 +22,20 @@ struct MicPanel: View {
             {
               Button("Update to \(version)", action: model.updateMicFirmware)
             }
+            if model.updateState != .updating {
+              Button("Restore…") {
+                model.refreshRestorePoints()
+                restore.chosen = model.restorePoints.first?.folder
+                restore.shown = true
+              }.disabled(!model.micConnected || model.restorePoints.isEmpty)
+                .help("Put the mic’s files from before an earlier update back")
+            }
           }
         }
         if let note = micFirmwareNote(
           state: model.updateState, connected: model.micConnected,
-          available: model.micUpdateAvailable, bundled: model.bundledFirmware)
+          available: model.micUpdateAvailable, bundled: model.bundledFirmware,
+          restoring: model.restoringFirmware)
         {
           Text(note).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -52,21 +63,66 @@ struct MicPanel: View {
         }
       }
     }.formStyle(.grouped)
+      .onAppear(perform: model.refreshRestorePoints)
+      .sheet(isPresented: $restore.shown) { RestoreSheet(model: model, restore: restore) }
+  }
+}
+
+/// Whether the Restore sheet is shown, and the restore point picked in it.
+final class RestoreChoice: ObservableObject {
+  @Published var shown = false
+  @Published var chosen: URL?
+}
+
+/// Settings → Mic → Restore: picks a backup of the mic's files to put back.
+struct RestoreSheet: View {
+  @ObservedObject var model: Controller
+  @ObservedObject var restore: RestoreChoice
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Restore the Mic’s Firmware").font(.headline)
+      Text(
+        "Tinktone backs up the mic’s files before every update and restore. Pick the files to put back. The files on the mic now are backed up first."
+      ).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      Picker("Restore point", selection: $restore.chosen) {
+        ForEach(model.restorePoints) { Text(restorePointTitle($0)).tag(Optional($0.folder)) }
+      }
+      HStack {
+        Spacer()
+        Button("Cancel") { restore.shown = false }.keyboardShortcut(.cancelAction)
+        Button("Restore") {
+          if let backup = model.restorePoints.first(where: { $0.folder == restore.chosen }) {
+            model.restoreMicFirmware(backup)
+          }
+          restore.shown = false
+        }.keyboardShortcut(.defaultAction)
+          .disabled(restore.chosen == nil || !model.micConnected)
+      }
+    }.padding(20).frame(width: 440)
   }
 }
 
 /// What Settings → Mic says about the mic's firmware and its update, or nil.
 func micFirmwareNote(
-  state: FirmwareUpdate.State, connected: Bool, available: Bool, bundled: String?
+  state: FirmwareUpdate.State, connected: Bool, available: Bool, bundled: String?,
+  restoring: Bool = false
 ) -> String? {
   switch state {
-  case .updating: return "Updating the firmware…"
+  case .updating: return restoring ? "Restoring the firmware…" : "Updating the firmware…"
   case .squeeze: return "Fully squeeze the handle to switch the mic on."
-  case .failed(let reason): return "The update failed. " + reason
+  case .failed(let reason): return (restoring ? "The restore failed. " : "The update failed. ") + reason
   case .idle:
     guard available, let bundled else { return nil }
     return connected
       ? "Tinktone has firmware \(bundled) for the mic."
       : "Plug in the mic’s USB cable to update its firmware to \(bundled)."
   }
+}
+
+/// A restore point as the Restore sheet names it, such as
+/// "Firmware 0.1.1, 17 December 2026 at 14:40".
+func restorePointTitle(_ backup: FirmwareBackups.Backup) -> String {
+  let firmware = backup.firmware.map { "Firmware " + $0 } ?? "Unknown firmware"
+  return firmware + ", "
+    + backup.date.formatted(.dateTime.day().month(.wide).year().hour().minute())
 }

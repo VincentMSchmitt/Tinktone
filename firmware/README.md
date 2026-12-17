@@ -65,6 +65,11 @@ Tinktone carries when the mic's is older. Click it:
 If the copy fails or the new firmware doesn't start, Tinktone puts the old files back and says
 why.
 
+To go back to the firmware from before an update, click **Restore…** in Settings → Mic, pick a
+restore point by its firmware version and time, and click Restore. Tinktone first backs up the
+files on the mic, so a restore can be undone the same way, and then puts the restore point back
+like an update.
+
 Copying the changed files to TINKTONE by hand with `cp -X` still works: the mic restarts the
 code on its own, and a changed `boot.py` takes effect only at the next power-on.
 

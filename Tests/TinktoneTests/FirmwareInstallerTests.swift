@@ -419,3 +419,69 @@ final class UpdateBench {
         == "The update failed. The disk is full. The old files are back on the mic.")
   }
 }
+
+@Suite struct FirmwareRestoreTests {
+  let bundled = [
+    "boot.py": "boot 1", "code.py": "code 3", "protocol.py": "FIRMWARE_VERSION = \"0.2.1\"",
+    "lib/new.py": "new",
+  ]
+  let older = [
+    "boot.py": "boot 1", "code.py": "code 1", "protocol.py": "FIRMWARE_VERSION = \"0.1.1\"",
+  ]
+
+  @Test func aRestorePointIsCopiedBackLikeAnUpdate() {
+    let bench = UpdateBench(disk: bundled, firmware: bundled)
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
+    #expect(bench.update.restoring)
+    bench.update.heard(.paused)
+    #expect(bench.disk == older)
+    #expect(bench.sent == ["pause", "reload"])
+    bench.update.heard(.hello(firmware: "0.1.1", protocolVersion: 2))
+    #expect(bench.update.state == .idle)
+    #expect(bench.finished == ["0.1.1"])
+  }
+
+  @Test func theFilesOnTheMicAreBackedUpBeforeARestore() {
+    let bench = UpdateBench(disk: bundled, firmware: bundled)
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
+    let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
+    #expect(backups.list().first?.firmware == "0.2.1")
+    #expect(backups.list().first?.files() == data(bundled))
+  }
+
+  @Test func anUpdateAfterARestoreCopiesTheBundledFirmwareAgain() {
+    let bench = UpdateBench(disk: bundled, firmware: bundled)
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
+    bench.update.heard(.paused)
+    bench.update.heard(.hello(firmware: "0.1.1", protocolVersion: 2))
+    bench.update.start(protocolVersion: 2, firmware: "0.1.1")
+    #expect(!bench.update.restoring)
+    #expect(bench.disk["code.py"] == "code 3")
+  }
+
+  @Test func restorePointsNameTheirFirmwareAndTime() {
+    let backup = FirmwareBackups.Backup(
+      folder: URL(fileURLWithPath: "/x"), firmware: "0.1.1",
+      date: Date(timeIntervalSince1970: 1_797_514_830))
+    let title = restorePointTitle(backup)
+    #expect(title.hasPrefix("Firmware 0.1.1, "))
+    #expect(!title.contains("·"))
+    let unknown = FirmwareBackups.Backup(
+      folder: URL(fileURLWithPath: "/x"), firmware: nil, date: Date())
+    #expect(restorePointTitle(unknown).hasPrefix("Unknown firmware, "))
+  }
+
+  @Test func theNoteSaysWhenItIsARestore() {
+    #expect(
+      micFirmwareNote(
+        state: .updating, connected: true, available: false, bundled: "0.2.1", restoring: true)
+        == "Restoring the firmware…")
+    #expect(
+      micFirmwareNote(
+        state: .failed("The disk is full."), connected: true, available: false, bundled: "0.2.1",
+        restoring: true) == "The restore failed. The disk is full.")
+  }
+}

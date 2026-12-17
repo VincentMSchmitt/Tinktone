@@ -77,11 +77,26 @@ final class Controller: ObservableObject {
     guard micConnected, let micProtocol, let micFirmware else { return }
     firmwareUpdate?.start(protocolVersion: micProtocol, firmware: micFirmware)
   }
+  /// Settings → Mic → Restore: puts a restore point back onto the mic, after backing up what is
+  /// on it now.
+  func restoreMicFirmware(_ backup: FirmwareBackups.Backup) {
+    let files = backup.files()
+    guard micConnected, let micProtocol, let micFirmware, !files.isEmpty else { return }
+    firmwareUpdate?.start(
+      protocolVersion: micProtocol, firmware: micFirmware, restoring: FirmwareSet(files: files))
+  }
+  /// The backups the Restore sheet offers, newest first.
+  @Published private(set) var restorePoints = [FirmwareBackups.Backup]()
+  func refreshRestorePoints() { restorePoints = FirmwareBackups.standard.list() }
+  /// Whether the running or last firmware job is a restore.
+  var restoringFirmware: Bool { firmwareUpdate?.restoring == true }
   private func updateChanged(_ state: FirmwareUpdate.State) {
     updateState = state
+    if state != .updating { refreshRestorePoints() }
     if case .failed(let reason) = state, settingsInFront?() != true {
+      let job = restoringFirmware ? "restore" : "update"
       notify(TinktoneNotification(
-        id: "firmware-update", title: "The firmware update failed", body: reason, pane: "Mic"))
+        id: "firmware-update", title: "The firmware \(job) failed", body: reason, pane: "Mic"))
     }
   }
   /// Says once per bundled version that it is ready for the mic.
