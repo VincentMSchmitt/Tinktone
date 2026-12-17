@@ -223,6 +223,10 @@ final class UpdateBench {
   var states = [FirmwareUpdate.State]()
   var finished = [String]()
   var failWrites = false
+  /// Every file Tinktone tried to write, in order.
+  var attempts = [String]()
+  /// Whether a write to a path fails, as a locked file's does.
+  var refuse: (String) -> Bool = { _ in false }
   let diskRoot: URL
   let update: FirmwareUpdate
 
@@ -247,6 +251,10 @@ final class UpdateBench {
     update.changed = { [unowned self] in states.append($0) }
     update.finished = { [unowned self] in finished.append($0) }
     update.writer = { [unowned self] disk, data, path in
+      attempts.append(path)
+      if refuse(path) {
+        throw Failure("Couldn’t open \(path) on the mic disk: Operation not permitted.")
+      }
       if failWrites && path == "code.py" {
         failWrites = false
         throw Failure("The disk is full.")
@@ -374,6 +382,44 @@ final class UpdateBench {
     bench.update.start(protocolVersion: 3, firmware: "0.1.1")
     bench.update.heard(.paused)
     #expect(bench.disk == new)
+  }
+
+  @Test func aCopyThatFailsPartwayPutsBackOnlyTheFilesItChanged() {
+    // mic.py is copied, then protocol.py can't be opened and keeps its old bytes.
+    var three = new
+    three["mic.py"] = "mic 2"
+    let bench = UpdateBench(disk: old.merging(["mic.py": "mic 1"]) { a, _ in a }, firmware: three)
+    bench.refuse = { $0 == "protocol.py" }
+    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.heard(.paused)
+    #expect(bench.attempts == ["mic.py", "protocol.py", "mic.py"])
+    #expect(bench.disk == old.merging(["mic.py": "mic 1"]) { a, _ in a })
+    #expect(
+      bench.update.state
+        == .failed(
+          "Couldn’t open protocol.py on the mic disk: Operation not permitted. "
+            + "The old files are back on the mic."))
+  }
+
+  @Test func aFileThatCanNotBePutBackDoesNotStopTheOthers() {
+    // mic.py and protocol.py are copied, code.py fails; then mic.py can't be written again.
+    var three = new
+    three["mic.py"] = "mic 2"
+    let bench = UpdateBench(disk: old.merging(["mic.py": "mic 1"]) { a, _ in a }, firmware: three)
+    bench.failWrites = true
+    bench.refuse = { [unowned bench] path in
+      path == "mic.py" && bench.attempts.filter { $0 == path }.count > 1
+    }
+    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.heard(.paused)
+    #expect(bench.disk["protocol.py"] == old["protocol.py"])
+    #expect(bench.disk["mic.py"] == "mic 2")
+    #expect(
+      bench.update.state
+        == .failed(
+          "The disk is full. The old mic.py couldn’t be put back: Couldn’t open mic.py on the mic "
+            + "disk: Operation not permitted. A copy is in "
+            + "~/Library/Application Support/Tinktone/Mic backup."))
   }
 
   @Test func aMicThatDoesNotPauseFailsTheUpdateWithoutCopying() {

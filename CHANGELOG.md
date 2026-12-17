@@ -93,3 +93,7 @@ All notable changes to Tinktone are recorded here. The format follows
 - A firmware update or restore that doesn't fit on the mic disk no longer
   starts. Before, the copy ran out of space and could leave the mic with
   damaged files. Settings → Mic now says how much space is missing.
+- When a firmware update fails partway, Tinktone puts back only the files
+  that changed, and a file it can't put back no longer stops the others.
+  Before, it wrote every file again and gave up at the first one it
+  couldn't write.

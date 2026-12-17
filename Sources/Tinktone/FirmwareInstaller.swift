@@ -482,21 +482,25 @@ final class FirmwareUpdate {
     }
   }
 
-  /// Writes back what was at `paths` before the update, and says how that went. A file that is
-  /// new with the update stays: the old code doesn't import it.
+  /// Writes back what was at `paths` before the update where the mic disk now holds something
+  /// else, and says how that went. A file that can't be written back doesn't stop the others
+  /// (#30). A file that is new with the update stays: the old code doesn't import it.
   private static func putBack(
     _ paths: [String], from before: [String: Data], on disk: MicDisk,
     with writer: (MicDisk, Data, String) throws -> Void
   ) -> String {
-    do {
-      for path in FirmwarePlan.codeLast(paths) {
-        if let data = before[path] { try writer(disk, data, path) }
+    var failures = [String]()
+    for path in FirmwarePlan.codeLast(paths) {
+      guard let data = before[path], disk.read([path])[path] != data else { continue }
+      do {
+        try writer(disk, data, path)
+      } catch {
+        failures.append("The old \(path) couldn’t be put back: \(error.localizedDescription)")
       }
-      return "The old files are back on the mic."
-    } catch {
-      return "The old files couldn’t be put back: \(error.localizedDescription) A copy is in "
-        + "~/Library/Application Support/Tinktone/Mic backup."
     }
+    guard !failures.isEmpty else { return "The old files are back on the mic." }
+    return failures.joined(separator: " ")
+      + " A copy is in ~/Library/Application Support/Tinktone/Mic backup."
   }
 
   private func go(_ next: Step) {
