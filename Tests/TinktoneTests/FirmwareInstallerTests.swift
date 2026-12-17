@@ -407,7 +407,9 @@ final class UpdateBench {
     three["mic.py"] = "mic 2"
     let bench = UpdateBench(disk: old.merging(["mic.py": "mic 1"]) { a, _ in a }, firmware: three)
     bench.failWrites = true
-    bench.refuse = { path in path == "mic.py" && bench.attempts.filter { $0 == path }.count > 1 }
+    bench.refuse = { [unowned bench] path in
+      path == "mic.py" && bench.attempts.filter { $0 == path }.count > 1
+    }
     bench.update.start(protocolVersion: 3, firmware: "0.1.1")
     bench.update.heard(.paused)
     #expect(bench.disk["protocol.py"] == old["protocol.py"])
