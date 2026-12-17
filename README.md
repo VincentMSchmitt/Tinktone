@@ -1,7 +1,7 @@
 # Tinktone
 
-Tinktone turns a Teenage Engineering EP-2350 "Ting" mic into a voice and
-button controller for AI coding agents such as Claude Code and Codex.
+Tinktone turns a Teenage Engineering EP-2350 mic, sold as "FX MIC" and earlier
+as "Ting", into a voice and button controller for AI coding agents such as Claude Code and Codex.
 
 Hold the handle, talk, let go, and the dictation is typed into the app in
 front. Tinktone's own firmware for the mic sends every button press as data
@@ -18,7 +18,7 @@ Swift.
 ## Install
 
 You need macOS 26 or newer on a Mac with SpeechTranscriber support, Apple's command line tools
-(`xcode-select --install`), the Ting mic with the Tinktone firmware, and a
+(`xcode-select --install`), the mic with the Tinktone firmware, and a
 USB audio adapter for its line-out. [firmware/README.md](firmware/README.md)
 says how to put the firmware on the mic.
 
@@ -55,7 +55,7 @@ you from the permissions to the first dictation and button press.
 - [Assign shortcuts](docs/assign-shortcuts.md) to the sixteen slots.
 - [Listening status and sounds](docs/listening-status-and-sounds.md) lists
   what the status row, the menu and the alert sounds mean.
-- [The Ting mic](docs/ting-mic.md) describes the hardware.
+- [The mic](docs/ting-mic.md) describes the hardware.
 
 Version numbers cover the settings file `~/.tinktone/config.json` and the
 Tinktone firmware's data. A change that makes an existing settings file or

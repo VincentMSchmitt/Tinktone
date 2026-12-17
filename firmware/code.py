@@ -1,4 +1,4 @@
-# Tinktone's firmware for the EP-2350 "Ting" mic, on CircuitPython 11 (ADR 8, ADR 10).
+# Tinktone's firmware for the EP-2350 mic, on CircuitPython 11 (ADR 8, ADR 10).
 #
 # It replaces the stock voice effects and sound playback. Over the line-out at 48 kHz:
 # - the voice while the handle is held, low-passed below the data band, at the knob's level;

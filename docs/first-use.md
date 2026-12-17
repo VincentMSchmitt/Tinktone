@@ -1,7 +1,7 @@
 # First use
 
 This tutorial takes you from a freshly installed Tinktone to your first
-dictation and your first button press. You need the Ting mic with the
+dictation and your first button press. You need the mic with the
 Tinktone firmware ([firmware/README.md](../firmware/README.md) says how to put
 it on), a 3.5 mm cable, a USB audio adapter, and Tinktone installed as the
 [README](../README.md#install) describes.

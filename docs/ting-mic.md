@@ -1,7 +1,9 @@
-# The Ting mic
+# The mic
 
-Hardware reference for the Teenage Engineering EP-2350 "Ting" as Tinktone uses it: a voice and
-button input device for AI coding agents. Tinktone needs its own firmware on the mic
+Hardware reference for the Teenage Engineering EP-2350 as Tinktone uses it: a voice and button
+input device for AI coding agents. Teenage Engineering sells it as "FX MIC" and sold it earlier as
+"Ting", the same hardware in another colour and under another name.
+Tinktone needs its own firmware on the mic
 ([ADR 8](adr/0008-send-the-mic-controls-as-data-from-our-own-firmware.md)):
 [firmware/README.md](../firmware/README.md) says how to put it on,
 [The mic's data protocol](mic-data-protocol.md) what it sends, and [The mic's pins](mic-pins.md)
@@ -64,7 +66,7 @@ With the Tinktone firmware:
                  ┌─────────────────────────────┐
    USB-C ───────▶│ Power (5V/1A) + TINGDISK     │   files only — NO audio
                  │ mass storage when powered on │
-   EP-2350 Ting  └─────────────────────────────┘
+   EP-2350       └─────────────────────────────┘
         │
         │ stereo line-out (analog, 2 VRMS): voice, and with the Tinktone firmware its data
         ▼
@@ -95,6 +97,6 @@ tried yet.
 
 ## Sources
 - **On-device `readme.pdf`** (TINGDISK) — authoritative for config schema, effect ranges, controls, recovery.
-- [EP-2350 ting guide](https://teenage.engineering/guides/ep-2350) · [downloads/firmware](https://teenage.engineering/downloads/ep-2350) · [sound packs](https://teenage.engineering/downloads/ep-2350/sound-packs)
+- [EP-2350 guide](https://teenage.engineering/guides/ep-2350) · [downloads/firmware](https://teenage.engineering/downloads/ep-2350) · [sound packs](https://teenage.engineering/downloads/ep-2350/sound-packs)
 - [OP Forums: config.json discussion](https://op-forums.com/t/ep-2350-ting-customizable-samples-and-effects-via-config-json/30479)
 - [Unofficial Ting Preset Editor](https://labs-te-ting-preset.vercel.app/)
