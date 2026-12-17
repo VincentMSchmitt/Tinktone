@@ -177,7 +177,6 @@ func flashOffered(_ state: MicFlash.State) -> Bool {
 func firmwareShown(_ other: OtherFirmware?, read: String?) -> String {
   switch other {
   case .stock: return "Teenage Engineering’s"
-  case .circuitPython: return "CircuitPython"
   case nil: return read ?? "Not read yet"
   }
 }

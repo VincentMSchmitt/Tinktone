@@ -23,19 +23,17 @@ struct BootDrive: Equatable {
   }
 }
 
-/// The firmware on a mic whose mic disk isn't TINKTONE.
+/// The firmware on a mic whose mic disk isn't TINKTONE. CircuitPython alone, with its mic disk
+/// CIRCUITPY, happens only to a user who flashed it by hand, and is left to them.
 enum OtherFirmware: Equatable {
   /// Teenage Engineering's, with its mic disk FX MIC DISK or TINGDISK.
   case stock(BootDrive.Mic)
-  /// CircuitPython without the Tinktone firmware, with its mic disk CIRCUITPY.
-  case circuitPython
 
   static func find(in volumes: [URL]) -> OtherFirmware? {
     for volume in volumes {
       switch volume.lastPathComponent {
       case "FX MIC DISK": return .stock(.fxMic)
       case "TINGDISK": return .stock(.ting)
-      case "CIRCUITPY" where MicDisk.namesMic(volume): return .circuitPython
       default: continue
       }
     }
@@ -246,7 +244,6 @@ func otherFirmwareNote(_ firmware: OtherFirmware) -> String {
   let only = " Tinktone works only with the Tinktone firmware."
   switch firmware {
   case .stock: return "The mic runs Teenage Engineering’s firmware." + only
-  case .circuitPython: return "The mic runs CircuitPython without the Tinktone firmware." + only
   }
 }
 

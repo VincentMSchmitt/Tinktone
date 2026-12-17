@@ -74,10 +74,10 @@ hardware can do, and Tinktone chooses what to use.
     11.0.0 for the EP-2350, kept in `firmware/circuitpython/` with its MIT licence, and a 1 MB
     FAT12 mic disk named TINKTONE with the firmware, written byte by byte, at flash 0x10100000,
     where CircuitPython 11 keeps the mic disk on this board. CircuitPython keeps a disk it finds,
-    so one flash through the boot drive sets up the mic. A mic disk named CIRCUITPY isn't
-    supported; it is flashed like any other.
-  - Settings → Mic flashes the `.uf2`: with a mic disk named FX MIC DISK, TINGDISK or CIRCUITPY
-    it offers Install Tinktone Firmware…, and Restore… offers the stock firmware from a file the
+    so one flash through the boot drive sets up the mic. A mic on CircuitPython alone, with its
+    mic disk CIRCUITPY, comes only from flashing it by hand, and Tinktone leaves it to the user.
+  - Settings → Mic flashes the `.uf2`: with a mic disk named FX MIC DISK or TINGDISK it offers
+    Install Tinktone Firmware…, and Restore… offers the stock firmware from a file the
     user downloaded, recognised by the text in its blocks. The click is the go-ahead: Tinktone
     listens for the boot drive, FX MIC BOOT or TING BOOT with `Model: EP-2350` in its
     `INFO_UF2.TXT`, only from then on, and copies the file onto it by itself. A mic disk that

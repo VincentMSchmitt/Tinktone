@@ -90,7 +90,7 @@ final class Controller: ObservableObject {
   func refreshRestorePoints() { restorePoints = FirmwareBackups.standard.list() }
   /// Whether the running or last firmware job is a restore.
   var restoringFirmware: Bool { firmwareUpdate?.restoring == true }
-  /// The firmware on the mic while its mic disk is FX MIC DISK, TINGDISK or CIRCUITPY.
+  /// The firmware on the mic while its mic disk is FX MIC DISK or TINGDISK.
   @Published private(set) var otherFirmware: OtherFirmware?
   /// The .uf2 this build carries (#35), which sets up a mic in one flash.
   let bundledUF2 = Bundle.main.resourceURL?.appendingPathComponent("Tinktone.uf2")
