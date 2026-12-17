@@ -35,6 +35,9 @@ All notable changes to Tinktone are recorded here. The format follows
   settings through a power-off, and names its disk TINKTONE. Copy the new
   `boot.py` and `settings.py` onto the mic as `firmware/README.md` says,
   then switch the mic off and on.
+- Firmware 0.1.1: the mic no longer offers USB MIDI and a USB keyboard and
+  mouse, which Tinktone doesn't use. Copy the new `boot.py` and
+  `protocol.py` onto the mic, then switch it off and on.
 
 ### Changed
 

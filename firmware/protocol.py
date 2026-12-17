@@ -33,7 +33,7 @@ WAKE = 4  # the mic has switched on; byte 1 is PROTOCOL_VERSION
 PROTOCOL_VERSION = 2
 # Which firmware this is, in semantic versioning, sent only in the answer to hello. Raise it with
 # every change to the firmware, and name it in the CHANGELOG.
-FIRMWARE_VERSION = "0.1.0"
+FIRMWARE_VERSION = "0.1.1"
 
 # The controls, as numbered in PRESS and RELEASE.
 MODE_BUTTON = 0
