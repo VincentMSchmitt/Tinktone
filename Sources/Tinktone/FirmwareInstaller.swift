@@ -74,15 +74,47 @@ struct FirmwarePlan {
   let copies: [String]
   /// A new boot.py runs only at the next power-on.
   let bootChanged: Bool
+  /// The size of each copied file and of the file it replaces (0 if none), in the order of copies.
+  private let sizes: [(new: Int, old: Int)]
+  /// The size of the "._" file macOS writes next to each file while it is copied.
+  static let appleDoubleSize = 4096
+
   init(firmware: FirmwareSet, disk: [String: Data]) {
     let changed = firmware.files.filter { disk[$0.key] != $0.value }.keys
     copies = Self.codeLast(Array(changed))
     bootChanged = changed.contains("boot.py")
+    sizes = copies.map { (firmware.files[$0]?.count ?? 0, disk[$0]?.count ?? 0) }
   }
   /// The paths in order, code.py last.
   static func codeLast(_ paths: [String]) -> [String] {
     paths.filter { $0 != "code.py" }.sorted() + paths.filter { $0 == "code.py" }
   }
+
+  /// The most free space the copy takes from the disk at any moment, on a disk that gives files
+  /// whole `cluster`-byte clusters. While a file is copied the disk holds the larger of the old
+  /// and the new file, and the "._" file.
+  func spaceNeeded(cluster: Int) -> Int {
+    func onDisk(_ bytes: Int) -> Int { (bytes + cluster - 1) / cluster * cluster }
+    var used = 0
+    var most = 0
+    for size in sizes {
+      let after = used + onDisk(size.new) - onDisk(size.old)
+      most = max(most, max(used, after) + onDisk(Self.appleDoubleSize))
+      used = after
+    }
+    return most
+  }
+
+  /// How many bytes the copy needs beyond what is free.
+  func missing(in space: DiskSpace) -> Int {
+    max(0, spaceNeeded(cluster: space.cluster) - space.free)
+  }
+}
+
+/// The free space on a disk, and the size of the clusters it gives files.
+struct DiskSpace: Equatable {
+  let free: Int
+  let cluster: Int
 }
 
 /// The mic disk, where the firmware's files live.
@@ -106,6 +138,13 @@ struct MicDisk {
     find(
       in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
         ?? [])
+  }
+
+  /// The free space on the disk, or nil when macOS can't tell.
+  func space() -> DiskSpace? {
+    var info = statfs()
+    guard statfs(root.path, &info) == 0, info.f_bsize > 0 else { return nil }
+    return DiskSpace(free: Int(info.f_bavail) * Int(info.f_bsize), cluster: Int(info.f_bsize))
   }
 
   /// The files at `paths` that are on the disk.
@@ -234,6 +273,8 @@ final class FirmwareUpdate {
   var finished: ((String) -> Void)?
   /// Writes one file; tests replace it to make writes fail.
   var writer: (MicDisk, Data, String) throws -> Void = { try $0.write($1, to: $2) }
+  /// The free space on the mic disk; tests replace it to fill the disk.
+  var space: (MicDisk) -> DiskSpace? = { $0.space() }
 
   /// The firmware this build carries.
   private let firmware: FirmwareSet
@@ -296,16 +337,30 @@ final class FirmwareUpdate {
     let paths = Array(Set(firmware.files.keys).union(target.files.keys))
     let backups = self.backups
     let findDisk = self.findDisk
+    let space = self.space
+    let target = self.target
+    let what = restoring ? "The restore point" : "The new firmware"
     work { [weak self] in
       var outcome: Result<(MicDisk, [String: Data]), Error>
       if let disk = findDisk() {
         let before = disk.read(paths)
-        do {
-          try backups.save(before, firmware: micFirmware, at: Date())
-          outcome = .success((disk, before))
-        } catch {
+        // A copy that runs out of space can leave the mic disk with files that are neither
+        // the old nor the new ones (#28), so nothing starts unless all of it fits.
+        let plan = FirmwarePlan(firmware: target, disk: before)
+        let missing = space(disk).map { plan.missing(in: $0) }
+        if let missing, missing > 0 {
           outcome = .failure(
-            Failure("Couldn’t back up the mic’s files: \(error.localizedDescription)"))
+            Failure(
+              "\(what) doesn’t fit on the mic disk: it needs \((missing + 1023) / 1024) KB more "
+                + "than is free. Nothing was changed."))
+        } else {
+          do {
+            try backups.save(before, firmware: micFirmware, at: Date())
+            outcome = .success((disk, before))
+          } catch {
+            outcome = .failure(
+              Failure("Couldn’t back up the mic’s files: \(error.localizedDescription)"))
+          }
         }
       } else {
         outcome = .failure(

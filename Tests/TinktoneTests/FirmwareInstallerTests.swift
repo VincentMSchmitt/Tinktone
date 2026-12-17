@@ -110,6 +110,42 @@ func data(_ files: [String: String]) -> [String: Data] { files.mapValues { Data(
   @Test func aMicThatIsUpToDateNeedsNothing() {
     let plan = FirmwarePlan(firmware: firmware, disk: firmware.files)
     #expect(plan.copies.isEmpty)
+    #expect(plan.spaceNeeded(cluster: 512) == 0)
+  }
+
+  /// `count` bytes of one letter.
+  func bytes(_ count: Int) -> Data { Data(repeating: 0x61, count: count) }
+
+  @Test func eachFileTakesWholeClustersAndTheAppleDoubleFileWhileItIsCopied() {
+    // code.py grows from one 512-byte cluster to two; macOS writes a 4096-byte "._" file too.
+    let plan = FirmwarePlan(
+      firmware: FirmwareSet(files: ["code.py": bytes(600)]), disk: ["code.py": bytes(100)])
+    #expect(plan.spaceNeeded(cluster: 512) == 512 + 4096)
+    let newFile = FirmwarePlan(firmware: FirmwareSet(files: ["lib/a.py": bytes(1)]), disk: [:])
+    #expect(newFile.spaceNeeded(cluster: 512) == 512 + 4096)
+  }
+
+  @Test func aFileThatShrinksFirstMakesRoomForOneThatGrowsLater() {
+    // a.py goes from four clusters to one before b.py goes from one to nine.
+    let plan = FirmwarePlan(
+      firmware: FirmwareSet(files: ["a.py": bytes(100), "b.py": bytes(4500)]),
+      disk: ["a.py": bytes(2000), "b.py": bytes(100)])
+    #expect(plan.copies == ["a.py", "b.py"])
+    #expect(plan.spaceNeeded(cluster: 512) == -1536 + 4096 + 4096)
+  }
+
+  @Test func aCopyThatOnlyShrinksStillNeedsRoomForTheAppleDoubleFile() {
+    let plan = FirmwarePlan(
+      firmware: FirmwareSet(files: ["a.py": bytes(100)]), disk: ["a.py": bytes(9000)])
+    #expect(plan.spaceNeeded(cluster: 512) == 4096)
+    #expect(plan.missing(in: DiskSpace(free: 0, cluster: 512)) == 4096)
+  }
+
+  @Test func whatIsMissingIsWhatIsNeededLessWhatIsFree() {
+    let plan = FirmwarePlan(
+      firmware: FirmwareSet(files: ["code.py": bytes(600)]), disk: ["code.py": bytes(100)])
+    #expect(plan.missing(in: DiskSpace(free: 4608, cluster: 512)) == 0)
+    #expect(plan.missing(in: DiskSpace(free: 4000, cluster: 512)) == 608)
   }
 }
 
@@ -317,6 +353,29 @@ final class UpdateBench {
     #expect(bench.finished.isEmpty)
   }
 
+  @Test func firmwareThatDoesNotFitIsNeitherCopiedNorAnnounced() {
+    let bench = UpdateBench(disk: old, firmware: new)
+    bench.update.space = { _ in DiskSpace(free: 1000, cluster: 512) }
+    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    #expect(bench.disk == old)
+    #expect(bench.sent.isEmpty)
+    #expect(
+      bench.update.state
+        == .failed(
+          "The new firmware doesn’t fit on the mic disk: it needs 4 KB more than is free. "
+            + "Nothing was changed."))
+    let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
+    #expect(backups.list().isEmpty)
+  }
+
+  @Test func firmwareThatFitsExactlyIsCopied() {
+    let bench = UpdateBench(disk: old, firmware: new)
+    bench.update.space = { _ in DiskSpace(free: 4096, cluster: 512) }
+    bench.update.start(protocolVersion: 3, firmware: "0.1.1")
+    bench.update.heard(.paused)
+    #expect(bench.disk == new)
+  }
+
   @Test func aMicThatDoesNotPauseFailsTheUpdateWithoutCopying() {
     let bench = UpdateBench(disk: old, firmware: new)
     bench.update.start(protocolVersion: 3, firmware: "0.1.1")
@@ -449,6 +508,20 @@ final class UpdateBench {
     let backups = FirmwareBackups(folder: bench.scratch.url.appendingPathComponent("Mic backup"))
     #expect(backups.list().first?.firmware == "0.2.1")
     #expect(backups.list().first?.files() == data(bundled))
+  }
+
+  @Test func aRestorePointThatDoesNotFitIsNotCopied() {
+    let bench = UpdateBench(disk: bundled, firmware: bundled)
+    bench.update.space = { _ in DiskSpace(free: 0, cluster: 512) }
+    bench.update.start(
+      protocolVersion: 3, firmware: "0.2.1", restoring: FirmwareSet(files: data(older)))
+    #expect(bench.disk == bundled.filter { $0.key != "lib/new.py" })
+    #expect(bench.sent.isEmpty)
+    #expect(
+      bench.update.state
+        == .failed(
+          "The restore point doesn’t fit on the mic disk: it needs 4 KB more than is free. "
+            + "Nothing was changed."))
   }
 
   @Test func anUpdateAfterARestoreCopiesTheBundledFirmwareAgain() {

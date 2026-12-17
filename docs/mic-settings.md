@@ -53,7 +53,9 @@ Errors:
 ## Firmware updates
 
 Settings → Mic updates the firmware ([firmware/README.md](../firmware/README.md#update-it)).
-Tinktone sends `pause` and waits up to 3 seconds for `ok paused`, copies the changed files onto
+First Tinktone checks that the changed files fit on the mic disk, counted in whole clusters and
+with room for the 4 KB `._` file macOS writes next to each file; if they don't, it sends nothing.
+Then it sends `pause` and waits up to 3 seconds for `ok paused`, copies the changed files onto
 the mic disk, then sends `reload` and asks `hello` once a second until the mic answers with the
 new firmware version. When `boot.py` changed, Tinktone ejects the mic disk and sends
 `switch off` instead of `reload`: the new `boot.py` runs at the next power-on. A mic before

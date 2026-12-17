@@ -56,11 +56,13 @@ hardware can do, and Tinktone chooses what to use.
   file the user downloads.
   - The app carries the firmware, with the Adafruit libraries it needs (MIT) in `firmware/lib/`.
     Settings → Mic offers an update when the mic's firmware version is older than the app's.
-  - An update backs up the firmware's files on the mic disk to the Mac, then copies only the
-    files that differ, `code.py` last, writing their bytes only and waiting until the disk has
-    them. A mic from protocol 3 on pauses CircuitPython's reload on `pause` and restarts the code
-    on `reload`, so it never starts half-copied code; the pause ends by itself after a minute. An
-    older mic restarts the code by itself once the files are there.
+  - An update starts only if the changed files fit on the mic disk: a copy that runs out of space
+    can leave files that are neither the old nor the new ones. It backs up the firmware's files
+    on the mic disk to the Mac, then copies only the files that differ, `code.py` last, writing
+    their bytes only and waiting until the disk has them. A mic from protocol 3 on pauses
+    CircuitPython's reload on `pause` and restarts the code on `reload`, so it never starts
+    half-copied code; the pause ends by itself after a minute. An older mic restarts the code by
+    itself once the files are there.
   - A new `boot.py` runs only at power-on: Tinktone ejects the mic disk and sends `switch off`.
     The mic runs a band of light through its LEDs, the mode LEDs from the top and then the slot
     LEDs, and resets, which switches it off, and fully squeezing the handle starts the new
