@@ -41,6 +41,7 @@ final class SettingsTabs: NSTabViewController {
     tabStyle = .toolbar
     title = "Tinktone Settings"
     add("Buttons", "keyboard", ButtonPanel(model: model))
+    add("Mic", "mic", MicPanel(model: model))
     add("Audio", "waveform", Panel(model: model, pane: .audio))
     add("Privacy", "hand.raised", Panel(model: model, pane: .privacy))
     add("General", "gearshape", Panel(model: model, pane: .general))

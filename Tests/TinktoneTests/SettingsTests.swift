@@ -47,7 +47,7 @@ import Testing
       #expect(item.viewController!.preferredContentSize.width == 630, "\(item.label)")
     }
     for (pane, height) in sizes { #expect(height > 50 && height < 1500, "\(pane): \(height)") }
-    #expect(Set(sizes.values).count == 4)
+    #expect(Set(sizes.values).count == 5)
     #expect(sizes["General"]! + 150 < sizes["Audio"]!)
   }
 

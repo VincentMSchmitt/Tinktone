@@ -4,7 +4,8 @@
 
 Accepted (2026-12-16). Supersedes [ADR 1](0001-detect-mic-buttons-as-audio-tones.md) and
 [ADR 7](0007-turn-the-buttons-off-with-no-mode-led.md). Its data link is superseded by
-[ADR-0010](0010-send-faster-with-sixteen-pitches-and-a-pitched-pilot.md) (2026-12-17).
+[ADR-0010](0010-send-faster-with-sixteen-pitches-and-a-pitched-pilot.md) (2026-12-17). Its USB
+setup was worked out on 2026-12-17: the settings port, the names on USB and the two versions.
 
 ## Context
 
@@ -27,6 +28,12 @@ Spikes on the branch `spike/high-band-data` measured the path through the user's
 - At 500 bits/s with Hamming(7,4) and interleaving, 2 of 1,197 frames were lost, none of 240
   while the user talked loudly.
 
+A spike on the branch `spike/mic-settings` showed that the chip's non-volatile memory (4 KB)
+keeps a value through a power-off, that a second serial port works next to the console while
+the Mac can still write to the mic disk, and that saving stalls the mic for about 40 ms, which
+made its audio input lose samples on 3 of 4 saves. macOS names a port's file after the USB
+socket, not after anything the firmware can set.
+
 ## Decision
 
 We will write our own firmware for the mic in CircuitPython, kept in `firmware/` in this
@@ -39,13 +46,28 @@ hardware can do, and Tinktone chooses what to use.
   frames at 500 bits/s with Hamming(7,4), interleaving, a sync word and a CRC-16. They carry
   every press, Execute with its mode and slot (sent twice), the handle position, the knob, and
   its full state repeated while anything changes, so a lost frame is made good by the next one.
-  It reports going to sleep and waking up, with its firmware version.
+  It reports going to sleep and waking up, with its protocol version.
 - The voice is low-passed below the data band. The knob sets the voice level only.
 - Tinktone finds the data band for each adapter by calibration: over USB it has the mic play a
   sweep and measures what arrives. Until then the mic uses 15–19.5 kHz.
-- USB is for setup only: a serial channel for requests and settings, which the mic keeps in its
-  own memory, and the mic disk for firmware files. Tinktone installs and updates the firmware,
-  and flashes the stock firmware back from a file the user downloads.
+- USB is for setup only: a settings port, a second serial port next to the console, for
+  requests and settings, which the mic keeps in its own memory, and the mic disk for firmware
+  files. Tinktone installs and updates the firmware, and flashes the stock firmware back from a
+  file the user downloads.
+  - The firmware names everything on USB: the mic disk TINKTONE, the ports Tinktone Console and
+    Tinktone Settings, and the device EP-2350 FX MIC by Teenage Engineering. Tinktone finds the
+    settings port by its name and checks the answer to `hello`.
+  - A request is one line of text, answered with one line, `ok …` or `error …`, so the port can
+    be tried by hand in a terminal. The mic refuses lines over 64 bytes and bytes that aren't
+    text, and nothing it receives stops it.
+  - The mic keeps its settings in the chip's non-volatile memory as one record: a marker, a
+    layout version, the values and a CRC-16. A blank, damaged or unknown record means the
+    defaults. It saves only a changed value, only while the handle is released and no frame is
+    playing, and confirms a change only once it is saved.
+  - Two versions: the firmware version, in semantic versioning, says which firmware it is and
+    goes only over USB. The protocol version, a counter, says which messages and requests the
+    firmware understands, rises only when they change, and goes with sleep and wake and over
+    USB.
 - Tinktone supports only this firmware. It stops detecting tones (ADR 1) and loading them onto
   the mic (ADR 7); a mic with the stock firmware has to be flashed first.
 
@@ -64,3 +86,9 @@ hardware can do, and Tinktone chooses what to use.
   why calibration decides the band.
 - CircuitPython kept up at 48 kHz once frame buffers were made at startup, but it is slow; the
   firmware may have to move to C.
+- The mic's settings change only while its USB cable is plugged in, which forms a ground loop
+  with some audio adapters. Tinktone shows what the mic said last.
+- A change to `boot.py`, which names the mic and opens the settings port, takes effect only at
+  the next power-on: a reset from software switches this mic off.
+- Tools that look for a disk named CIRCUITPY, such as circup and Mu, no longer find the mic on
+  their own.

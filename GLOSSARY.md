@@ -37,6 +37,12 @@ The mic switched off by its firmware after going unused. Fully squeezing the
 handle wakes it.
 _Avoid_: standby, power-save, idle
 
+**Sleep time**:
+How long the mic stays on unused on batteries before it switches itself off:
+5 minutes unless set in Settings → Mic. Settings → Mic says "Switch off
+after".
+_Avoid_: timeout, auto-off
+
 **Mode button**:
 The mic's orange button; it moves to the next mode, and after mode 4 to mode off.
 _Avoid_: orange button, preset button
@@ -105,7 +111,7 @@ _Avoid_: blocked app, deny list
 
 **Mic disk**:
 The disk the mic shows on the Mac over USB-C, where its firmware's files
-live. With the Tinktone firmware it is CIRCUITPY; with the stock firmware
+live. With the Tinktone firmware it is TINKTONE; with the stock firmware
 it can appear as FX MIC DISK or TINGDISK.
 _Avoid_: mic storage, USB drive
 
@@ -118,6 +124,22 @@ _Avoid_: factory firmware, original firmware
 Tinktone's own firmware for the mic, in `firmware/`. It replaces the stock
 firmware and sends the mic's controls as data above the voice.
 _Avoid_: custom firmware, our firmware
+
+**Settings port**:
+The serial port over USB on which Tinktone reads and changes the mic's
+settings, named Tinktone Settings. It exists with the Tinktone firmware,
+next to the serial console, named Tinktone Console.
+_Avoid_: data port, serial channel, CDC2
+
+**Firmware version**:
+Which Tinktone firmware the mic runs, in semantic versioning, such as 0.1.0.
+_Avoid_: firmware build
+
+**Protocol version**:
+Which messages and settings requests the Tinktone firmware understands: a
+counter that rises only when they change. A mic below 2 has no settings
+port.
+_Avoid_: firmware version (for this number)
 
 **Pilot**:
 The high tone the mic plays with the Tinktone firmware while the handle is

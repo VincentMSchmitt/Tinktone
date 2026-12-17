@@ -86,17 +86,17 @@ func bytes(hex: String) -> [UInt8]? {
     #expect(message.knob == 128)
   }
 
-  @Test func sleepAndWakeCarryTheFirmwareVersion() throws {
+  @Test func sleepAndWakeCarryTheProtocolVersion() throws {
     // Kind 3 (sleep) and 4 (wake), version 7, mode 2, slot 1.
     let sleep = try #require(MicMessage([0x35, 0x07, 0x02, 0, 0, 0]))
     #expect(sleep.kind == .sleep)
-    #expect(sleep.firmwareVersion == 7)
+    #expect(sleep.protocolVersion == 7)
     #expect(sleep.control == nil)
     #expect(sleep.mode == 2)
     let wake = try #require(MicMessage([0x41, 0x07, 0x01, 0, 0, 0]))
     #expect(wake.kind == .wake)
-    #expect(wake.firmwareVersion == 7)
-    #expect(micMessage(.press, .execute).firmwareVersion == nil)
+    #expect(wake.protocolVersion == 7)
+    #expect(micMessage(.press, .execute).protocolVersion == nil)
   }
 
   @Test func unknownMessagesAreRefused() {
@@ -135,7 +135,7 @@ func bytes(hex: String) -> [UInt8]? {
     // The recording starts with the mic waking up and ends with it going to sleep.
     #expect(heard.first?.kind == .wake)
     #expect(heard.filter { $0.kind == .wake || $0.kind == .sleep }.map(\.kind) == [.wake, .sleep])
-    #expect(heard.first?.firmwareVersion == 1)
+    #expect(heard.first?.protocolVersion == 2)
   }
 
   /// A mic that switched on counts its events from the start again: what it sends then must not

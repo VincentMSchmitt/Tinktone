@@ -83,8 +83,8 @@ struct MicMessage: Equatable {
   let number: Int
   /// The control pressed or released; nil for any other message.
   let control: Control?
-  /// The mic's firmware version, when it says it goes to sleep or woke up.
-  let firmwareVersion: Int?
+  /// Which protocol version the mic speaks, when it says it goes to sleep or woke up.
+  let protocolVersion: Int?
   /// 0 for mode off, then 1–4.
   let mode: Int
   /// 1–4.
@@ -106,14 +106,14 @@ struct MicMessage: Equatable {
     switch kind {
     case .state:
       control = nil
-      firmwareVersion = nil
+      protocolVersion = nil
     case .press, .release:
       guard let control = Control(rawValue: bytes[1]) else { return nil }
       self.control = control
-      firmwareVersion = nil
+      protocolVersion = nil
     case .sleep, .wake:
       control = nil
-      firmwareVersion = Int(bytes[1])
+      protocolVersion = Int(bytes[1])
     }
     mode = Int(bytes[2] & 0x07)
     guard mode <= 4 else { return nil }

@@ -1,0 +1,130 @@
+import unittest
+
+import mic
+import protocol
+import settings
+
+
+def talk(port, text):
+    """The replies to `text`, sent as bytes."""
+    return port.feed(text.encode())
+
+
+class RequestTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings.Settings(None)
+
+    def test_hello_names_the_firmware_and_its_protocol(self):
+        self.assertEqual(talk(self.settings, "hello\n"), [
+            "ok tinktone %s protocol=%d" % (protocol.FIRMWARE_VERSION, protocol.PROTOCOL_VERSION)
+        ])
+
+    def test_get_reports_the_sleep_time_in_seconds(self):
+        self.assertEqual(talk(self.settings, "get\n"), ["ok sleep_after_s=300"])
+
+    def test_a_request_is_answered_only_once_its_line_ends(self):
+        self.assertEqual(talk(self.settings, "he"), [])
+        self.assertEqual(talk(self.settings, "llo\r\n")[0][:11], "ok tinktone")
+
+    def test_several_requests_in_one_read_are_each_answered(self):
+        self.assertEqual(len(talk(self.settings, "get\nget\nhello\n")), 3)
+
+    def test_empty_lines_are_not_requests(self):
+        self.assertEqual(talk(self.settings, "\n\r\n  \n"), [])
+
+    def test_unknown_requests_are_refused(self):
+        self.assertEqual(talk(self.settings, "reboot\n"), ["error unknown"])
+        self.assertEqual(talk(self.settings, "set knob 3\n"), ["error unknown"])
+        self.assertEqual(talk(self.settings, "set sleep_after_s\n"), ["error unknown"])
+
+    def test_a_line_that_is_too_long_is_refused_and_the_next_one_works(self):
+        self.assertEqual(talk(self.settings, "x" * 200 + "\nget\n"),
+                         ["error too long", "ok sleep_after_s=300"])
+
+    def test_bytes_that_are_not_text_are_refused_without_a_crash(self):
+        self.assertEqual(self.settings.feed(b"\xff\xfe\x00get\n"), ["error not text"])
+        self.assertEqual(self.settings.feed(b"\x80\n"), ["error not text"])
+        self.assertEqual(talk(self.settings, "get\n"), ["ok sleep_after_s=300"])
+
+
+class SetTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings.Settings(None)
+
+    def test_a_new_sleep_time_applies_at_once_and_is_answered_once_saved(self):
+        self.assertEqual(talk(self.settings, "set sleep_after_s 600\n"), [])
+        self.assertEqual(self.settings.sleep_after_s, 600)
+        self.assertTrue(self.settings.unsaved)
+        self.assertEqual(self.settings.saved(), ["ok sleep_after_s=600"])
+        self.assertFalse(self.settings.unsaved)
+
+    def test_the_same_sleep_time_again_is_answered_at_once_without_saving(self):
+        self.assertEqual(talk(self.settings, "set sleep_after_s 300\n"), ["ok sleep_after_s=300"])
+        self.assertFalse(self.settings.unsaved)
+
+    def test_changing_back_before_saving_needs_no_save(self):
+        talk(self.settings, "set sleep_after_s 600\n")
+        self.assertEqual(talk(self.settings, "set sleep_after_s 300\n"),
+                         ["ok sleep_after_s=300", "ok sleep_after_s=300"])
+        self.assertFalse(self.settings.unsaved)
+
+    def test_every_waiting_request_is_answered_with_what_was_saved(self):
+        talk(self.settings, "set sleep_after_s 600\n")
+        talk(self.settings, "set sleep_after_s 900\n")
+        self.assertEqual(self.settings.saved(), ["ok sleep_after_s=900"] * 2)
+
+    def test_sleep_times_outside_one_minute_to_one_hour_are_refused(self):
+        for value in ("59", "3601", "0"):
+            self.assertEqual(talk(self.settings, "set sleep_after_s %s\n" % value),
+                             ["error out of range"])
+        self.assertEqual(self.settings.sleep_after_s, 300)
+
+    def test_a_sleep_time_that_is_not_a_whole_number_is_refused(self):
+        for value in ("abc", "-60", "60.5", "+60"):
+            self.assertEqual(talk(self.settings, "set sleep_after_s %s\n" % value),
+                             ["error not a number"])
+
+    def test_the_limits_themselves_are_allowed(self):
+        self.assertEqual(talk(self.settings, "set sleep_after_s 60\n"), [])
+        self.settings.saved()
+        self.assertEqual(talk(self.settings, "set sleep_after_s 3600\n"), [])
+
+
+class RecordTests(unittest.TestCase):
+    def test_blank_memory_means_the_default(self):
+        self.assertEqual(settings.Settings(b"\xff" * 16).sleep_after_s,
+                         mic.SLEEP_AFTER_MS // 1000)
+
+    def test_a_saved_record_is_read_back(self):
+        first = settings.Settings(None)
+        talk(first, "set sleep_after_s 900\n")
+        first.saved()
+        record = first.record() + b"\xff" * 8
+        again = settings.Settings(record)
+        self.assertEqual(again.sleep_after_s, 900)
+        self.assertFalse(again.unsaved)
+
+    def test_a_damaged_record_means_the_default(self):
+        changed = settings.Settings(None)
+        talk(changed, "set sleep_after_s 900\n")
+        record = bytearray(changed.record())
+        record[3] ^= 0x01
+        self.assertEqual(settings.Settings(bytes(record)).sleep_after_s, 300)
+
+    def test_an_unknown_layout_means_the_default(self):
+        record = bytearray(settings.Settings(None).record())
+        record[2] = settings.LAYOUT + 1
+        self.assertEqual(settings.Settings(bytes(record)).sleep_after_s, 300)
+
+    def test_a_stored_value_out_of_range_means_the_default(self):
+        body = settings.MAGIC + bytes((settings.LAYOUT, 0, 10))
+        check = protocol.crc16(body)
+        record = body + bytes((check >> 8, check & 0xFF))
+        self.assertEqual(settings.Settings(record).sleep_after_s, 300)
+
+    def test_the_record_fits_its_reserved_size(self):
+        self.assertEqual(len(settings.Settings(None).record()), settings.RECORD_BYTES)
+
+
+if __name__ == "__main__":
+    unittest.main()
