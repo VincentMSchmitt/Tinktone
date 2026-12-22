@@ -96,6 +96,8 @@ All notable changes to Tinktone are recorded here. The format follows
 - Settings opens on the tab you used last.
 - The setup guide's level check passes with speech at the middle of the meter. Before, every
   short gap between words started its one-second count again, so only loud speech passed.
+- After the mic's USB-C cable is unplugged, Settings → Mic no longer says the mic runs
+  Teenage Engineering's firmware. Before, Tinktone kept the mic disk it had seen last.
 - A firmware update or restore that doesn't fit on the mic disk no longer
   starts. Before, the copy ran out of space and could leave the mic with
   damaged files. Settings → Mic now says how much space is missing.
