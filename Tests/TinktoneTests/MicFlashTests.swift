@@ -39,6 +39,19 @@ let bootInfo = """
   }
 }
 
+@Suite @MainActor struct MicDiskComingAndGoingTests {
+  @Test func anUnpluggedMicDiskIsForgotten() {
+    let model = Controller(settings: [:])
+    let disk = URL(fileURLWithPath: "/Volumes/FX MIC DISK")
+    let listed = URL(fileURLWithPath: "/Volumes/FX MIC DISK/", isDirectory: true)
+    model.volumeMounted(disk, mounted: [listed])
+    #expect(model.otherFirmware == .stock(.fxMic))
+    // macOS still lists the disk while it says it unmounted (seen 2026-12-22).
+    model.volumeUnmounted(disk, mounted: [listed])
+    #expect(model.otherFirmware == nil)
+  }
+}
+
 /// A .uf2 whose blocks carry `text`, 256 bytes each, as the stock firmware's do.
 func uf2(carrying text: String) -> Data {
   let bytes = [UInt8](text.utf8)

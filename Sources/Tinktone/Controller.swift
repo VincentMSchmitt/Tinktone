@@ -107,22 +107,29 @@ final class Controller: ObservableObject {
       center.addObserver(forName: NSWorkspace.didMountNotification, object: nil, queue: .main) {
         [weak self] note in
         guard let self, let url = volume(note) else { return }
-        self.micFlash.mounted(url)
-        self.refreshOtherFirmware()
+        self.volumeMounted(url, mounted: Self.mountedVolumes())
       },
       center.addObserver(forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main) {
         [weak self] note in
         guard let self, let url = volume(note) else { return }
-        self.micFlash.unmounted(url)
-        self.refreshOtherFirmware()
+        self.volumeUnmounted(url, mounted: Self.mountedVolumes())
       },
     ]
-    refreshOtherFirmware()
+    otherFirmware = OtherFirmware.find(in: Self.mountedVolumes())
   }
-  private func refreshOtherFirmware() {
-    otherFirmware = OtherFirmware.find(
-      in: fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes])
-        ?? [])
+  private static func mountedVolumes() -> [URL] {
+    fm.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
+  }
+  /// A disk appeared; `mounted` is every disk macOS lists now.
+  func volumeMounted(_ url: URL, mounted: [URL]) {
+    micFlash.mounted(url)
+    otherFirmware = OtherFirmware.find(in: mounted)
+  }
+  /// A disk went; `mounted` is every disk macOS lists now. macOS still lists the disk that went
+  /// while it says so (seen 2026-12-22), so it's left out.
+  func volumeUnmounted(_ url: URL, mounted: [URL]) {
+    micFlash.unmounted(url)
+    otherFirmware = OtherFirmware.find(in: mounted.filter { $0.path != url.path })
   }
   /// Settings → Mic → Install Tinktone Firmware… and Restore → Tinktone firmware: the
   /// go-ahead to flash once the boot drive shows.
