@@ -82,6 +82,9 @@ final class Setup: ObservableObject {
       model.$notifications.map { _ in }.eraseToAnyPublisher(),
       model.$speechLanguages.map { _ in }.eraseToAnyPublisher(),
       model.$micMessage.map { _ in }.eraseToAnyPublisher(),
+      model.$micConnected.map { _ in }.eraseToAnyPublisher(),
+      model.$otherFirmware.map { _ in }.eraseToAnyPublisher(),
+      model.$flashState.map { _ in }.eraseToAnyPublisher(),
       model.$login.map { _ in }.eraseToAnyPublisher(),
       model.$gain.map { _ in }.eraseToAnyPublisher(),
       model.$adjustable.map { _ in }.eraseToAnyPublisher(),
@@ -190,6 +193,15 @@ final class Setup: ObservableObject {
     if step == .trial { model.previewDictation = nil }
   }
 
+  /// What Connect the Mic asks for, in order. The USB-C cable shows the mic disk, by which
+  /// Tinktone tells Teenage Engineering's firmware apart, and carries the settings port.
+  static let connectSteps = [
+    "Plug a 3.5 mm cable into the mic’s line-out.",
+    "Plug the other end into the mic jack of your USB audio adapter.",
+    "Connect the adapter to your Mac.",
+    "Plug the mic’s USB-C cable into your Mac too, so Tinktone can check its firmware.",
+  ]
+
   /// The first input that was not there when the step opened.
   static func newInput(_ inputs: [String], since baseline: Set<String>) -> String? {
     inputs.first { !baseline.contains($0) }
@@ -217,6 +229,20 @@ final class Setup: ObservableObject {
     askedAccessibility = true
     _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
   }
+}
+
+/// What Test the Buttons says while buttons are left to press, or nil while the offer to install
+/// or a flash speaks instead. Only sure signs tell the firmware: Tinktone data on the line-out or
+/// an answer on the settings port, or the mic disk of Teenage Engineering's firmware. Silence
+/// could be either, so it asks for the mic's USB-C cable.
+func buttonStepLine(
+  left: [String], heard: Bool, connected: Bool, other: OtherFirmware?, flash: MicFlash.State
+) -> String? {
+  // The mic disk is gone while the mic is on its boot drive, so a running flash comes first.
+  guard flashOffered(flash) else { return nil }
+  if heard || connected { return "Now press " + ListFormatter.localizedString(byJoining: left) + "." }
+  if other != nil { return nil }
+  return "Plug the mic’s USB-C cable into your Mac so Tinktone can check its firmware."
 }
 
 /// A status line whose circle turns into a checkmark when its condition is met.
@@ -303,11 +329,12 @@ struct SetupView: View {
       }
     }
   }
-  private var nextButton: String {
-    guard model.micMessage != nil else { return "Waiting for the mic’s Tinktone firmware…" }
+  private var buttonLine: String? {
     let names: [(MicDrawing.Part, String)] = [(.mode, "Mode"), (.slot, "Slot"), (.execute, "Execute")]
-    let left = names.filter { !setup.buttons.proved.contains($0.0) }.map(\.1)
-    return "Now press " + ListFormatter.localizedString(byJoining: left) + "."
+    return buttonStepLine(
+      left: names.filter { !setup.buttons.proved.contains($0.0) }.map(\.1),
+      heard: model.micMessage != nil, connected: model.micConnected,
+      other: model.otherFirmware, flash: model.flashState)
   }
   /// What the capture is doing, when it is not listening.
   private var listening: String? {
@@ -355,11 +382,7 @@ struct SetupView: View {
     switch step {
     case .welcome: EmptyView()
     case .connect:
-      numbered([
-        "Plug a 3.5 mm cable into the mic’s line-out.",
-        "Plug the other end into the mic jack of your USB audio adapter.",
-        "Connect the adapter to your Mac.",
-      ])
+      numbered(Setup.connectSteps)
       Picker(
         "Input",
         selection: Binding(get: { model.device }, set: { model.set("device_name", $0) })
@@ -395,9 +418,12 @@ struct SetupView: View {
         done: setup.level.passed,
         text: setup.level.passed ? "Your voice comes through clearly" : listening ?? "Listening…")
     case .buttons:
-      StatusLine(
-        done: setup.buttons.passed,
-        text: setup.buttons.passed ? "All three buttons work" : listening ?? nextButton)
+      if setup.buttons.passed {
+        StatusLine(done: true, text: "All three buttons work")
+      } else if let text = listening ?? buttonLine {
+        StatusLine(done: false, text: text)
+      }
+      MicFlashControls(model: model)
     case .language:
       languagePicker(model)
     case .accessibility:

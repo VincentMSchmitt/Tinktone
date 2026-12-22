@@ -38,6 +38,9 @@ All notable changes to Tinktone are recorded here. The format follows
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
 - Settings → Mic sets up a mic on Teenage Engineering's firmware: Install Tinktone
   Firmware… shows how to reach the boot drive and flashes the mic once it appears.
+- The setup guide asks for the mic's USB-C cable, and its button test offers to install the
+  Tinktone firmware on a mic with Teenage Engineering's firmware. Without data from the mic
+  or its cable, the test asks for the cable instead of waiting for the firmware.
 - Notifications: the setup guide asks macOS to allow them, Settings →
   General turns them off, and Settings → Privacy shows whether macOS allows
   them. Clicking a notification opens the Settings tab it is about.

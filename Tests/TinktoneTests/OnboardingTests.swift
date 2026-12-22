@@ -138,6 +138,60 @@ import Testing
     #expect(model.heardMessage == nil)
   }
 
+  @Test func connectStepAsksForTheMicsUSBCable() {
+    #expect(
+      Setup.connectSteps.last
+        == "Plug the mic’s USB-C cable into your Mac too, so Tinktone can check its firmware.")
+  }
+
+  @Test func buttonStepTellsTheFirmwareOnlyBySureSigns() {
+    let all = ["Mode", "Slot", "Execute"]
+    let press = "Now press " + ListFormatter.localizedString(byJoining: all) + "."
+    let cable = "Plug the mic’s USB-C cable into your Mac so Tinktone can check its firmware."
+    // The Tinktone firmware: data on the line-out, or an answer on the settings port.
+    #expect(buttonStepLine(left: all, heard: true, connected: false, other: nil, flash: .idle) == press)
+    #expect(buttonStepLine(left: all, heard: false, connected: true, other: nil, flash: .idle) == press)
+    // Teenage Engineering's mic disk: the offer to install speaks instead.
+    for mic: BootDrive.Mic in [.fxMic, .ting] {
+      #expect(
+        buttonStepLine(left: all, heard: false, connected: false, other: .stock(mic), flash: .idle)
+          == nil)
+    }
+    // Silence is no sign of either firmware.
+    #expect(buttonStepLine(left: all, heard: false, connected: false, other: nil, flash: .idle) == cable)
+  }
+
+  @Test func buttonStepLeavesTheLineToARunningFlash() {
+    let all = ["Mode", "Slot", "Execute"]
+    let drive = BootDrive(root: URL(fileURLWithPath: "/Volumes/FX MIC BOOT"), mic: .fxMic)
+    // The mic disk is gone while the mic is on its boot drive.
+    for state: MicFlash.State in [
+      .waiting(.tinktone), .copying(.tinktone), .restarting(.tinktone), .notBack(.tinktone),
+      .mismatch(.tinktone, drive),
+    ] {
+      #expect(buttonStepLine(left: all, heard: false, connected: false, other: nil, flash: state) == nil)
+    }
+    // Once the Tinktone firmware answers, the button test goes on.
+    #expect(
+      buttonStepLine(left: all, heard: false, connected: true, other: nil, flash: .idle)?
+        .hasPrefix("Now press ") == true)
+    #expect(
+      buttonStepLine(left: all, heard: false, connected: false, other: nil, flash: .failed("x"))
+        == "Plug the mic’s USB-C cable into your Mac so Tinktone can check its firmware.")
+  }
+
+  @Test func guideRedrawsWhenTheMicsFirmwareShowsOrAnswers() {
+    // The mic said this version before, so the answer changes no setting.
+    let model = Controller(settings: ["mic_firmware_version": "0.2.1", "mic_protocol_version": 3])
+    let setup = Setup(model: model)
+    var changes = 0
+    let watch = setup.objectWillChange.sink { changes += 1 }
+    model.hearMicPort("ok tinktone 0.2.1 protocol=3")
+    #expect(model.micConnected)
+    #expect(changes > 0)
+    watch.cancel()
+  }
+
   @Test func trialShowsTheDictationAndLetsGoWhenClosed() {
     let model = Controller(settings: [:])
     let setup = Setup(model: model)

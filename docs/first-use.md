@@ -1,22 +1,27 @@
 # First use
 
 This tutorial takes you from a freshly installed Tinktone to your first
-dictation and your first button press. You need the mic with the
-Tinktone firmware ([firmware/README.md](../firmware/README.md) says how to put
-it on), a 3.5 mm cable, a USB audio adapter, and Tinktone installed as the
-[README](../README.md#install) describes.
+dictation and your first button press. You need the mic, its USB-C cable,
+a 3.5 mm cable, a USB audio adapter, and Tinktone installed as the
+[README](../README.md#install) describes. A mic from the box runs Teenage
+Engineering's firmware; the guide puts the Tinktone firmware on it.
 
 The first time you open Tinktone, the setup guide opens. Follow its steps:
 
 1. Connect the mic's line-out to the mic jack of the USB audio adapter, and
    the adapter to your Mac. The guide selects the adapter when it appears.
-   You can pick another input.
+   You can pick another input. Plug the mic's USB-C cable into your Mac too,
+   so Tinktone can check its firmware.
 2. Allow Microphone access.
 3. Squeeze the handle and speak until the level meter shows your voice
    clearly. Adjust the input volume if needed.
 4. Test the buttons. Press Mode, Slot and Execute on the mic. Each button
    gets a checkmark on the drawing when Tinktone hears it. No keys are sent
-   during the test.
+   during the test. If the mic runs Teenage Engineering's firmware, click
+   Install Tinktone Firmware…, fully squeeze the handle and double-click the
+   small button above the USB port, and keep the handle fully squeezed until
+   the mic restarts. Flashing erases the mic disk. The test goes on once the
+   mic is back.
 5. Choose an installed speech language. If your language is missing,
    install its speech assets in macOS and refresh the list. You can change
    the language later in Settings → Audio.

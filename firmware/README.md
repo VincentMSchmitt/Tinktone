@@ -41,7 +41,9 @@ sets up the mic. Flashing replaces the mic disk and the files on it.
    Teenage Engineering's firmware. A mic you flashed with CircuitPython yourself shows
    CIRCUITPY, which Settings → Mic leaves alone: drag `Tinktone.uf2` onto the boot drive by hand.
 3. Click **Install Tinktone Firmware…** in Settings → Mic. From then on, Tinktone waits for the
-   mic's boot drive.
+   mic's boot drive. On first launch, the setup guide's button test offers the same button
+   while the mic disk is FX MIC DISK or TINGDISK, and goes on with the test once the mic is
+   back.
 4. Fully squeeze the handle and double-click the small button above the USB port. A drive named
    FX MIC BOOT or TING BOOT appears, and Tinktone copies `Tinktone.uf2` onto it. Keep the handle
    fully squeezed until the mic restarts. The mic comes back as TINKTONE, and Settings → Mic
