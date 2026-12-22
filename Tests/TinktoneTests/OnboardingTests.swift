@@ -76,11 +76,16 @@ import Testing
   }
 
   @Test func permissionAndHardwareStepsFollowTheController() {
-    let model = Controller(settings: ["device_name": "USB Audio Device"])
+    let model = Controller(settings: [
+      "device_name": "USB Audio Device", "mic_firmware_version": "0.2.1", "mic_protocol_version": 3,
+    ])
     let setup = Setup(model: model)
     #expect(setup.isComplete(.welcome) && setup.isComplete(.done))
     #expect(!setup.isComplete(.connect))
     model.devices = ["USB Audio Device"]
+    // The adapter alone isn't enough: the mic answers over its USB-C cable too.
+    #expect(!setup.isComplete(.connect))
+    model.hearMicPort("ok tinktone 0.2.1 protocol=3")
     #expect(setup.isComplete(.connect))
     #expect(!setup.isComplete(.microphone))
     model.mic = true
@@ -92,7 +97,9 @@ import Testing
       #expect(!setup.isComplete(step))
       #expect(step.skippable)
     }
-    for step in [SetupStep.welcome, .microphone, .language, .accessibility, .notifications, .done] {
+    for step in [
+      SetupStep.welcome, .connect, .microphone, .language, .accessibility, .notifications, .done,
+    ] {
       #expect(!step.skippable)
     }
   }
@@ -142,6 +149,17 @@ import Testing
     #expect(
       Setup.connectSteps.last
         == "Plug the mic’s USB-C cable into your Mac too, so Tinktone can check its firmware.")
+  }
+
+  @Test func connectStepWaitsForTheAdapterAndTheMicsUSBCable() {
+    let adapter = "Waiting for the adapter…"
+    let cable = "Waiting for the mic’s USB-C cable…"
+    #expect(Setup.connectWaitsFor(adapter: false, connected: false, other: nil) == adapter)
+    #expect(Setup.connectWaitsFor(adapter: false, connected: true, other: nil) == adapter)
+    #expect(Setup.connectWaitsFor(adapter: true, connected: false, other: nil) == cable)
+    // The Tinktone firmware answers on its settings port; a mic from the box shows its mic disk.
+    #expect(Setup.connectWaitsFor(adapter: true, connected: true, other: nil) == nil)
+    #expect(Setup.connectWaitsFor(adapter: true, connected: false, other: .stock(.ting)) == nil)
   }
 
   @Test func buttonStepTellsTheFirmwareOnlyBySureSigns() {

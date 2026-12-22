@@ -11,7 +11,8 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
 1. Connect the mic's line-out to the mic jack of the USB audio adapter, and
    the adapter to your Mac. The guide selects the adapter when it appears.
    You can pick another input. Plug the mic's USB-C cable into your Mac too,
-   so Tinktone can check its firmware.
+   so Tinktone can check its firmware. Continue waits until the adapter is
+   there and the mic shows over its USB-C cable.
 2. Allow Microphone access.
 3. Squeeze the handle and speak until the level meter shows your voice
    clearly. Adjust the input volume if needed.
@@ -34,8 +35,8 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
    the guide.
 9. Choose whether Tinktone starts at login, then click Finish.
 
-Steps that need the mic at hand can be skipped. To run the guide again,
-open Settings → General and click Show Setup Guide.
+Steps that need the mic at hand can be skipped, except connecting it. To
+run the guide again, open Settings → General and click Show Setup Guide.
 
 Tinktone now listens in the menu bar. Dictate into TextEdit for a first
 real test. Settings → Privacy lists apps that never receive dictation;

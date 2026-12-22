@@ -7,8 +7,9 @@ import SwiftUI
 enum SetupStep: Int, CaseIterable {
   case welcome, connect, microphone, level, buttons, language, accessibility, notifications, trial,
     done
-  /// Steps that need the mic at hand can be skipped.
-  var skippable: Bool { [.connect, .level, .buttons, .trial].contains(self) }
+  /// Steps that need the mic at hand can be skipped, except connecting it: without the mic on
+  /// both cables, the guide can't go on.
+  var skippable: Bool { [.level, .buttons, .trial].contains(self) }
 }
 
 /// Which mic buttons the button test has proved: each press the mic reports proves its button.
@@ -99,7 +100,7 @@ final class Setup: ObservableObject {
   func isComplete(_ step: SetupStep) -> Bool {
     switch step {
     case .welcome, .done: return true
-    case .connect: return model.devices.contains(model.device)
+    case .connect: return connectWaitsFor == nil
     case .microphone: return model.mic
     case .level: return level.passed
     case .buttons: return buttons.passed
@@ -201,6 +202,21 @@ final class Setup: ObservableObject {
     "Connect the adapter to your Mac.",
     "Plug the mic’s USB-C cable into your Mac too, so Tinktone can check its firmware.",
   ]
+
+  /// What Connect the Mic still waits for, or nil once both are there.
+  var connectWaitsFor: String? {
+    Self.connectWaitsFor(
+      adapter: model.devices.contains(model.device), connected: model.micConnected,
+      other: model.otherFirmware)
+  }
+  /// What Connect the Mic still waits for: the adapter, then the mic over its USB-C cable, which
+  /// shows as an answer on the settings port or as the mic disk of Teenage Engineering's
+  /// firmware. Nil once both are there.
+  static func connectWaitsFor(adapter: Bool, connected: Bool, other: OtherFirmware?) -> String? {
+    if !adapter { return "Waiting for the adapter…" }
+    if !connected && other == nil { return "Waiting for the mic’s USB-C cable…" }
+    return nil
+  }
 
   /// The first input that was not there when the step opened.
   static func newInput(_ inputs: [String], since baseline: Set<String>) -> String? {
@@ -392,9 +408,7 @@ struct SetupView: View {
         }
         ForEach(model.devices, id: \.self) { Text($0).tag($0) }
       }.frame(maxWidth: 300)
-      StatusLine(
-        done: setup.isComplete(.connect),
-        text: setup.isComplete(.connect) ? "Connected" : "Waiting for the adapter…")
+      StatusLine(done: setup.connectWaitsFor == nil, text: setup.connectWaitsFor ?? "Connected")
     case .microphone:
       if model.mic {
         StatusLine(done: true, text: "Microphone access allowed")
