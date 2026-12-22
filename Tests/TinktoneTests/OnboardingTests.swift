@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -18,17 +19,11 @@ import Testing
     #expect(test.passed)
   }
 
-  @Test func levelCheckNeedsASecondOfHealthySpeechInARow() {
+  @Test func levelCheckNeedsASecondOfHealthySpeech() {
     var check = LevelCheck()
     for _ in 0..<20 {
       check.hear(0.2)
       check.hear(1)
-    }
-    #expect(!check.passed)
-    // A tone: 10 blocks held, then the meter decays by 0.1 a block. Repeated, it never passes.
-    for _ in 0..<5 {
-      for _ in 0..<10 { check.hear(0.9) }
-      for step in 1...6 { check.hear(0.9 - 0.1 * Double(step)) }
     }
     #expect(!check.passed)
     for _ in 0..<19 { check.hear(0.7) }
@@ -36,6 +31,28 @@ import Testing
     check.hear(0.5)
     #expect(check.passed)
     check.hear(0)
+    #expect(check.passed)
+  }
+
+  @Test func recordedSpeechAtTheMiddleOfTheMeterPassesTheLevelCheck() throws {
+    // As recorded, the speech peaks at 0.71, about the middle of the meter, and dips below the
+    // healthy level between words.
+    let levels = try meterLevels("speech")
+    #expect((0.65...0.75).contains(levels.max() ?? 0))
+    var check = LevelCheck()
+    for level in levels { check.hear(level) }
+    #expect(check.passed)
+  }
+
+  @Test func aPauseLongerThanAFifthOfASecondStartsTheCountAgain() {
+    var check = LevelCheck()
+    for _ in 0..<15 { check.hear(0.6) }
+    for _ in 0..<5 { check.hear(0.3) }
+    for _ in 0..<15 { check.hear(0.6) }
+    #expect(!check.passed)
+    // A dip of 4 blocks, 0.2 s, between words keeps the count.
+    for _ in 0..<4 { check.hear(0.3) }
+    for _ in 0..<5 { check.hear(0.6) }
     #expect(check.passed)
   }
 
@@ -163,4 +180,22 @@ import Testing
     setup.forward()
     #expect(finished)
   }
+}
+
+/// What the level meter shows for a recorded fixture, one level for each 50 ms block, as the
+/// controller works it out from the block's RMS.
+func meterLevels(_ name: String) throws -> [Double] {
+  let url = try #require(
+    Bundle.module.url(forResource: name, withExtension: "wav", subdirectory: "Fixtures"))
+  let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: false)
+  let block = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 800))
+  var detector = Detector([:])
+  var levels = [Double]()
+  while file.framePosition + 800 <= file.length {
+    try file.read(into: block, frameCount: 800)
+    let channel = try #require(block.int16ChannelData)
+    let (_, rms) = detector.process(Array(UnsafeBufferPointer(start: channel[0], count: 800)), held: true)
+    levels.append(InputMeter.level(rms: rms, previous: levels.last ?? 0))
+  }
+  return levels
 }
