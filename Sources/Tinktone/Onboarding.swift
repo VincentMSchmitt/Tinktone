@@ -23,14 +23,24 @@ struct ButtonTest {
   }
 }
 
-/// Passes once a second of audio in a row has held a healthy speech level. The meter holds
-/// peaks, so a click stays up for about 5 blocks and a half-second tone for about 15.
+/// Passes once a second of audio has held a healthy speech level. Speech dips between words, so
+/// a dip of up to 0.2 s keeps the count; a longer pause starts it again.
 struct LevelCheck {
   static let healthy = 0.45..<0.97
+  /// The most 50 ms blocks outside the healthy level that keep the count.
+  static let dip = 4
+  /// The healthy blocks counted so far.
   private(set) var run = 0
+  private var outside = 0
   private(set) var passed = false
   mutating func hear(_ level: Double) {
-    run = Self.healthy.contains(level) ? run + 1 : 0
+    if Self.healthy.contains(level) {
+      run += 1
+      outside = 0
+    } else {
+      outside += 1
+      if outside > Self.dip { run = 0 }
+    }
     if run >= 20 { passed = true }
   }
 }
