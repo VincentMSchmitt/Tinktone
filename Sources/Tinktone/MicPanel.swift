@@ -43,33 +43,7 @@ struct MicPanel: View {
           Text(note).font(.callout).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        if let other = model.otherFirmware, model.canInstallTinktone,
-          flashOffered(model.flashState)
-        {
-          Text(otherFirmwareNote(other)).font(.callout).foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-          Button("Install Tinktone Firmware…", action: model.installTinktoneFirmware)
-        }
-        if let note = micFlashNote(model.flashState) {
-          HStack(alignment: .top, spacing: 10) {
-            if case .copying = model.flashState {
-              ProgressView().controlSize(.small).accessibilityLabel("Flashing the mic")
-            }
-            Text(note).font(.callout).foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          switch model.flashState {
-          case .mismatch:
-            HStack {
-              Button("Flash Anyway", action: model.flashAnyway)
-              Button("Cancel", action: model.cancelFlash)
-            }
-          case .waiting, .notBack:
-            Button("Cancel", action: model.cancelFlash)
-          default:
-            EmptyView()
-          }
-        }
+        MicFlashControls(model: model)
         Picker(selection: Binding(
           get: { model.micSleepShown ?? notRead },
           set: { if $0 != notRead { model.setMicSleepAfter($0) } }
@@ -110,6 +84,49 @@ func micFirmwareNote(
       ? "Tinktone has firmware \(bundled) for the mic."
       : "Plug in the mic’s USB cable to update its firmware to \(bundled)."
   }
+}
+
+/// The offer to install the Tinktone firmware on a mic with Teenage Engineering's firmware, and
+/// what to do while a flash waits or runs. Settings → Mic and the setup guide's button test show
+/// it, so both say the same.
+struct MicFlashControls: View {
+  @ObservedObject var model: Controller
+  var body: some View {
+    if let other = model.otherFirmware,
+      installOffered(other, canInstall: model.canInstallTinktone, flash: model.flashState)
+    {
+      Text(otherFirmwareNote(other)).font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      Button("Install Tinktone Firmware…", action: model.installTinktoneFirmware)
+    }
+    if let note = micFlashNote(model.flashState) {
+      HStack(alignment: .top, spacing: 10) {
+        if case .copying = model.flashState {
+          ProgressView().controlSize(.small).accessibilityLabel("Flashing the mic")
+        }
+        Text(note).font(.callout).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      switch model.flashState {
+      case .mismatch:
+        HStack {
+          Button("Flash Anyway", action: model.flashAnyway)
+          Button("Cancel", action: model.cancelFlash)
+        }
+      case .waiting, .notBack:
+        Button("Cancel", action: model.cancelFlash)
+      default:
+        EmptyView()
+      }
+    }
+  }
+}
+
+/// Whether to offer installing the Tinktone firmware: the mic disk is Teenage Engineering's, this
+/// build carries the .uf2, and no flash waits or runs. A mic disk named CIRCUITPY is no
+/// `OtherFirmware`, so it gets no offer.
+func installOffered(_ other: OtherFirmware?, canInstall: Bool, flash: MicFlash.State) -> Bool {
+  other != nil && canInstall && flashOffered(flash)
 }
 
 /// Whether Settings → Mic offers to start a flash: no flash is waiting or running.

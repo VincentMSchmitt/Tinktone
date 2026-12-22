@@ -320,6 +320,17 @@ extension MicFlashTests {
     #expect(firmwareShown(nil, read: nil) == "Not read yet")
   }
 
+  @Test func theInstallIsOfferedOnlyForTeenageEngineeringsFirmware() {
+    let drive = BootDrive(root: URL(fileURLWithPath: "/Volumes/TING BOOT"), mic: .ting)
+    #expect(installOffered(.stock(.fxMic), canInstall: true, flash: .idle))
+    #expect(installOffered(.stock(.ting), canInstall: true, flash: .failed("x")))
+    // A mic disk named TINKTONE or CIRCUITPY gets no offer, nor does a build without the .uf2.
+    #expect(!installOffered(nil, canInstall: true, flash: .idle))
+    #expect(!installOffered(.stock(.ting), canInstall: false, flash: .idle))
+    #expect(!installOffered(.stock(.ting), canInstall: true, flash: .waiting(.tinktone)))
+    #expect(!installOffered(.stock(.ting), canInstall: true, flash: .mismatch(.tinktone, drive)))
+  }
+
   @Test func aFlashCanStartOnlyWhileNoneWaitsOrRuns() {
     let drive = BootDrive(root: URL(fileURLWithPath: "/Volumes/TING BOOT"), mic: .ting)
     for state: MicFlash.State in [.idle, .failed("x"), .refused("x")] {
