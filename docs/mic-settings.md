@@ -11,7 +11,7 @@ With the mic's USB cable plugged in, the firmware shows two serial ports next to
 
 | USB name | What it is |
 |---|---|
-| Tinktone Console | CircuitPython's serial console: the firmware's start line, `overflow`, and the REPL |
+| Tinktone Console | CircuitPython's serial console: the firmware's start line, [`overflow`](#overflow-on-the-console), and the REPL |
 | Tinktone Settings | The settings port |
 
 macOS names the port files after the USB socket, such as `/dev/cu.usbmodem1101` for the console
@@ -79,6 +79,20 @@ The settings are one record at the start of the chip's non-volatile memory (4 KB
 | 5–6 | CRC-16/CCITT-FALSE of bytes 0–4, high byte first |
 
 A blank, damaged or unknown record means the defaults. A new layout gets a new layout number.
+
+## Overflow on the console
+
+The mic prints `overflow` when it fell more than 40 ms behind with the sound from its microphone
+and CircuitPython dropped what had piled up. Writing to the mic's flash does that, because
+CircuitPython stops the audio while it erases and writes a sector:
+
+- **Files written to the mic disk**, as in a firmware update. Each write or delete brings a few
+  lines, up to about two seconds after it.
+- **A saved setting.** The mic saves only while the voice is muted (see [Saving](#saving)).
+
+Dictation doesn't bring it: on 2027-01-01 the console stayed free of `overflow` for 27 minutes
+with several dictations. A write to the mic disk while the handle is held can cut a short gap into
+the voice, so don't dictate while files are being copied onto the mic disk.
 
 ## Versions
 
