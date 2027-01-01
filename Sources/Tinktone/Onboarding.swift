@@ -278,6 +278,15 @@ struct StatusLine: View {
   }
 }
 
+/// The label of the button that goes on, as wide on the last step as on the others: macOS keeps
+/// the width of a focused button's ring when the button changes its own.
+struct ForwardLabel: View {
+  let done: Bool
+  var body: some View {
+    Text("Continue").hidden().overlay { Text(done ? "Finish" : "Continue").fixedSize() }
+  }
+}
+
 /// Redraws its content on every change of the level or the handle, so the rest of the guide
 /// doesn’t.
 struct LevelReader<Content: View>: View {
@@ -517,7 +526,7 @@ struct SetupView: View {
         if step.skippable && !setup.isComplete(step) {
           Button("Skip", action: setup.forward)
         }
-        Button(step == .done ? "Finish" : "Continue", action: setup.forward)
+        Button(action: setup.forward) { ForwardLabel(done: step == .done) }
           .keyboardShortcut(.defaultAction)
           .disabled(!setup.isComplete(step))
       }.controlSize(.large).padding(20)
