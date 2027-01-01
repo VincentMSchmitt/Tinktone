@@ -8,6 +8,7 @@
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleIconFile</key><string>Tinktone.icns</string>
+<key>CFBundleIconName</key><string>Tinktone</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSRemovableVolumesUsageDescription</key><string>Copy the firmware onto the mic disk TINKTONE when you update the mic.</string>

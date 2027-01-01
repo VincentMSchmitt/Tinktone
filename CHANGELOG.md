@@ -12,6 +12,7 @@ All notable changes to Tinktone are recorded here. The format follows
   front while you hold the mic's handle.
 - Sixteen button slots in four modes, each sending a key, a key combination
   or a text macro when you press Execute on the mic.
+- An app icon that shows the FX MIC, with a light, a dark and a tinted look.
 - On-device dictation with Apple SpeechAnalyzer using installed languages.
 - Settings → Audio → Cleanup offers Natural (the default) for common English
   and German hesitations and Verbatim to keep Apple's wording.
