@@ -100,6 +100,8 @@ All notable changes to Tinktone are recorded here. The format follows
 - Settings opens on the tab you used last.
 - The setup guide's level check passes with speech at the middle of the meter. Before, every
   short gap between words started its one-second count again, so only loud speech passed.
+- With macOS keyboard navigation on, the focus ring in the setup guide's last step fits the
+  Finish button. Before, it stuck out to the right.
 - After the mic's USB-C cable is unplugged, Settings → Mic no longer says the mic runs
   Teenage Engineering's firmware. Before, Tinktone kept the mic disk it had seen last.
 - A firmware update or restore that doesn't fit on the mic disk no longer

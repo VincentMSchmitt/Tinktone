@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Tinktone
@@ -251,6 +252,12 @@ import Testing
     #expect(setup.step == .done && !finished)
     setup.forward()
     #expect(finished)
+  }
+
+  @Test func finishIsAsWideAsContinueSoItsFocusRingFits() {
+    let sizes = [false, true].map { NSHostingView(rootView: ForwardLabel(done: $0)).fittingSize }
+    #expect(sizes[0].width > 0)
+    #expect(sizes[0] == sizes[1])
   }
 }
 
