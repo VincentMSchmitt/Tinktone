@@ -30,7 +30,7 @@ it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
 
 | Request | Answer |
 |---|---|
-| `hello` | `ok tinktone 0.2.1 protocol=3`: the firmware version and the protocol version |
+| `hello` | `ok tinktone 0.2.2 protocol=3`: the firmware version and the protocol version |
 | `get` | `ok sleep_after_s=300`: the sleep time in seconds |
 | `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
 | `pause` | `ok paused`: CircuitPython doesn't restart the code when files change on the mic disk, for a minute or until `reload` |
@@ -65,14 +65,14 @@ restarts its code by itself.
 ## Saving
 
 Saving erases a flash sector and stalls the mic for about 40 ms. So the mic saves only a changed
-value, and only while the handle is released and no frame is playing, when the voice and the pilot
-are muted. It answers a `set` only once the value is saved: while the handle is held, the answer
+value, and only while the handle is released, when the voice and the pilot are muted, and once its
+last message has been over for 200 ms: until then the mic still holds the end of the message, and
+the stall would damage it. It answers a `set` only once the value is saved: while the handle is held, the answer
 waits until it is released. A set back to the saved value before saving is answered at once.
 
 A save can't be heard on the line-out: in a recording of ten saves on 2027-01-01 there was no
-click, only the line's own noise about 1 dB quieter for those 40 ms. A save right after the mic's
-last message damages that message, though. It is the second copy of the mic's state, so Tinktone
-has already heard the first ([#46](https://github.com/VincentMSchmitt/Tinktone/issues/46)).
+click, only the line's own noise about 1 dB quieter for those 40 ms. Firmware before 0.2.2 didn't
+wait the 200 ms, and a save right after the mic's last message damaged that message.
 
 The settings are one record at the start of the chip's non-volatile memory (4 KB):
 

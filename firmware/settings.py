@@ -23,6 +23,10 @@ SLEEP_AFTER_MAX_S = 3600
 # ends by itself after this long, in milliseconds, should Tinktone never end it.
 PAUSE_MS = 60 * 1000
 
+# A message still sounds for a while after code.py has played it: the mixer and the codec hold its
+# end. This long after, in milliseconds, it is out for sure.
+TAIL_MS = 200
+
 # The stored record: MAGIC, the LAYOUT, the sleep time in seconds (2 bytes, high byte first),
 # then the CRC-16 of all that (2 bytes). A blank, damaged or unknown record means the defaults.
 MAGIC = b"TT"
@@ -149,6 +153,22 @@ class Settings:
 
     def _sleep_after(self):
         return "ok sleep_after_s=%d" % self.sleep_after_s
+
+
+class SaveMoment:
+    """When a changed setting may be saved. Saving stalls the audio for about 40 ms, which damages
+    a message that is still on its way out."""
+
+    def __init__(self):
+        self._busy_at = None
+
+    def comes(self, now_ms, held, playing):
+        """True while the handle is released and the last message is out. Ask on every pass of
+        the loop, so that it knows when the mic last sent something."""
+        if held or playing:
+            self._busy_at = now_ms
+            return False
+        return self._busy_at is None or now_ms - self._busy_at >= TAIL_MS
 
 
 class Pause:

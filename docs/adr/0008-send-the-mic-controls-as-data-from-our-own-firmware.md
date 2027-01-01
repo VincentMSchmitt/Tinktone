@@ -90,8 +90,8 @@ hardware can do, and Tinktone chooses what to use.
     text, and nothing it receives stops it.
   - The mic keeps its settings in the chip's non-volatile memory as one record: a marker, a
     layout version, the values and a CRC-16. A blank, damaged or unknown record means the
-    defaults. It saves only a changed value, only while the handle is released and no frame is
-    playing, and confirms a change only once it is saved.
+    defaults. It saves only a changed value, only while the handle is released and its last
+    message is out, and confirms a change only once it is saved.
   - Two versions: the firmware version, in semantic versioning, says which firmware it is and
     goes only over USB. The protocol version, a counter, says which messages and requests the
     firmware understands, rises only when they change, and goes with sleep and wake and over
