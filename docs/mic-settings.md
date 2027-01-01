@@ -69,6 +69,11 @@ value, and only while the handle is released and no frame is playing, when the v
 are muted. It answers a `set` only once the value is saved: while the handle is held, the answer
 waits until it is released. A set back to the saved value before saving is answered at once.
 
+A save can't be heard on the line-out: in a recording of ten saves on 2027-01-01 there was no
+click, only the line's own noise about 1 dB quieter for those 40 ms. A save right after the mic's
+last message damages that message, though. It is the second copy of the mic's state, so Tinktone
+has already heard the first ([#46](https://github.com/VincentMSchmitt/Tinktone/issues/46)).
+
 The settings are one record at the start of the chip's non-volatile memory (4 KB):
 
 | Bytes | Content |
