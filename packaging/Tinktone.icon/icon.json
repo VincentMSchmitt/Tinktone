@@ -1,0 +1,119 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.373,0.761,0.741,1",
+          "srgb:0.137,0.506,0.498,1"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.090,0.255,0.247,1",
+          "srgb:0.039,0.110,0.110,1"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  },
+  "groups": [
+    {
+      "name": "front",
+      "layers": [
+        {
+          "image-name": "mode-led.svg",
+          "name": "mode-led",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1,1,1,1"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "slot-led.svg",
+          "name": "slot-led",
+          "glass": false
+        },
+        {
+          "image-name": "holes.svg",
+          "name": "holes",
+          "glass": false
+        },
+        {
+          "image-name": "panel.svg",
+          "name": "panel",
+          "glass": false
+        },
+        {
+          "image-name": "body.svg",
+          "name": "body",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "back",
+      "layers": [
+        {
+          "image-name": "buttons.svg",
+          "name": "buttons",
+          "glass": true
+        },
+        {
+          "image-name": "handle.svg",
+          "name": "handle",
+          "glass": true
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ]
+}
