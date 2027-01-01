@@ -214,7 +214,7 @@ def say_sleep(state):
     while mixer.voice[DATA].playing:
         time.sleep(LOOP_SLEEP)
     # The mixer and the codec still hold the end of the last frame.
-    time.sleep(0.2)
+    time.sleep(mic_settings.TAIL_MS / 1000)
 
 
 def switch_off(state):
@@ -291,7 +291,8 @@ def act(request, state):
 
 # The chip's non-volatile memory: 4 KB on the EP-2350 (measured on spike/mic-settings). Saving
 # erases a flash sector and stalls everything for about 40 ms, so code.py saves only while the
-# handle is released and no frame is playing: the voice and the pilot are muted then.
+# handle is released, when the voice and the pilot are muted, and once the last frame is out
+# (settings.SaveMoment).
 NVM = microcontroller.nvm
 # The settings port, or None without boot.py. Reads and writes never wait.
 port = usb_cdc.data
@@ -309,6 +310,7 @@ which = 0
 state = mic_state.Mic()
 prefs = mic_settings.Settings(NVM[0:mic_settings.RECORD_BYTES])
 pause = mic_settings.Pause()
+save_moment = mic_settings.SaveMoment()
 state.sleep_after_ms = prefs.sleep_after_s * 1000
 state.set_knob(knob.value)
 # The handle first, so a handle held at power-on doesn't teach the wrong rest position.
@@ -356,7 +358,8 @@ while True:
         act(prefs.take_request(), state)
     if pause.over(now_ms()):
         supervisor.runtime.autoreload = True
-    if prefs.unsaved and not state.held and not mixer.voice[DATA].playing:
+    may_save = save_moment.comes(now_ms(), state.held, mixer.voice[DATA].playing)
+    if prefs.unsaved and may_save:
         NVM[0:mic_settings.RECORD_BYTES] = prefs.record()
         reply(prefs.saved())
 

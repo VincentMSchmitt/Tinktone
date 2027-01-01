@@ -126,6 +126,31 @@ class SetTests(unittest.TestCase):
         self.assertEqual(talk(self.settings, "set sleep_after_s 3600\n"), [])
 
 
+class SaveMomentTests(unittest.TestCase):
+    def setUp(self):
+        self.moment = settings.SaveMoment()
+
+    def test_a_quiet_mic_may_save_at_once(self):
+        self.assertTrue(self.moment.comes(1000, held=False, playing=False))
+
+    def test_a_save_waits_until_the_end_of_the_last_message_is_out(self):
+        self.assertFalse(self.moment.comes(1000, held=False, playing=True))
+        self.assertFalse(self.moment.comes(1002, held=False, playing=False))
+        self.assertFalse(self.moment.comes(1000 + settings.TAIL_MS - 1, held=False, playing=False))
+        self.assertTrue(self.moment.comes(1000 + settings.TAIL_MS, held=False, playing=False))
+
+    def test_another_message_starts_the_wait_again(self):
+        self.moment.comes(1000, held=False, playing=True)
+        self.moment.comes(1100, held=False, playing=True)
+        self.assertFalse(self.moment.comes(1000 + settings.TAIL_MS, held=False, playing=False))
+        self.assertTrue(self.moment.comes(1100 + settings.TAIL_MS, held=False, playing=False))
+
+    def test_nothing_is_saved_while_the_handle_is_held(self):
+        self.assertFalse(self.moment.comes(1000, held=True, playing=False))
+        self.assertFalse(self.moment.comes(9000, held=True, playing=False))
+        self.assertTrue(self.moment.comes(9000 + settings.TAIL_MS, held=False, playing=False))
+
+
 class RecordTests(unittest.TestCase):
     def test_blank_memory_means_the_default(self):
         self.assertEqual(settings.Settings(b"\xff" * 16).sleep_after_s,
