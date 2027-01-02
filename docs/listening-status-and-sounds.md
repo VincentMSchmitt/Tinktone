@@ -4,8 +4,13 @@ What Tinktone shows while it listens, and when it plays a sound.
 
 ## Status menu
 
-The status menu groups listening status and the primary command, followed
-by Settings and finally Quit. This applies Apple's [menu bar conventions](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar)
+The status menu starts with whether Tinktone listens: a green dot while it does, a red one while
+it doesn't, and what keeps it from listening. The switch next to it pauses and resumes listening. Below that is the last dictation, with a button that
+copies the whole text. It is there even when it couldn't be typed, for example because another app
+came to the front. If the last dictation or action didn't work, a small line says why. Tinktone
+keeps the last dictation in memory only, so it is gone once you quit.
+
+Then come Settings and finally Quit. This applies Apple's [menu bar conventions](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar)
 to a menu bar extra.
 
 ## Listening status
@@ -14,7 +19,10 @@ When listening is enabled, General shows the selected input, its status and Reco
 When paused, the status row shows only a red dot and Paused. If capture stalls
 for eight seconds, Tinktone attempts to reconnect once. Reconnect Audio restarts capture
 manually. A disconnected device is detected again when it returns. Use
-Open Settings for missing permissions. The menu bar shows the last activity.
+Open Settings for missing permissions.
+
+While you dictate, the menu bar shows a moving waveform in place of the mic. With Reduce Motion on
+in macOS, it stays still.
 
 ## When dictation appears
 

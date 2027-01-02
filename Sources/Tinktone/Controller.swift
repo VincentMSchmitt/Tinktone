@@ -225,7 +225,7 @@ final class Controller: ObservableObject {
     case .error(let reason):
       micSleepPending = nil
       micAnimationsPending = [:]
-      last = "The mic refused the setting: " + reason
+      failed("The mic refused the setting: " + reason)
     case .paused, .reloading, .switchingOff:
       if let reply = MicReply(line) { firmwareUpdate?.heard(reply) }
     case nil:
@@ -297,7 +297,7 @@ final class Controller: ObservableObject {
   }
   func setGain(_ value: Double) {
     guard let inputGain, inputGain.write(value) else {
-      last = "Could not adjust input volume"
+      failed("Could not adjust input volume")
       return
     }
     gain = value
@@ -316,7 +316,21 @@ final class Controller: ObservableObject {
     if speechLanguages != nil && !speechReady { return .recognition }
     return .listening
   }
-  @Published var last = "No input yet"
+  /// What happened last, such as a dictation that was typed.
+  @Published private(set) var last = "No input yet"
+  /// Why the last dictation, action or setting didn't work, for the menu; nil once one works.
+  @Published private(set) var problem: String?
+  /// The text of the last dictation, also when it couldn't be typed, so the menu can copy it. Kept
+  /// in memory only.
+  @Published private(set) var lastDictation: String?
+  private func failed(_ reason: String) {
+    last = reason
+    problem = reason
+  }
+  /// Keeps what a dictation said, unless it was empty.
+  func remember(_ text: String) {
+    if !text.isEmpty { lastDictation = text }
+  }
   @Published var verifying = false {
     didSet {
       if verifying { cancelDictation() }
@@ -477,7 +491,7 @@ final class Controller: ObservableObject {
       try JSONSerialization.data(
         withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
       ).write(to: configURL, options: .atomic)
-    } catch { last = error.localizedDescription }
+    } catch { failed(error.localizedDescription) }
     if ["device_name", "enabled"].contains(key) { restart() }
   }
   func toggleLogin(_ value: Bool) {
@@ -496,7 +510,7 @@ final class Controller: ObservableObject {
       }
       login = value
       set("start_at_login", value)
-    } catch { last = error.localizedDescription }
+    } catch { failed(error.localizedDescription) }
   }
   func refresh() {
     if readonly { return }
@@ -592,7 +606,7 @@ final class Controller: ObservableObject {
         }
       }
     } catch {
-      last = error.localizedDescription
+      failed(error.localizedDescription)
       recover()
     }
   }
@@ -625,7 +639,7 @@ final class Controller: ObservableObject {
     case .start(let samples):
       let front = NSWorkspace.shared.frontmostApplication
       guard previewDictation != nil || front.map(allowed) == true else {
-        last = "Dictation blocked in " + (front?.localizedName ?? "this app")
+        failed("Dictation blocked in " + (front?.localizedName ?? "this app"))
         return
       }
       dictation.start(samples, locale: speechLocale, cleanup: cleanup) { [weak self] result in
@@ -634,8 +648,9 @@ final class Controller: ObservableObject {
           self.last = "Dictation shown in setup"
           return preview(result)
         }
+        if case .success(let text) = result { self.remember(text) }
         guard front == NSWorkspace.shared.frontmostApplication else {
-          self.last = "Skipped · active app changed"
+          self.failed("Not typed because the active app changed")
           return
         }
         switch result {
@@ -643,9 +658,9 @@ final class Controller: ObservableObject {
           if !text.isEmpty {
             self.output("transcript", text)
           } else {
-            self.last = "Nothing to type"
+            self.failed("Nothing to type")
           }
-        case .failure(let error): self.last = error.localizedDescription
+        case .failure(let error): self.failed(error.localizedDescription)
         }
       }
     case .audio(let samples):
@@ -667,23 +682,24 @@ final class Controller: ObservableObject {
   func output(_ action: String, _ text: String? = nil) {
     guard enabled, action != "noop", !verifying else { return }
     guard let app = NSWorkspace.shared.frontmostApplication, allowed(app) else {
-      last =
+      failed(
         "Dictation blocked in "
-        + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app")
+          + (NSWorkspace.shared.frontmostApplication?.localizedName ?? "this app"))
       return
     }
     guard AXIsProcessTrusted() else {
-      last = "Allow Accessibility in Settings → Privacy"
+      failed("Allow Accessibility in Settings → Privacy")
       return
     }
     let posted = emit(action, text: text)
     guard posted else {
-      last = "Could not send keystrokes"
+      failed("Could not send keystrokes")
       return
     }
     if DictationAlert.shouldConfirm(action: action, text: text, posted: posted) {
       alert.play(soundName)
     }
+    problem = nil
     last = (text == nil ? actionTitle(action) : "Dictated") + " → " + (app.localizedName ?? "")
     guard config["log_activity"] as? Bool == true else { return }
     let path = config["log_path"] as? String ?? ""
@@ -704,7 +720,7 @@ final class Controller: ObservableObject {
         contentsOf: Data(
           (fields.map { $0.components(separatedBy: .controlCharacters).joined(separator: " ") }
             .joined(separator: "\t") + "\n").utf8))
-    } catch { last = error.localizedDescription }
+    } catch { failed(error.localizedDescription) }
   }
 }
 

@@ -94,9 +94,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   var setup: Setup?
   var controller: Controller!
   var timer: Timer?
-  let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-  let activity = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-  let toggle = NSMenuItem(title: "Pause", action: #selector(pause), keyEquivalent: "")
+  let header = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+  let dictatingIcon = DictatingIcon()
   private var shownIcon: StatusIcon?
   var notifier: Notifier!
   /// The notifier becomes the notification center's delegate before launch finishes.
@@ -116,11 +115,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     updateIcon(false)
     let menu = NSMenu()
     menu.delegate = self
-    menu.addItem(state)
-    menu.addItem(activity)
-    menu.addItem(.separator())
-    toggle.target = self
-    menu.addItem(toggle)
+    header.view = NSHostingView(rootView: StatusMenuHeader(model: controller))
+    menu.addItem(header)
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(show(_:)), keyEquivalent: ",").target =
       self
@@ -176,6 +172,17 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     let icon = StatusIcon(enabled: controller.enabled, dictating: active)
     guard shownIcon != icon else { return }
     shownIcon = icon
+    dictatingIcon.stop()
+    if icon == .dictating, let button = item.button {
+      button.image = nil
+      button.setAccessibilityLabel("Tinktone, dictating")
+      dictatingIcon.frame = button.bounds
+      dictatingIcon.autoresizingMask = [.width, .height]
+      if dictatingIcon.superview == nil { button.addSubview(dictatingIcon) }
+      dictatingIcon.play(icon.image())
+      return
+    }
+    item.button?.setAccessibilityLabel(nil)
     let image = icon.image()
     if icon == .paused, let red = image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) {
       red.isTemplate = false
@@ -220,30 +227,16 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     guard let floor = panel.screen?.visibleFrame.minY, panel.frame.minY < floor else { return }
     panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: floor))
   }
-  func menuNeedsUpdate(_ menu: NSMenu) { tick() }
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    tick()
+    // The menu takes the height its header has now.
+    if let view = header.view {
+      view.layoutSubtreeIfNeeded()
+      view.setFrameSize(view.fittingSize)
+    }
+  }
   func tick() {
     controller.refresh()
-    let status = controller.status
-    let label = NSMutableAttributedString(
-      string: "●  ",
-      attributes: [.foregroundColor: status.color, .font: NSFont.systemFont(ofSize: 11)])
-    label.append(
-      NSAttributedString(
-        string: status.rawValue + " · " + controller.device,
-        attributes: [.foregroundColor: NSColor.labelColor, .font: NSFont.menuFont(ofSize: 0)]))
-    state.attributedTitle = label
-    activity.attributedTitle = NSAttributedString(
-      string: String(controller.last.prefix(65)),
-      attributes: [
-        .foregroundColor: NSColor.secondaryLabelColor,
-        .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
-      ])
-    activity.toolTip = controller.last
-    toggle.title = controller.enabled ? "Pause Listening" : "Resume Listening"
-  }
-  @objc func pause() {
-    controller.set("enabled", !controller.enabled)
-    tick()
   }
   @objc func show(_ sender: NSMenuItem?) {
     controller.cancelRecording()

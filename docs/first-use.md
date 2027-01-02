@@ -40,5 +40,5 @@ run the guide again, open Settings → General and click Show Setup Guide.
 
 Tinktone now listens in the menu bar. Dictate into TextEdit for a first
 real test. Settings → Privacy lists apps that never receive dictation;
-Tinktone is always one of them. Use Pause Listening in the menu to stop
+Tinktone is always one of them. Use the switch at the top of the menu to stop
 listening.
