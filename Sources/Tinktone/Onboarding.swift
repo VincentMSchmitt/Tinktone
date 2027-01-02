@@ -155,7 +155,7 @@ final class Setup: ObservableObject {
       }
     case .connect: baseline = Set(usbInputs())
     case .level:
-      levelWatcher = model.$level.sink { [weak self] in self?.level.hear($0) }
+      levelWatcher = model.inputLevel.$value.sink { [weak self] in self?.level.hear($0) }
     case .buttons:
       model.listen("setup guide") { [weak self] in self?.buttons.hear($0) }
     case .accessibility where !AXIsProcessTrusted():
@@ -291,8 +291,14 @@ struct ForwardLabel: View {
 /// doesn’t.
 struct LevelReader<Content: View>: View {
   @ObservedObject var model: Controller
-  let content: (Double, Bool, Int) -> Content
-  var body: some View { content(model.level, model.handleHeld, model.handlePosition) }
+  @ObservedObject private var input: InputLevel
+  private let content: (Double, Bool, Int) -> Content
+  init(model: Controller, @ViewBuilder content: @escaping (Double, Bool, Int) -> Content) {
+    self.model = model
+    input = model.inputLevel
+    self.content = content
+  }
+  var body: some View { content(input.value, model.handleHeld, model.handlePosition) }
 }
 
 struct SetupView: View {

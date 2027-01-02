@@ -102,6 +102,8 @@ All notable changes to Tinktone are recorded here. The format follows
 - Settings opens on the tab you used last.
 - The setup guide's level check passes with speech at the middle of the meter. Before, every
   short gap between words started its one-second count again, so only loud speech passed.
+- Tinktone uses much less of the processor while it listens. Before, every new input level rebuilt
+  the Settings window, 20 times a second and even while it was closed.
 - With macOS keyboard navigation on, the focus ring in the setup guide's last step fits the
   Finish button. Before, it stuck out to the right.
 - Firmware 0.2.3: dictation works after the mic saved a setting. Before, the mic could send

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Testing
 
 @testable import Tinktone
@@ -9,6 +10,23 @@ import Testing
   let model = Controller(settings: ["enabled": false])
 
   func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+
+  /// The input level changes 20 times a second. Every Settings tab observes the controller and is
+  /// rebuilt when it changes, also while the window is closed.
+  @Test func aNewInputLevelDoesNotRebuildTheTabs() {
+    let model = Controller(settings: [:])
+    var rebuilds = 0
+    var levels = [Double]()
+    let tabs = model.objectWillChange.sink { rebuilds += 1 }
+    let meter = model.inputLevel.$value.dropFirst().sink { levels.append($0) }
+    model.level = 0.4
+    model.level = 0.6
+    #expect(rebuilds == 0)
+    #expect(levels == [0.4, 0.6])
+    #expect(model.level == 0.6)
+    tabs.cancel()
+    meter.cancel()
+  }
 
   func heights(_ tabs: SettingsTabs) -> [String: CGFloat] {
     Dictionary(
