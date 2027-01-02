@@ -44,7 +44,7 @@ after".
 _Avoid_: timeout, auto-off
 
 **Mode button**:
-The mic's orange button; it moves to the next mode, and after mode 4 to mode off.
+The mic's orange button; it moves to the next mode, and after mode 4 to mode 1.
 _Avoid_: orange button, preset button
 
 **Slot button**:
@@ -57,8 +57,7 @@ The mic's white button; Tinktone sends the action of the slot it is pressed in.
 _Avoid_: white button, trigger
 
 **Mode LEDs**:
-The mic's four red LEDs. They fill up from the top to show the mode; none
-is lit for mode off.
+The mic's four red LEDs. They fill up from the top to show the mode.
 _Avoid_: red LEDs, preset LEDs
 
 **Slot LEDs**:
@@ -84,13 +83,8 @@ _Avoid_: button, cue slot
 **Mode**:
 The group of four slots that the mode button selects, 1 to 4. The mode
 LEDs fill up from the top to the mode: one LED for mode 1, all four for
-mode 4.
+mode 4. One mode is always selected.
 _Avoid_: bank, page, preset
-
-**Mode off**:
-The mic with no mode LED lit. Execute sends nothing; dictation works as
-usual.
-_Avoid_: mute, disabled mode, buttons off
 
 **Action**:
 What Tinktone does when Execute is pressed in a slot: a keystroke, a key

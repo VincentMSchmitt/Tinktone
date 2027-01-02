@@ -24,13 +24,13 @@ class ModeAndSlotTests(unittest.TestCase):
         state = mic.Mic()
         self.assertEqual((state.mode, state.slot), (1, 1))
 
-    def test_mode_button_cycles_through_four_modes_and_buttons_off(self):
+    def test_mode_button_goes_from_the_last_mode_to_the_first(self):
         state = mic.Mic()
         seen = []
         for _ in range(5):
             state.press(protocol.MODE_BUTTON)
             seen.append(state.mode)
-        self.assertEqual(seen, [2, 3, 4, 0, 1])
+        self.assertEqual(seen, [2, 3, 4, 1, 2])
 
     def test_slot_button_cycles_through_four_slots(self):
         state = mic.Mic()
@@ -40,12 +40,16 @@ class ModeAndSlotTests(unittest.TestCase):
             seen.append(state.slot)
         self.assertEqual(seen, [2, 3, 4, 1])
 
-    def test_mode_leds_fill_up_and_buttons_off_lights_none(self):
+    def test_mode_leds_fill_up(self):
         state = mic.Mic()
         state.mode = 3
         self.assertEqual(state.red_leds(), (True, True, True, False))
-        state.mode = 0
-        self.assertEqual(state.red_leds(), (False, False, False, False))
+
+    def test_a_mode_led_is_lit_in_every_mode(self):
+        state = mic.Mic()
+        for _ in range(protocol.MODES + 1):
+            self.assertTrue(state.red_leds()[0])
+            state.press(protocol.MODE_BUTTON)
 
     def test_slot_leds_fill_up(self):
         state = mic.Mic()

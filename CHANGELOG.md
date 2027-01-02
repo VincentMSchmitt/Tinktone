@@ -35,7 +35,7 @@ All notable changes to Tinktone are recorded here. The format follows
   after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
   then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
-  cable and click Update to 0.3.0 in Settings → Hardware.
+  cable and click Update to 0.3.1 in Settings → Hardware.
 - Firmware 0.3.0: the mic plays an LED animation when it goes to sleep and when you switch it on.
   Settings → Hardware picks each from twelve animations or None, and plays
   the one under the pointer on a drawing of the mic. Pressing a button or squeezing the handle while the mic switches off to sleep keeps it on.
@@ -69,6 +69,9 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Firmware 0.3.1: after mode 4, the Mode button goes back to mode 1, so a mode is always selected
+  and at least one mode LED is lit. Before, a step with no mode LED came between them, where
+  Execute sent nothing. To stop shortcuts, use the switch in Tinktone's menu.
 - The status bar menu starts with the app icon, whether Tinktone listens, a switch that pauses
   it, and the last dictation with a button that copies it. The input's name is in Settings → Audio.
 - The waveform in the menu bar moves while you dictate.

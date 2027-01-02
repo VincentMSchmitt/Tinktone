@@ -14,7 +14,8 @@ let defaults =
   ["enter", "escape", "ctrl_c", "shift_tab", "up", "down", "noop", "noop"]
   + Array(repeating: "noop", count: 8)
 
-/// The slot (0–15) for a mode (1–4) and a slot in it (1–4); nil in mode off.
+/// The slot (0–15) for a mode (1–4) and a slot in it (1–4); nil for mode 0,
+/// which firmware before 0.3.1 sends with no mode LED lit.
 func slotIndex(mode: Int, slot: Int) -> Int? {
   guard (1...modes).contains(mode), (1...slotsPerMode).contains(slot) else { return nil }
   return (mode - 1) * slotsPerMode + slot - 1

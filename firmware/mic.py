@@ -68,7 +68,7 @@ def voice_level(knob):
 
 class Mic:
     def __init__(self):
-        self.mode = 1  # 0: mode off, 1-4
+        self.mode = 1  # 1-4
         self.slot = 1  # 1-4
         self.switches = 0
         self.position = 0
@@ -92,7 +92,7 @@ class Mic:
         return bool(self.switches & protocol.HELD)
 
     def red_leds(self):
-        """The mode LEDs, top to bottom: filled up to the mode, none for mode off."""
+        """The mode LEDs, top to bottom: filled up to the mode."""
         return tuple(i < self.mode for i in range(protocol.MODES))
 
     def white_leds(self):
@@ -101,7 +101,7 @@ class Mic:
 
     def press(self, control):
         if control == protocol.MODE_BUTTON:
-            self.mode = (self.mode + 1) % (protocol.MODES + 1)
+            self.mode = self.mode % protocol.MODES + 1
         elif control == protocol.SLOT_BUTTON:
             self.slot = self.slot % protocol.SLOTS + 1
         self.switches |= _DOWN[control]

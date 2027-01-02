@@ -4,7 +4,7 @@ import SwiftUI
 /// and Slot labels become buttons when given an action.
 struct MicDrawing: View {
   enum Part: Hashable { case mode, slot, execute, handle, lineOut }
-  /// How many mode LEDs are lit, from the top: 0 in mode off, up to 4.
+  /// How many mode LEDs are lit, from the top, 1 to 4, or 0 with firmware before 0.3.1.
   var mode = 1
   /// The slot, 0 to 3.
   var slot = 0
@@ -31,8 +31,7 @@ struct MicDrawing: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   static let orange = Color(red: 0.98, green: 0.33, blue: 0.055)
   private var orange: Color { Self.orange }
-  /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top, none in
-  /// mode off.
+  /// Which of the four mode LEDs are lit. Like the slot LEDs they fill up from the top.
   static func modeLEDs(_ mode: Int) -> [Bool] { (0..<4).map { $0 < mode } }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
@@ -176,7 +175,7 @@ extension MicDrawing {
       mode: message.mode, slot: message.slot - 1,
       lit: asleep ? [] : Set(message.down.compactMap { parts[$0] }),
       held: held, squeeze: held ? Double(position) / 255 : 0,
-      title: (message.mode == 0 ? "Mode off" : "Mode " + String(message.mode))
+      title: (message.mode == 0 ? "No mode" : "Mode " + String(message.mode))
         + ", slot " + String(message.slot), live: true, asleep: asleep)
   }
 }

@@ -34,7 +34,7 @@ WAKE = 4  # the mic has switched on; byte 1 is PROTOCOL_VERSION
 PROTOCOL_VERSION = 4
 # Which firmware this is, in semantic versioning, sent only in the answer to hello. Raise it with
 # every change to the firmware, and name it in the CHANGELOG.
-FIRMWARE_VERSION = "0.3.0"
+FIRMWARE_VERSION = "0.3.1"
 
 # The controls, as numbered in PRESS and RELEASE.
 MODE_BUTTON = 0
@@ -47,7 +47,7 @@ SLOT_DOWN = 0x02
 EXECUTE_DOWN = 0x04
 HELD = 0x08  # the handle is held: squeezed, however little; released at rest
 
-MODES = 4  # mode 0 is mode off, then modes 1-4
+MODES = 4
 SLOTS = 4
 
 
@@ -55,7 +55,7 @@ def encode_message(kind, number, control, mode, slot, switches, position, knob):
     """The message bytes.
 
     `number` (0-15) counts events, so a receiver that gets the same event twice acts once.
-    `mode` is 0 for mode off or 1-4, `slot` 1-4, `position` and `knob` 0-255.
+    `mode` and `slot` are 1-4, `position` and `knob` 0-255.
     """
     return bytes((
         (kind << 4) | (number & 0x0F),
