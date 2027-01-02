@@ -5,10 +5,10 @@
 <key>CFBundleName</key><string>Tinktone</string>
 <key>CFBundleIdentifier</key><string>io.github.vincentmschmitt.tinktone</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>CFBundleIconFile</key><string>Tinktone.icns</string>
 <key>CFBundleIconName</key><string>Tinktone</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><true/>
 <key>SUFeedURL</key><string>https://github.com/VincentMSchmitt/Tinktone/releases/latest/download/appcast.xml</string>
 <key>SUPublicEDKey</key><string>E1MaOWerhxIQ78BASZV0jSN47Yrd+xNNJIBa3jE9nXo=</string>

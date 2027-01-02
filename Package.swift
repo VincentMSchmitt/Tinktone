@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "Tinktone",
-  platforms: [.macOS("26.0")],
+  platforms: [.macOS("27.0")],
   dependencies: [
     // Finds and installs Tinktone's own updates (ADR 13).
     .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2")

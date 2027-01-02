@@ -13,8 +13,9 @@ The mic already supplies 16 kHz mono samples that SpeechTranscriber can use.
 
 ## Decision
 
-We will require macOS 26 and use SpeechAnalyzer with SpeechTranscriber as the
-only engine. The engine receives a completed clip in memory and returns text.
+We will require macOS 27 and use SpeechAnalyzer with SpeechTranscriber as the
+only engine. SpeechAnalyzer is there from macOS 26 on, but Tinktone was only
+ever run on macOS 27. The engine receives a completed clip in memory and returns text.
 The controller retains responsibility for clip order, setup previews and
 checking the destination before typing.
 
