@@ -20,7 +20,7 @@ swift build "${release[@]}"
 bin="$(swift build "${release[@]}" --show-bin-path)"
 # Start from an empty bundle, so files left out of the app don't linger from an earlier build.
 rm -rf "$app"
-mkdir -p "$contents/MacOS" "$contents/Resources"
+mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Frameworks"
 cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
 cp packaging/Info.plist "$contents/"
 cp LICENSE "$contents/Resources/"
@@ -50,5 +50,21 @@ find "$contents/Resources/Firmware" \( -name __pycache__ -o -name '*.pyc' \) -pr
 "$bin/MakeMicImage" \
   firmware/circuitpython/adafruit-circuitpython-teenage_engineering_ep2350-en_US-11.0.0.uf2 \
   "$contents/Resources/Firmware" "$contents/Resources/Tinktone.uf2"
+# Sparkle installs Tinktone's updates. Its XPC services are only for sandboxed apps. codesign wants
+# the inner parts signed before the outer ones.
+sparkle="$contents/Frameworks/Sparkle.framework"
+ditto "$bin/Sparkle.framework" "$sparkle"
+rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
+cp .build/checkouts/Sparkle/LICENSE "$contents/Resources/Sparkle-LICENSE"
+# Sparkle joins two sentences with a dash: "… is now available—you have 0.1.0." Two sentences read
+# better. Only the texts change, not the keys Sparkle finds them by.
+words="$sparkle/Versions/B/Resources/Base.lproj/Sparkle.strings"
+plutil -convert xml1 "$words"
+sed -i '' '/<string>/s/—you have/. You have/' "$words"
+grep -q '<string>.*is now available\. You have' "$words" || { echo "Sparkle's texts changed: check $words"; exit 1; }
+plutil -convert binary1 "$words"
+for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
+  codesign --force --options runtime --sign "$identity" "$part"
+done
 codesign --force --options runtime --sign "$identity" --entitlements packaging/Tinktone.entitlements "$app"
-codesign --verify --strict --verbose "$app"
+codesign --verify --deep --strict --verbose "$app"

@@ -11,6 +11,10 @@
 <key>CFBundleIconName</key><string>Tinktone</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
+<key>SUFeedURL</key><string>https://github.com/VincentMSchmitt/Tinktone/releases/latest/download/appcast.xml</string>
+<key>SUPublicEDKey</key><string>E1MaOWerhxIQ78BASZV0jSN47Yrd+xNNJIBa3jE9nXo=</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAllowsAutomaticUpdates</key><false/>
 <key>NSRemovableVolumesUsageDescription</key><string>Copy the firmware onto the mic disk TINKTONE when you update the mic.</string>
 <key>NSMicrophoneUsageDescription</key><string>Listen for speech and the buttons of the mic on your selected input.</string>
 </dict></plist>

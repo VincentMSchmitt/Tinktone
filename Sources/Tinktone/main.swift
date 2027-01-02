@@ -102,6 +102,11 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   func applicationWillFinishLaunching(_ notification: Notification) {
     notifier = Notifier()
     notifier.opened = { [weak self] pane in self?.show(pane: pane) }
+    notifier.acted = { [weak self] action in
+      switch action {
+      case .update: self?.controller.updates.check()
+      }
+    }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     controller = Controller()
@@ -118,6 +123,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     header.view = NSHostingView(rootView: StatusMenuHeader(model: controller))
     menu.addItem(header)
     menu.addItem(.separator())
+    controller.updates.start()
+    if controller.updates.available {
+      menu.addItem(
+        withTitle: "Check for Updates…", action: #selector(Updates.check), keyEquivalent: ""
+      ).target = controller.updates
+    }
     menu.addItem(withTitle: "Settings…", action: #selector(show(_:)), keyEquivalent: ",").target =
       self
     menu.addItem(.separator())

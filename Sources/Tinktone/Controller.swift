@@ -257,6 +257,10 @@ final class Controller: ObservableObject {
     micProtocol = version
     set("mic_protocol_version", version)
   }
+  /// Finds and installs updates of Tinktone itself.
+  private(set) lazy var updates = Updates(
+    canAnnounce: { [weak self] in self?.canNotify == true },
+    announce: { [weak self] in self?.notify($0) })
   /// Shows notifications; nil in tests and previews, where nothing is asked or shown.
   var notifier: Notifying?
   /// Whether macOS lets Tinktone show notifications, as last read.
@@ -276,9 +280,11 @@ final class Controller: ObservableObject {
       done()
     }
   }
-  /// Shows `notification` if it is switched on in Settings and allowed in macOS.
+  /// Whether notifications are switched on in Settings and allowed in macOS.
+  var canNotify: Bool { notifier != nil && showNotifications && notifications == .allowed }
+  /// Shows `notification` if it can.
   func notify(_ notification: TinktoneNotification) {
-    guard showNotifications, notifications == .allowed else { return }
+    guard canNotify else { return }
     notifier?.post(notification)
   }
   /// Follows whether the handle is held and how far, from the pilot. A held handle means the mic

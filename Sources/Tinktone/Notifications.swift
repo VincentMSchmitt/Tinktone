@@ -18,13 +18,19 @@ enum NotificationPermission: Equatable {
   }
 }
 
-/// A notification Tinktone shows. Clicking it opens Settings at `pane`, the label of a tab.
+/// A notification Tinktone shows. Clicking it opens Settings at `pane`, the label of a tab, or does
+/// its `action`.
 struct TinktoneNotification: Equatable {
+  enum Action: String {
+    /// Shows the update of Tinktone that was found.
+    case update
+  }
   /// A later notification with the same id replaces an earlier one.
   let id: String
   let title: String
   let body: String
   let pane: String?
+  var action: Action?
 }
 
 /// Asks macOS for permission and shows notifications. Answers come on the main queue.
@@ -39,6 +45,8 @@ final class Notifier: NSObject, Notifying, UNUserNotificationCenterDelegate {
   private let center = UNUserNotificationCenter.current()
   /// Called with the pane a clicked notification names.
   var opened: ((String) -> Void)?
+  /// Called with the action a clicked notification names.
+  var acted: ((TinktoneNotification.Action) -> Void)?
 
   /// Becomes the center's delegate. Call it before the app finishes launching, so a click on a
   /// notification that launched Tinktone reaches it.
@@ -62,7 +70,8 @@ final class Notifier: NSObject, Notifying, UNUserNotificationCenterDelegate {
     content.title = notification.title
     content.body = notification.body
     content.sound = .default
-    if let pane = notification.pane { content.userInfo = ["pane": pane] }
+    if let pane = notification.pane { content.userInfo["pane"] = pane }
+    if let action = notification.action { content.userInfo["action"] = action.rawValue }
     center.add(UNNotificationRequest(identifier: notification.id, content: content, trigger: nil))
   }
   /// Tinktone is often in front while its Settings window is open; show the banner anyway.
@@ -76,9 +85,12 @@ final class Notifier: NSObject, Notifying, UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    let pane = response.notification.request.content.userInfo["pane"] as? String
+    let info = response.notification.request.content.userInfo
+    let pane = info["pane"] as? String
+    let action = (info["action"] as? String).flatMap(TinktoneNotification.Action.init)
     DispatchQueue.main.async { [weak self] in
       if let pane { self?.opened?(pane) }
+      if let action { self?.acted?(action) }
       completionHandler()
     }
   }

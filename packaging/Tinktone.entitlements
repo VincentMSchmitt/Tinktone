@@ -4,5 +4,8 @@
 <dict>
     <key>com.apple.security.device.audio-input</key>
     <true/>
+    <!-- Lets the app load Sparkle: our certificate has no Apple team (ADR 12, ADR 13). -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
 </dict>
 </plist>
