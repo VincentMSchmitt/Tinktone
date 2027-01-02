@@ -219,17 +219,9 @@ struct LanguageControls: View {
 
   private func menu(_ installed: [String]) -> some View {
     Menu {
-      ForEach(LanguageGroup.groups(installed)) { group in
-        Section(group.name) {
-          ForEach(group.locales, id: \.self) { locale in
-            Toggle(languageName(locale), isOn: Binding(
-              get: { model.speechLocale == locale },
-              set: { _ in model.set("speech_locale", locale) }))
-          }
-        }
-      }
-      Divider()
-      Button("Manage Languages…") { managing = true }
+      LanguageMenuItems(
+        installed: installed, selected: model.speechLocale,
+        select: { model.set("speech_locale", $0) }, manage: { managing = true })
     } label: {
       HStack(spacing: 8) {
         Text(languageName(model.speechLocale))
@@ -238,6 +230,27 @@ struct LanguageControls: View {
       }.foregroundStyle(Color.primary).contentShape(Rectangle())
     }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
       .accessibilityLabel("Language").accessibilityValue(languageName(model.speechLocale))
+  }
+}
+
+/// What the language menu holds: the languages on this Mac in groups, and Manage Languages….
+struct LanguageMenuItems: View {
+  let installed: [String]
+  let selected: String
+  let select: (String) -> Void
+  let manage: () -> Void
+  var body: some View {
+    ForEach(LanguageGroup.groups(installed)) { group in
+      Section(group.name) {
+        ForEach(group.locales, id: \.self) { locale in
+          Toggle(languageName(locale), isOn: Binding(
+            get: { selected == locale }, set: { _ in select(locale) }))
+        }
+      }
+      // Settings draws its toggles as switches, and a menu disables those.
+    }.toggleStyle(.automatic)
+    Divider()
+    Button("Manage Languages…", action: manage)
   }
 }
 
