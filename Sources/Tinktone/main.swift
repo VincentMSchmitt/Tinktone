@@ -96,7 +96,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   var timer: Timer?
   let header = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let dictatingIcon = DictatingIcon()
-  let toggle = NSMenuItem(title: "Pause", action: #selector(pause), keyEquivalent: "")
   private var shownIcon: StatusIcon?
   var notifier: Notifier!
   /// The notifier becomes the notification center's delegate before launch finishes.
@@ -118,9 +117,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     menu.delegate = self
     header.view = NSHostingView(rootView: StatusMenuHeader(model: controller))
     menu.addItem(header)
-    menu.addItem(.separator())
-    toggle.target = self
-    menu.addItem(toggle)
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(show(_:)), keyEquivalent: ",").target =
       self
@@ -241,11 +237,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   }
   func tick() {
     controller.refresh()
-    toggle.title = controller.enabled ? "Pause Listening" : "Resume Listening"
-  }
-  @objc func pause() {
-    controller.set("enabled", !controller.enabled)
-    tick()
   }
   @objc func show(_ sender: NSMenuItem?) {
     controller.cancelRecording()

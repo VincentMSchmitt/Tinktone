@@ -69,8 +69,8 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
-- The status bar menu starts with the app icon, whether Tinktone listens, and the last dictation
-  with a button that copies it. The input's name is in Settings → Audio.
+- The status bar menu starts with the app icon, whether Tinktone listens, a switch that pauses
+  it, and the last dictation with a button that copies it. The input's name is in Settings → Audio.
 - The waveform in the menu bar moves while you dictate.
 - The Settings tabs are Mic, Audio, Hardware, Privacy and General. Mic was Buttons, and Hardware
   was Mic. The window title is the tab's name.

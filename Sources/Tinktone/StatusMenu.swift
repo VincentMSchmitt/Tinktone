@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The top of the status bar menu: the app, whether it listens, and the last dictation with a
-/// button that copies it.
+/// The top of the status bar menu: the app, whether it listens with a switch for it, and the last
+/// dictation with a button that copies it.
 struct StatusMenuHeader: View {
   @ObservedObject var model: Controller
   /// Puts text on the clipboard; tests replace it.
@@ -31,10 +31,15 @@ struct StatusMenuHeader: View {
               .accessibilityHidden(true)
             Text(Self.text(model.status)).font(.system(size: 11)).foregroundStyle(.secondary)
           }
-        }
-      }.accessibilityElement(children: .combine)
+        }.accessibilityElement(children: .combine)
+        Spacer(minLength: 0)
+        Toggle("Listen", isOn: Binding(
+          get: { model.enabled }, set: { model.set("enabled", $0) }
+        )).toggleStyle(MenuSwitch()).disabled(model.readonly)
+          .help(model.enabled ? "Pause listening" : "Resume listening")
+      }
       Divider()
-      HStack(alignment: .top, spacing: 8) {
+      HStack(spacing: 8) {
         VStack(alignment: .leading, spacing: 2) {
           Text("Last dictation").font(.system(size: 11)).foregroundStyle(.secondary)
           Text(model.lastDictation ?? "None yet").font(.system(size: 12)).lineLimit(3)
@@ -61,9 +66,33 @@ struct StatusMenuHeader: View {
             copied = false
           }
       }
-    }.padding(.horizontal, 14).padding(.vertical, 6)
+      // The menu adds about 5 points before its next line, so the text sits midway between both.
+    }.padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 3)
       .frame(width: Self.width, alignment: .leading)
       .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// A switch for a menu. macOS's own switch turns gray in a window that isn't active, and a menu's
+/// window may not be, so this one is drawn here and stays green while it is on.
+struct MenuSwitch: ToggleStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isEnabled) private var isEnabled
+  func makeBody(configuration: Configuration) -> some View {
+    let on = configuration.isOn
+    Button {
+      withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { configuration.isOn.toggle() }
+    } label: {
+      Capsule().fill(on ? AnyShapeStyle(Color.green) : AnyShapeStyle(.primary.opacity(0.18)))
+        .frame(width: 44, height: 20)
+        .overlay(alignment: on ? .trailing : .leading) {
+          Capsule().fill(.white).frame(width: 26, height: 16).padding(2)
+            .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
+        }.contentShape(Capsule())
+    }.buttonStyle(.plain).opacity(isEnabled ? 1 : 0.5)
+      .accessibilityRepresentation {
+        Toggle(isOn: configuration.$isOn) { configuration.label }
+      }
   }
 }
 
