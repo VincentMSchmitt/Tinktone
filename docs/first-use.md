@@ -43,3 +43,7 @@ Tinktone now listens in the menu bar. Dictate into TextEdit for a first
 real test. Settings → Privacy lists apps that never receive dictation;
 Tinktone is always one of them. Use the switch at the top of the menu to stop
 listening.
+
+Tinktone looks for a new version once a day, and a notification says when there
+is one. To look at once, choose Check for Updates… in the menu. Settings →
+General turns the daily check off.

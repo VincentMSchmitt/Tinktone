@@ -61,6 +61,20 @@ struct LiveLevelMeter: View {
   var body: some View { LevelMeter(level: input.value) }
 }
 
+/// Settings → General: whether Tinktone looks for its own updates by itself.
+struct UpdateToggle: View {
+  @ObservedObject var updates: Updates
+  var body: some View {
+    Toggle(isOn: $updates.automatic) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text("Check for updates automatically")
+        Text("Asks GitHub once a day whether there is a new version of Tinktone.")
+          .font(.callout).foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
 struct Panel: View {
   @ObservedObject var model: Controller
   enum Pane { case audio, privacy, general }
@@ -284,10 +298,11 @@ struct Panel: View {
             Toggle(isOn: field("show_notifications", true)) {
               VStack(alignment: .leading, spacing: 3) {
                 Text("Show notifications")
-                Text("Such as when a firmware update for the mic is ready.")
+                Text("Such as when an update for Tinktone or the mic is ready.")
                   .font(.callout).foregroundStyle(.secondary)
               }
             }
+            if model.updates.available { UpdateToggle(updates: model.updates) }
             Toggle("Log dictations and actions to disk", isOn: field("log_activity", false))
             Button("Open Configuration Folder") { NSWorkspace.shared.open(folder) }
             Button("Show Setup Guide…") { model.showSetup?() }

@@ -70,6 +70,9 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Tinktone finds its own updates with Sparkle, once a day and with Check for Updates… in the menu,
+  says so in a notification, and installs one when you click. Settings → General turns the daily
+  check off.
 - Tinktone is signed with a certificate of its own, so the permissions stay when it is updated. After
   this change, macOS asks for Microphone and Accessibility once more.
 - Firmware 0.3.1: after mode 4, the Mode button goes back to mode 1, so a mode is always selected
