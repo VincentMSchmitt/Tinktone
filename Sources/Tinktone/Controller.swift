@@ -42,19 +42,19 @@ final class Controller: ObservableObject {
   let micPort = MicSettingsPort()
   /// Whether the settings port is open and the Tinktone firmware answered on it.
   @Published private(set) var micConnected = false
-  /// What the mic said last, kept in the config so the Mic tab shows it without USB.
+  /// What the mic said last, kept in the config so the Hardware tab shows it without USB.
   @Published private(set) var micFirmware: String?
   @Published private(set) var micProtocol: Int?
   @Published private(set) var micSleepAfter: Int?
   /// A sleep time sent to the mic that it hasn't confirmed yet.
   @Published private(set) var micSleepPending: Int?
-  /// The sleep time the Mic tab shows: the one chosen until the mic confirms it.
+  /// The sleep time the Hardware tab shows: the one chosen until the mic confirms it.
   var micSleepShown: Int? { micSleepPending ?? micSleepAfter }
   /// The animation the mic plays at each moment, as it said last.
   @Published private(set) var micAnimations = [MicMoment: MicAnimation]()
   /// Animations sent to the mic that it hasn't confirmed yet.
   @Published private var micAnimationsPending = [MicMoment: MicAnimation]()
-  /// The animation the Mic tab shows: the one chosen until the mic confirms it.
+  /// The animation the Hardware tab shows: the one chosen until the mic confirms it.
   func micAnimationShown(_ moment: MicMoment) -> MicAnimation? {
     micAnimationsPending[moment] ?? micAnimations[moment]
   }
@@ -77,7 +77,7 @@ final class Controller: ObservableObject {
   var micUpdateAvailable: Bool { firmwareIsOlder(micFirmware, than: bundledFirmware) }
   /// The bundled version a notification already said was ready.
   private var notifiedFirmware: String?
-  /// Whether the Settings window is in front, where the Mic tab shows what a notification would.
+  /// Whether the Settings window is in front, where the Hardware tab shows what a notification would.
   var settingsInFront: (() -> Bool)?
   /// Uses `firmware` for updates. The real mic disk, settings port and clock do the work.
   func useFirmware(_ firmware: FirmwareSet?) {
@@ -94,7 +94,7 @@ final class Controller: ObservableObject {
     update.changed = { [weak self] in self?.updateChanged($0) }
     firmwareUpdate = update
   }
-  /// Settings → Mic → Update: puts the bundled firmware onto the mic.
+  /// Settings → Hardware → Update: puts the bundled firmware onto the mic.
   func updateMicFirmware() {
     guard micConnected, let micProtocol else { return }
     firmwareUpdate?.start(protocolVersion: micProtocol)
@@ -153,10 +153,10 @@ final class Controller: ObservableObject {
     micFlash.unmounted(url)
     otherFirmware = OtherFirmware.find(in: mounted.filter { $0.path != url.path })
   }
-  /// Settings → Mic → Install Tinktone Firmware… and Restore → Tinktone firmware: the
+  /// Settings → Hardware → Install Tinktone Firmware… and Restore → Tinktone firmware: the
   /// go-ahead to flash once the boot drive shows.
   func installTinktoneFirmware() { micFlash.listen(.tinktone) }
-  /// Settings → Mic → Restore → Stock firmware from a file….
+  /// Settings → Hardware → Restore → Stock firmware from a file….
   func flashStockFirmware(from url: URL) { micFlash.listen(stockFileAt: url) }
   /// Flashes the stock firmware although it is for the other mic than the boot drive's.
   func flashAnyway() { micFlash.goOn() }
@@ -165,7 +165,7 @@ final class Controller: ObservableObject {
     updateState = state
     if case .failed(let reason) = state, settingsInFront?() != true {
       notify(TinktoneNotification(
-        id: "firmware-update", title: "The firmware update failed", body: reason, pane: "Mic"))
+        id: "firmware-update", title: "The firmware update failed", body: reason, pane: "Hardware"))
     }
   }
   /// Says once per bundled version that it is ready for the mic.
@@ -177,7 +177,7 @@ final class Controller: ObservableObject {
     set("notified_firmware_version", version)
     notify(TinktoneNotification(
       id: "firmware-update", title: "Mic firmware \(version) is ready to install",
-      body: "Settings → Mic installs it while the mic’s USB cable is plugged in.", pane: "Mic"))
+      body: "Settings → Hardware installs it while the mic’s USB cable is plugged in.", pane: "Hardware"))
   }
   private func startMicPort() {
     micPort.heard = { [weak self] in self?.hearMicPort($0) }
@@ -324,7 +324,7 @@ final class Controller: ObservableObject {
   }
   /// While verifying, gets each new message from the mic instead of firing actions.
   private(set) var heardMessage: ((MicMessage) -> Void)?
-  /// Who set `heardMessage`, such as the setup guide or the Buttons tab.
+  /// Who set `heardMessage`, such as the setup guide or the Mic tab.
   private var listener: String?
   /// Sends each message to `hear` instead of firing actions, until `listener` stops listening.
   /// A later listener takes over from an earlier one.
@@ -346,9 +346,9 @@ final class Controller: ObservableObject {
   }
   /// Opens the setup guide.
   var showSetup: (() -> Void)?
-  /// The slot (0–15) the Buttons tab shows.
+  /// The slot (0–15) the Mic tab shows.
   @Published var selectedSlot = 0
-  /// The Buttons tab listens to the mic while it is shown and its window is in front.
+  /// The Mic tab listens to the mic while it is shown and its window is in front.
   var buttonsTabShown = false {
     didSet { listenOnButtonsTab() }
   }
@@ -357,12 +357,12 @@ final class Controller: ObservableObject {
   }
   private func listenOnButtonsTab() {
     if buttonsTabShown && buttonsTabActive {
-      if listener != "Buttons tab" { listen("Buttons tab") { [weak self] in self?.show($0) } }
+      if listener != "Mic tab" { listen("Mic tab") { [weak self] in self?.show($0) } }
     } else {
-      stopListening("Buttons tab")
+      stopListening("Mic tab")
     }
   }
-  /// Shows a message the Buttons tab heard: Execute pressed in a mode selects its slot.
+  /// Shows a message the Mic tab heard: Execute pressed in a mode selects its slot.
   func show(_ message: MicMessage) {
     guard message.kind == .press, message.control == .execute,
       let slot = slotIndex(mode: message.mode, slot: message.slot)
@@ -673,7 +673,7 @@ final class Controller: ObservableObject {
       return
     }
     guard AXIsProcessTrusted() else {
-      last = "Allow Accessibility in General"
+      last = "Allow Accessibility in Settings → Privacy"
       return
     }
     let posted = emit(action, text: text)

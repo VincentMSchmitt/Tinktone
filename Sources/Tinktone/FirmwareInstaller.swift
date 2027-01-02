@@ -197,7 +197,7 @@ struct MicDisk {
 /// power-on, so then Tinktone ejects the disk and asks the mic to switch off: fully squeezing the
 /// handle switches it on with the new firmware. If the copy fails, or the new firmware doesn't
 /// answer, the old files it read go back. Nothing is saved on the Mac: a mic that is beyond
-/// that is flashed again (Settings → Mic → Restore).
+/// that is flashed again (Settings → Hardware → Restore).
 final class FirmwareUpdate {
   enum State: Equatable {
     case idle
@@ -428,7 +428,7 @@ final class FirmwareUpdate {
     }
     guard !failures.isEmpty else { return "The old files are back on the mic." }
     return failures.joined(separator: " ")
-      + " To put the whole firmware back, flash it again: Settings → Mic → Restore."
+      + " To put the whole firmware back, flash it again: Settings → Hardware → Restore."
   }
 
   private func go(_ next: Step) {

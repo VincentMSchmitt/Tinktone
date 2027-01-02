@@ -24,24 +24,24 @@ All notable changes to Tinktone are recorded here. The format follows
 - A setup guide on first launch that walks you through connecting the mic,
   the permissions, a button test and a first dictation. Settings → General
   can show it again.
-- Settings → Mic updates the mic's firmware when the mic's USB cable is plugged in and its
+- Settings → Hardware updates the mic's firmware when the mic's USB cable is plugged in and its
   firmware is older than Tinktone's. Tinktone puts the mic's old files back if the update
   fails. A notification says when new firmware is ready, and when an update
   failed while Settings wasn't open.
-- Settings → Mic → Restore flashes the Tinktone firmware again through the mic's boot drive, or
+- Settings → Hardware → Restore flashes the Tinktone firmware again through the mic's boot drive, or
   Teenage Engineering's firmware from a file. Nothing is saved on the Mac; earlier builds kept
   backups in `~/Library/Application Support/Tinktone/Mic backup`, which you can delete.
 - Firmware 0.2.1: the mic pauses and restarts its code for Tinktone's firmware updates, and
   after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
   then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
-  cable and click Update to 0.3.0 in Settings → Mic.
+  cable and click Update to 0.3.0 in Settings → Hardware.
 - Firmware 0.3.0: the mic plays an LED animation when it goes to sleep and when you switch it on.
-  Settings → Mic picks each from twelve animations or None, and plays
+  Settings → Hardware picks each from twelve animations or None, and plays
   the one under the pointer on a drawing of the mic. Pressing a button or squeezing the handle while the mic switches off to sleep keeps it on.
 - The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
-- Settings → Mic sets up a mic on Teenage Engineering's firmware: Install Tinktone
+- Settings → Hardware sets up a mic on Teenage Engineering's firmware: Install Tinktone
   Firmware… shows how to reach the boot drive and flashes the mic once it appears.
 - The setup guide asks for the mic's USB-C cable, and Connect the Mic waits, without Skip,
   until the adapter is there and the mic shows over that cable. Its button test offers to
@@ -55,8 +55,8 @@ All notable changes to Tinktone are recorded here. The format follows
   Tinktone reads it.
 - The mic switches itself off after 5 minutes without use, so its batteries
   last, and stays on while a computer is connected over USB. Settings →
-  Buttons shows when the mic is asleep.
-- Settings → Mic shows the mic's firmware version and sets how long the mic
+  Mic shows when the mic is asleep.
+- Settings → Hardware shows the mic's firmware version and sets how long the mic
   stays on unused before it switches off, from 1 minute to 1 hour, while
   its USB cable is plugged in. The mic keeps the setting itself.
 - Firmware 0.1.0: the mic opens a settings port over USB, keeps its
@@ -69,6 +69,8 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- The Settings tabs are Mic, Audio, Hardware, Privacy and General. Mic was Buttons, and Hardware
+  was Mic. The window title is the tab's name.
 - **Breaking:** Tinktone works only with the Tinktone firmware on the mic.
   It no longer hears the stock firmware's tones, and Load Tones and the
   tone step of the setup guide are gone. Put the firmware on the mic as
@@ -76,7 +78,7 @@ All notable changes to Tinktone are recorded here. The format follows
   and 2.
 - Tinktone reads the mic's input at 48 kHz instead of 16 kHz, so it hears the
   firmware's data.
-- Settings → Buttons listens to the mic while it is in front: the drawing
+- Settings → Mic listens to the mic while it is in front: the drawing
   follows the mic live, with its mode and slot LEDs, the buttons while they
   are down and how far the handle is squeezed, and Execute selects the mode
   and slot it was pressed in. It replaces Test Button in Settings → Privacy.
@@ -96,7 +98,7 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Fixed
 
-- The mic in Settings → Buttons fills its LEDs from the top like the mic.
+- The mic in Settings → Mic fills its LEDs from the top like the mic.
   Before, it showed one mode LED and one slot LED.
 
 - Each Settings tab is now as tall as its content, and the window resizes
@@ -113,11 +115,11 @@ All notable changes to Tinktone are recorded here. The format follows
   noise instead of the voice until it restarted, and Tinktone said "Nothing to type".
 - Firmware 0.2.2: a setting saved right after the mic sent a message no longer damages that
   message. The mic now waits until the message is out.
-- After the mic's USB-C cable is unplugged, Settings → Mic no longer says the mic runs
+- After the mic's USB-C cable is unplugged, Settings → Hardware no longer says the mic runs
   Teenage Engineering's firmware. Before, Tinktone kept the mic disk it had seen last.
 - A firmware update or restore that doesn't fit on the mic disk no longer
   starts. Before, the copy ran out of space and could leave the mic with
-  damaged files. Settings → Mic now says how much space is missing.
+  damaged files. Settings → Hardware now says how much space is missing.
 - When a firmware update fails partway, Tinktone puts back only the files
   that changed, and a file it can't put back no longer stops the others.
   Before, it wrote every file again and gave up at the first one it

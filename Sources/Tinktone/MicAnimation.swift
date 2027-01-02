@@ -17,7 +17,7 @@ enum MicMoment: String, CaseIterable {
 }
 
 /// An animation the mic can play on its LEDs, by its name on the settings port. The same ones as
-/// in firmware/animations.py, so Settings → Mic shows what the mic plays; one fixture checks both.
+/// in firmware/animations.py, so Settings → Hardware shows what the mic plays; one fixture checks both.
 enum MicAnimation: String, CaseIterable {
   case none, band, comet
   case thereAndBack = "there_and_back"
@@ -128,7 +128,7 @@ enum MicAnimation: String, CaseIterable {
   }
 }
 
-/// The LED animations in Settings → Mic: for each moment a picker that plays the animation under
+/// The LED animations in Settings → Hardware: for each moment a picker that plays the animation under
 /// the pointer on a drawing of the mic, and a play button that shows the chosen one. Both open a
 /// popover, so the drawing takes no room while it isn't needed.
 struct MicAnimationSection: View {

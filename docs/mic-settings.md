@@ -3,7 +3,7 @@
 Reference for the serial port over USB on which Tinktone reads and changes the mic's settings
 ([ADR 8](adr/0008-send-the-mic-controls-as-data-from-our-own-firmware.md)). The Tinktone firmware
 opens it in `firmware/boot.py` and answers on it in `firmware/settings.py`; Tinktone talks to it
-in `Sources/Tinktone/MicSettings.swift`. Settings → Mic shows what it says.
+in `Sources/Tinktone/MicSettings.swift`. Settings → Hardware shows what it says.
 
 ## Finding the port
 
@@ -71,7 +71,7 @@ unless set:
   plays. A press, or squeezing the handle again, ends it, and the LEDs show the mode and the slot.
 
 `firmware/animations.py` computes them on the mic and `Sources/Tinktone/MicAnimation.swift` in
-Settings → Mic. After changing one, change the other and run
+Settings → Hardware. After changing one, change the other and run
 `python3 firmware/tests/animation_fixture.py`: the tests of both compare them with that fixture.
 
 Errors:
@@ -87,7 +87,7 @@ Errors:
 
 ## Firmware updates
 
-Settings → Mic updates the firmware ([firmware/README.md](../firmware/README.md#update-it)).
+Settings → Hardware updates the firmware ([firmware/README.md](../firmware/README.md#update-it)).
 First Tinktone checks that the changed files fit on the mic disk, counted in whole clusters and
 with room for the 4 KB `._` file macOS writes next to each file; if they don't, it sends nothing.
 Then it sends `pause` and waits up to 3 seconds for `ok paused`, copies the changed files onto
@@ -145,6 +145,6 @@ the voice, so don't dictate while files are being copied onto the mic disk.
 ## Versions
 
 [The mic's data protocol](mic-data-protocol.md#versions) explains the firmware version and the
-protocol version. A mic whose protocol version is below 2 has no settings port: Settings → Mic
+protocol version. A mic whose protocol version is below 2 has no settings port: Settings → Hardware
 then asks for a firmware update instead of the USB cable. `pause`, `reload` and `switch off`
 came with protocol 3, the LED animations with protocol 4.

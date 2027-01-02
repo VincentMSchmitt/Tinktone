@@ -146,14 +146,14 @@ import Testing
   @Test func onlyTheListenerThatStartedStopsListening() {
     let model = Controller(settings: ["enabled": false])
     var heard = [MicMessage]()
-    model.listen("Buttons tab") { heard.append($0) }
+    model.listen("Mic tab") { heard.append($0) }
     #expect(model.verifying)
     model.stopListening("setup guide")
     #expect(model.verifying)
     let press = micMessage(.press, .mode)
     model.hear(press)
     #expect(heard == [press])
-    model.stopListening("Buttons tab")
+    model.stopListening("Mic tab")
     #expect(!model.verifying)
     #expect(model.heardMessage == nil)
   }

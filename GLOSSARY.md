@@ -39,7 +39,7 @@ _Avoid_: standby, power-save, idle
 
 **Sleep time**:
 How long the mic stays on unused on batteries before it switches itself off:
-5 minutes unless set in Settings → Mic. Settings → Mic says "Switch off
+5 minutes unless set in Settings → Hardware. Settings → Hardware says "Switch off
 after".
 _Avoid_: timeout, auto-off
 
@@ -67,7 +67,7 @@ _Avoid_: white LEDs
 
 **LED animation**:
 What the mode and slot LEDs play when the mic switches off or on, such as
-Band or Bloom. Picked in Settings → Mic.
+Band or Bloom. Picked in Settings → Hardware.
 _Avoid_: sweep, light show, LED effect
 
 **Knob**:

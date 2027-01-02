@@ -3,7 +3,7 @@
 How to give each of the sixteen slots a key, a key combination or a text
 macro.
 
-Open Settings → Buttons in the native macOS preferences toolbar. Select
+Open Settings → Mic in the native macOS preferences toolbar. Select
 Mode 1 to 4, click the shortcut next to a slot and press
 a key, optionally holding Control, Option, Shift or Command. Escape assigns
 Escape. Click the recording field again to cancel. Click a slot label to
@@ -24,7 +24,7 @@ and Execute only labels the mic's Execute button. Like the mic, the
 illustration fills its LEDs from the top.
 The diagram follows Teenage Engineering's [EP-2350 guide](https://teenage.engineering/guides/ep-2350).
 
-While the Buttons tab is in front, it listens to the mic. The illustration
+While the Mic tab is in front, it listens to the mic. The illustration
 follows the mic as you use it: its mode and slot LEDs, each button while it
 is down, and how far the handle is squeezed. Press Execute and the tab selects
 the mode and slot it was pressed in. While the tab is in front, the mic sends

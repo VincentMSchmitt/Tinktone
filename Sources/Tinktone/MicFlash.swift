@@ -76,7 +76,7 @@ struct StockFile: Equatable {
   let data: Data
 }
 
-/// Settings → Mic → Install Tinktone Firmware… and Stock firmware from a file…: after the
+/// Settings → Hardware → Install Tinktone Firmware… and Stock firmware from a file…: after the
 /// user's click, waits for the boot drive, copies the .uf2 onto it and waits for the mic to come
 /// back. A boot drive that appears without that click, or was there before, is left alone.
 final class MicFlash {
@@ -140,7 +140,7 @@ final class MicFlash {
     state = .waiting(job)
   }
 
-  /// Settings → Mic → Restore → Stock firmware from a file…: the file the user picked.
+  /// Settings → Hardware → Restore → Stock firmware from a file…: the file the user picked.
   func listen(stockFileAt url: URL) {
     do {
       let data = try Data(contentsOf: url)
@@ -239,7 +239,7 @@ final class MicFlash {
   }
 }
 
-/// What Settings → Mic says about a mic on other firmware than Tinktone's.
+/// What Settings → Hardware says about a mic on other firmware than Tinktone's.
 func otherFirmwareNote(_ firmware: OtherFirmware) -> String {
   let only = " Tinktone works only with the Tinktone firmware."
   switch firmware {
@@ -247,7 +247,7 @@ func otherFirmwareNote(_ firmware: OtherFirmware) -> String {
   }
 }
 
-/// What Settings → Mic says during a flash, or nil.
+/// What Settings → Hardware says during a flash, or nil.
 func micFlashNote(_ state: MicFlash.State) -> String? {
   func mic(_ mic: BootDrive.Mic) -> String { mic == .fxMic ? "FX MIC" : "Ting" }
   switch state {

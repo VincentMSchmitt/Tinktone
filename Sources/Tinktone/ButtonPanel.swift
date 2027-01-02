@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Buttons tab. While it is in front, it listens to the mic instead of firing actions: the
+/// The Mic tab. While it is in front, it listens to the mic instead of firing actions: the
 /// drawing follows the mic, and Execute selects the slot it was pressed in.
 struct ButtonPanel: View {
   @ObservedObject var model: Controller

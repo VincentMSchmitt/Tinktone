@@ -57,6 +57,34 @@ import Testing
     #expect(controller.cleanup == .natural)
   }
 
+  @Test func theTabsAreInOrderAndNameTheWindow() {
+    _ = NSApplication.shared
+    let tabs = SettingsTabs(model: model)
+    #expect(tabs.tabViewItems.map(\.label) == ["Mic", "Audio", "Hardware", "Privacy", "General"])
+    #expect(tabs.tabViewItems.allSatisfy { $0.image != nil })
+    let window = NSWindow(contentViewController: tabs)
+    window.isReleasedWhenClosed = false
+    for index in [2, 0] {
+      tabs.selectedTabViewItemIndex = index
+      #expect(window.title == tabs.tabViewItems[index].label)
+    }
+    window.close()
+  }
+
+  @Test func settingsOpensAtTheLastTabUnderItsNewName() throws {
+    let name = "TinktoneTests.tabs"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.removePersistentDomain(forName: name)
+    #expect(SettingsTabs.savedTab(in: defaults) == "Audio")
+    for (before, now) in [("Buttons", "Mic"), ("Mic", "Hardware"), ("Privacy", "Privacy")] {
+      defaults.set(before, forKey: "lastSettingsPane")
+      #expect(SettingsTabs.savedTab(in: defaults) == now)
+    }
+    SettingsTabs.save("Mic", in: defaults)
+    #expect(SettingsTabs.savedTab(in: defaults) == "Mic")
+  }
+
   @Test func eachPaneIsAsTallAsItsContent() {
     let tabs = SettingsTabs(model: model)
     let sizes = heights(tabs)

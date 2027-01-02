@@ -40,11 +40,22 @@ final class SettingsTabs: NSTabViewController {
     self.init()
     tabStyle = .toolbar
     title = "Tinktone Settings"
-    add("Buttons", "keyboard", ButtonPanel(model: model))
-    add("Mic", MicSymbol.outline.image("Mic"), MicPanel(model: model))
+    add("Mic", MicSymbol.outline.image("Mic"), ButtonPanel(model: model))
     add("Audio", "waveform", Panel(model: model, pane: .audio))
+    add("Hardware", "cpu", MicPanel(model: model))
     add("Privacy", "hand.raised", Panel(model: model, pane: .privacy))
     add("General", "gearshape", Panel(model: model, pane: .general))
+  }
+  /// Keeps the tab shown last, so Settings opens there again.
+  static func save(_ tab: String, in defaults: UserDefaults = .standard) {
+    defaults.set(tab, forKey: "lastSettingsTab")
+  }
+  /// The tab to open Settings at. An earlier build saved it under another key and the names tabs
+  /// had then: Buttons for Mic, and Mic for Hardware.
+  static func savedTab(in defaults: UserDefaults = .standard) -> String {
+    if let tab = defaults.string(forKey: "lastSettingsTab") { return tab }
+    let before = defaults.string(forKey: "lastSettingsPane") ?? "Audio"
+    return ["Buttons": "Mic", "Mic": "Hardware"][before] ?? before
   }
   private func add<Content: View>(_ title: String, _ symbol: String, _ content: Content) {
     add(title, NSImage(systemSymbolName: symbol, accessibilityDescription: title), content)
@@ -72,7 +83,7 @@ final class SettingsTabs: NSTabViewController {
     super.tabView(tabView, didSelect: item)
     guard let item else { return }
     selected?(item.label)
-    viewIfLoaded?.window?.title = "Tinktone — " + item.label
+    viewIfLoaded?.window?.title = item.label
   }
 }
 
@@ -119,14 +130,14 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       keyEquivalent: "q")
     item.menu = menu
     let panes = SettingsTabs(model: controller)
-    let savedPane = UserDefaults.standard.string(forKey: "lastSettingsPane") ?? "Audio"
-    panes.selectedTabViewItemIndex = panes.tabViewItems.firstIndex { $0.label == savedPane } ?? 0
-    panes.selected = { UserDefaults.standard.set($0, forKey: "lastSettingsPane") }
+    let savedTab = SettingsTabs.savedTab()
+    panes.selectedTabViewItemIndex = panes.tabViewItems.firstIndex { $0.label == savedTab } ?? 0
+    panes.selected = { SettingsTabs.save($0) }
     panel = NSWindow(contentViewController: panes)
     panel.toolbarStyle = .preference
     panel.tabbingMode = .disallowed
     panel.delegate = self
-    panel.title = "Tinktone — " + panes.tabViewItems[panes.selectedTabViewItemIndex].label
+    panel.title = panes.tabViewItems[panes.selectedTabViewItemIndex].label
     panel.styleMask = [.titled, .closable, .miniaturizable]
     panel.isReleasedWhenClosed = false
     panes.fitScreen()
@@ -240,7 +251,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     panel.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
-  /// Opens Settings at the tab labelled `pane`, such as "Mic".
+  /// Opens Settings at the tab labelled `pane`, such as "Hardware".
   func show(pane: String) {
     let tabs = panel.contentViewController as? SettingsTabs
     if let index = tabs?.tabViewItems.firstIndex(where: { $0.label == pane }) {

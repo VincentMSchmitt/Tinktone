@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The mic as drawn in the Buttons tab. Parts can be lit, checked or made to glow, and the Mode
+/// The mic as drawn in the Mic tab. Parts can be lit, checked or made to glow, and the Mode
 /// and Slot labels become buttons when given an action.
 struct MicDrawing: View {
   enum Part: Hashable { case mode, slot, execute, handle, lineOut }
