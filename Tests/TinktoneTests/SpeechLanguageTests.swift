@@ -105,4 +105,24 @@ private final class FakeSpeechAssets: SpeechAssets {
     await languages.remove("de_DE")
     #expect(assets.onMac == ["de_DE"])
   }
+
+  @Test func variantsAreGroupedByLanguageAndFoundBySearch() {
+    let all = ["fr_FR", "de_DE", "fr_CA", "ja_JP"]
+    let groups = LanguageGroup.groups(all)
+    #expect(Set(groups.map(\.id)) == ["fr", "de", "ja"])
+    #expect(groups.first { $0.id == "fr" }.map { Set($0.locales) } == ["fr_FR", "fr_CA"])
+    #expect(LanguageGroup.groups(all, search: languageName("fr_CA")).map(\.locales) == [["fr_CA"]])
+    #expect(LanguageGroup.groups(all, search: " ").count == 3)
+    #expect(LanguageGroup.groups(all, search: "xyz").isEmpty)
+  }
+
+  @Test func aVariantSaysWhatItCameWithAndKeepsItsLanguage() async {
+    let languages = SpeechLanguages(assets: assets)
+    await languages.refresh()
+    await languages.add("fr_FR")
+    #expect(languages.origin(of: "de_DE") == "From macOS")
+    #expect(languages.origin(of: "fr_CA") == "Came with " + LanguageGroup.variantName("fr_FR"))
+    #expect(languages.inUse("fr_FR", by: "fr_CA"))
+    #expect(!languages.inUse("fr_FR", by: "de_DE"))
+  }
 }

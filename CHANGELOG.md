@@ -14,8 +14,8 @@ All notable changes to Tinktone are recorded here. The format follows
   or a text macro when you press Execute on the mic.
 - An app icon that shows the FX MIC, with a light, a dark and a tinted look. The menu bar and
   Settings → Mic show it as a symbol, slashed while listening is paused.
-- On-device dictation with Apple SpeechAnalyzer. Settings → Audio and the setup guide can download
-  more speech languages from Apple, one at a time, and Settings → Audio removes those again.
+- On-device dictation with Apple SpeechAnalyzer. Manage Languages… in the language menu
+  downloads more speech languages from Apple, one at a time, and removes those again.
 - Settings → Audio → Cleanup offers Natural (the default) for common English
   and German hesitations and Verbatim to keep Apple's wording.
 - Optional Intelligent cleanup uses on-device Apple Intelligence to check

@@ -125,93 +125,246 @@ final class SpeechLanguages: ObservableObject {
     await assets.release(locale)
     await refresh()
   }
+  /// Where a language on this Mac that Tinktone didn't add comes from: variants can arrive
+  /// together with one that it did add.
+  func origin(of locale: String) -> String {
+    let sibling = added.first { LanguageGroup.code($0) == LanguageGroup.code(locale) }
+    return sibling.map { "Came with " + LanguageGroup.variantName($0) } ?? "From macOS"
+  }
+  /// Whether dictation needs the added language `locale`, as itself or for a variant.
+  func inUse(_ locale: String, by selected: String) -> Bool {
+    LanguageGroup.code(locale) == LanguageGroup.code(selected)
+  }
   private static func byName(_ locales: [String]) -> [String] {
     locales.sorted { languageName($0).localizedStandardCompare(languageName($1)) == .orderedAscending }
   }
 }
 
-/// The speech language, and a menu that downloads another one. Settings → Audio also lists the
-/// languages Tinktone added, to remove them.
+/// The variants of one language, such as French for France and for Canada.
+struct LanguageGroup: Identifiable, Equatable {
+  /// The language's code, such as "fr".
+  let id: String
+  let name: String
+  /// The variants' locales, by name.
+  let locales: [String]
+
+  static func code(_ locale: String) -> String {
+    Locale(identifier: locale).language.languageCode?.identifier ?? locale
+  }
+  /// What tells a variant from the others in its group, such as "France".
+  static func variantName(_ locale: String) -> String {
+    guard let region = Locale(identifier: locale).region?.identifier else {
+      return languageName(locale)
+    }
+    return Locale.current.localizedString(forRegionCode: region) ?? region
+  }
+  /// The locales whose name contains `search`, in groups by name.
+  static func groups(_ locales: [String], search: String = "") -> [LanguageGroup] {
+    let search = search.trimmingCharacters(in: .whitespaces)
+    let found = locales.filter {
+      search.isEmpty || languageName($0).localizedStandardContains(search)
+    }
+    return Dictionary(grouping: found, by: code).map { code, locales in
+      LanguageGroup(
+        id: code, name: Locale.current.localizedString(forLanguageCode: code) ?? code,
+        locales: locales.sorted {
+          languageName($0).localizedStandardCompare(languageName($1)) == .orderedAscending
+        })
+    }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+}
+
+/// The speech language, for Settings → Audio and the setup guide. Its menu ends with Manage
+/// Languages…, which opens the sheet that adds and removes them.
 struct LanguageControls: View {
   @ObservedObject var model: Controller
   @ObservedObject var languages: SpeechLanguages
-  var removable = false
+  @State private var managing = false
 
-  init(model: Controller, removable: Bool = false) {
+  init(model: Controller) {
     self.model = model
     languages = model.languages
-    self.removable = removable
+  }
+
+  /// What needs to be said about the language: a download that runs, one that failed, or a
+  /// language that is missing.
+  private var detail: String? {
+    if let download = languages.download {
+      return "Downloading \(languageName(download.locale))…"
+    }
+    if let problem = languages.problem { return problem }
+    return model.speechReady ? nil : "This language isn’t on this Mac. Add it, or choose another."
   }
 
   var body: some View {
     Group {
       if let installed = model.speechLanguages {
-        picker(installed)
-        adding
-        if removable && !languages.added.isEmpty { removing }
+        HStack(spacing: 12) {
+          VStack(alignment: .leading, spacing: 3) {
+            Text("Language")
+            if let detail {
+              Text(detail).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
+          Spacer(minLength: 0)
+          menu(installed)
+        }
       } else {
         Text("Checking available languages…").foregroundStyle(.secondary)
       }
     }.task { await model.languages.refresh() }
+      .sheet(isPresented: $managing) { LanguageSheet(model: model) { managing = false } }
   }
 
-  @ViewBuilder private func picker(_ installed: [String]) -> some View {
-    if installed.isEmpty {
-      Label("No speech language is on this Mac yet.", systemImage: "info.circle")
-    } else {
-      Picker("Language", selection: Binding(
-        get: { model.speechLocale }, set: { model.set("speech_locale", $0) }
-      )) {
-        if !model.speechReady {
-          Text(languageName(model.speechLocale) + " (not on this Mac)").tag(model.speechLocale)
-        }
-        ForEach(installed, id: \.self) { Text(languageName($0)).tag($0) }
-      }
-      if !model.speechReady {
-        note("Choose another language, or add this one.")
-      }
-    }
-  }
-  @ViewBuilder private var adding: some View {
-    if let download = languages.download {
-      VStack(alignment: .leading, spacing: 5) {
-        Text("Downloading \(languageName(download.locale))…")
-        ProgressView(value: min(max(download.progress, 0), 1))
-          .accessibilityLabel("Downloading " + languageName(download.locale))
-      }
-    } else {
-      LabeledContent {
-        Menu("Add…") {
-          ForEach(languages.available, id: \.self) { locale in
-            Button(languageName(locale)) { Task { await languages.add(locale) } }
+  private func menu(_ installed: [String]) -> some View {
+    Menu {
+      ForEach(LanguageGroup.groups(installed)) { group in
+        Section(group.name) {
+          ForEach(group.locales, id: \.self) { locale in
+            Toggle(languageName(locale), isOn: Binding(
+              get: { model.speechLocale == locale },
+              set: { _ in model.set("speech_locale", locale) }))
           }
-        }.fixedSize().disabled(!languages.canAdd).accessibilityLabel("Add a language")
-      } label: {
-        VStack(alignment: .leading, spacing: 3) {
-          Text("More languages")
-          note(
-            languages.added.count >= languages.limit
-              ? "Tinktone can keep \(languages.limit) added languages. Remove one to add another."
-              : "Downloads the one you choose from Apple. Speech stays on this Mac.")
+        }
+      }
+      Divider()
+      Button("Manage Languages…") { managing = true }
+    } label: {
+      HStack(spacing: 8) {
+        Text(languageName(model.speechLocale))
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+          .frame(width: 20, height: 20).background(.quaternary, in: Circle())
+      }.foregroundStyle(Color.primary).contentShape(Rectangle())
+    }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+      .accessibilityLabel("Language").accessibilityValue(languageName(model.speechLocale))
+  }
+}
+
+/// Every language, as in System Settings → Translation Languages: the ones on this Mac, then the
+/// ones to download. Variants of a language fold open under its name.
+struct LanguageSheet: View {
+  @ObservedObject var model: Controller
+  @ObservedObject var languages: SpeechLanguages
+  let close: () -> Void
+  @State private var search: String
+  @State private var open = Set<String>()
+
+  init(model: Controller, search: String = "", close: @escaping () -> Void) {
+    self.model = model
+    languages = model.languages
+    _search = State(initialValue: search)
+    self.close = close
+  }
+
+  private var installed: [LanguageGroup] {
+    LanguageGroup.groups(model.speechLanguages ?? [], search: search)
+  }
+  private var available: [LanguageGroup] {
+    LanguageGroup.groups(languages.available, search: search)
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text("Languages").font(.headline)
+        Spacer()
+        TextField("Search", text: $search, prompt: Text("Search")).textFieldStyle(.roundedBorder)
+          .labelsHidden().frame(width: 180)
+      }.padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 6)
+      Form {
+        if installed.isEmpty && available.isEmpty {
+          Text("No language matches “\(search)”.").foregroundStyle(.secondary)
+        }
+        if !installed.isEmpty {
+          Section("On this Mac") { rows(installed, "mac") { installedRow($0) } }
+        }
+        if !available.isEmpty {
+          Section("Available") { rows(available, "available") { availableRow($0) } }
+        }
+      }.formStyle(.grouped)
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        Text(note).font(.callout).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Button("Done", action: close).keyboardShortcut(.defaultAction)
+      }.padding(.horizontal, 20).padding(.bottom, 18).padding(.top, 8)
+    }.frame(width: 480, height: 520).onExitCommand(perform: close)
+  }
+
+  private var note: String {
+    if let problem = languages.problem { return problem }
+    if languages.added.count >= languages.limit {
+      return "Tinktone can keep \(languages.limit) added languages. Remove one to add another."
+    }
+    return "Languages come from Apple. Your speech stays on this Mac."
+  }
+
+  /// A language with one variant is a row; one with more folds open, and is open while searching.
+  private func rows(
+    _ groups: [LanguageGroup], _ section: String,
+    @ViewBuilder trailing: @escaping (String) -> some View
+  ) -> some View {
+    ForEach(groups) { group in
+      if group.locales.count == 1, let locale = group.locales.first {
+        LabeledContent(languageName(locale)) { trailing(locale) }
+      } else {
+        let key = section + group.id
+        DisclosureGroup(
+          isExpanded: Binding(
+            get: { !search.isEmpty || open.contains(key) },
+            set: { if $0 { open.insert(key) } else { open.remove(key) } })
+        ) {
+          ForEach(group.locales, id: \.self) { locale in
+            LabeledContent(LanguageGroup.variantName(locale)) { trailing(locale) }
+              .padding(.vertical, 5).padding(.leading, 12)
+          }
+        } label: {
+          LabeledContent(group.name) {
+            if section == "available", let download = languages.download,
+              group.locales.contains(download.locale), !open.contains(key)
+            {
+              progress(download)
+            } else {
+              HStack(spacing: 10) {
+                Text("\(group.locales.count) variants").foregroundStyle(.secondary)
+                if section == "mac" && group.locales.contains(model.speechLocale) { selectedMark }
+              }
+            }
+          }
         }
       }
     }
-    if let problem = languages.problem { note(problem) }
   }
-  @ViewBuilder private var removing: some View {
-    ForEach(languages.added, id: \.self) { locale in
-      LabeledContent(languageName(locale)) {
+  @ViewBuilder private func installedRow(_ locale: String) -> some View {
+    HStack(spacing: 10) {
+      if languages.added.contains(locale) {
         Button("Remove") { Task { await languages.remove(locale) } }
-          .disabled(locale == model.speechLocale)
+          .disabled(languages.inUse(locale, by: model.speechLocale))
           .help(
-            locale == model.speechLocale
+            languages.inUse(locale, by: model.speechLocale)
               ? "Choose another language first" : "Remove " + languageName(locale))
           .accessibilityLabel("Remove " + languageName(locale))
+      } else {
+        Text(languages.origin(of: locale)).foregroundStyle(.secondary)
       }
+      if locale == model.speechLocale { selectedMark }
     }
-    note("Tinktone added these. After you remove one, macOS frees the space later.")
   }
-  private func note(_ text: String) -> some View {
-    Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+  private var selectedMark: some View {
+    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor)
+      .accessibilityLabel("Selected")
+  }
+  private func progress(_ download: SpeechLanguages.Download) -> some View {
+    ProgressView(value: min(max(download.progress, 0), 1)).frame(width: 110)
+      .accessibilityLabel("Downloading " + languageName(download.locale))
+  }
+  @ViewBuilder private func availableRow(_ locale: String) -> some View {
+    if let download = languages.download, download.locale == locale {
+      progress(download)
+    } else {
+      Button("Download") { Task { await languages.add(locale) } }
+        .disabled(!languages.canAdd).accessibilityLabel("Download " + languageName(locale))
+    }
   }
 }

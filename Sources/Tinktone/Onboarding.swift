@@ -398,7 +398,7 @@ struct SetupView: View {
       return "Squeeze the handle and say a few words. Aim for the middle of the meter."
     case .buttons:
       return "Press Mode, Slot and Execute on the mic. No keys are sent."
-    case .language: return "Choose the language you speak. If it’s missing, add it: Tinktone downloads it from Apple."
+    case .language: return "Choose the language you speak. If it’s missing, add it with Manage Languages… in the menu."
     case .accessibility:
       return "Tinktone needs Accessibility access to type your dictation and send keys."
     case .notifications:

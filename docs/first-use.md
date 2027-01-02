@@ -23,9 +23,10 @@ The first time you open Tinktone, the setup guide opens. Follow its steps:
    small button above the USB port, and keep the handle fully squeezed until
    the mic restarts. Flashing erases the mic disk. The test goes on once the
    mic is back.
-5. Choose the language you speak. If it's missing, pick it under Add…, and
-   Tinktone asks macOS to download it from Apple. You can change the
-   language, add more or remove the ones you added later in Settings → Audio.
+5. Choose the language you speak. If it's missing, pick Manage Languages…
+   in the menu and click Download next to it. macOS downloads it from Apple.
+   You can change the language later in Settings → Audio, whose menu has
+   Manage Languages… too: it also removes the languages you added.
 6. Allow Accessibility, so Tinktone can type and send keys.
 7. Allow notifications, so Tinktone can tell you when a firmware update for
    the mic is ready. Continue asks macOS, and the guide goes on whatever you

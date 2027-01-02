@@ -217,7 +217,7 @@ struct Panel: View {
             }
           }
           Section("Transcription") {
-            LanguageControls(model: model, removable: true)
+            LanguageControls(model: model)
             cleanupPicker(model)
           }
 

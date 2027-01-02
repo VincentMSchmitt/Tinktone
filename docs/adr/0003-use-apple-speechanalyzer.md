@@ -23,7 +23,7 @@ that SpeechTranscriber supports. Tinktone asks macOS to download a language
 only when someone picks it, and never falls back to a server. If the selected
 language is missing, dictation stops until it is added or another is chosen.
 
-Settings → Audio removes a language again, but only one that Tinktone added.
+Manage Languages… in the language menu adds and removes them. It removes only a language that Tinktone added.
 
 ## Consequences
 
