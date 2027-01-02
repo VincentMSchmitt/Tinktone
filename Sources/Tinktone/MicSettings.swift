@@ -8,6 +8,8 @@ enum MicReply: Equatable {
   case hello(firmware: String, protocolVersion: Int)
   /// The answer to `get` and to `set sleep_after_s`: the sleep time the mic uses and keeps.
   case sleepAfter(Int)
+  /// The answer to `get` and `set` of an animation: the one the mic plays at that moment.
+  case animation(MicMoment, MicAnimation)
   /// The mic refused a request, and why.
   case error(String)
   /// The answers to the requests of a firmware update (FirmwareUpdate).
@@ -35,6 +37,11 @@ enum MicReply: Equatable {
       let seconds = Int(words[1].dropFirst("sleep_after_s=".count))
     {
       self = .sleepAfter(seconds)
+    } else if words.count == 2, let equals = words[1].firstIndex(of: "="),
+      let moment = MicMoment(rawValue: String(words[1][..<equals])),
+      let animation = MicAnimation(rawValue: String(words[1][words[1].index(after: equals)...]))
+    {
+      self = .animation(moment, animation)
     } else {
       return nil
     }
@@ -43,6 +50,8 @@ enum MicReply: Equatable {
 
 /// The protocol version that brought the settings port.
 let micSettingsProtocol = 2
+/// The protocol version that brought the LED animations.
+let micAnimationProtocol = 4
 
 /// The sleep times the Mic tab offers, in seconds.
 let sleepAfterList = [60, 300, 600, 900, 1800, 3600]
@@ -60,13 +69,15 @@ func sleepAfterTitle(_ seconds: Int) -> String {
   return seconds == 60 ? "1 minute" : "\(seconds / 60) minutes"
 }
 
-/// What keeps the sleep time from being changed now, or nil when it can be.
-func micSettingNote(connected: Bool, protocolVersion: Int?) -> String? {
-  if connected { return nil }
-  if let protocolVersion, protocolVersion < micSettingsProtocol {
+/// What keeps a setting that came with the protocol version `needs` from being changed now, or nil
+/// when it can be.
+func micSettingNote(
+  connected: Bool, protocolVersion: Int?, needs: Int = micSettingsProtocol
+) -> String? {
+  if let protocolVersion, protocolVersion < needs {
     return "Update the mic’s firmware to change this."
   }
-  return "Plug in the mic’s USB cable to change this."
+  return connected ? nil : "Plug in the mic’s USB cable to change this."
 }
 
 /// Finds the mic's settings port when the mic's USB cable is plugged in, and passes on each line

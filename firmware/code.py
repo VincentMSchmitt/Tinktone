@@ -5,17 +5,18 @@
 # - a pilot tone while the handle is held, its pitch saying how far it is squeezed;
 # - messages in 72 ms frames of 16 pitches with every press, the handle and the knob
 #   (protocol.py, mic.py).
-# The mode and slot LEDs fill up as on the stock mic.
+# The mode and slot LEDs fill up as on the stock mic, and play an animation when the mic switches
+# on and off (animations.py).
 # Unused for its sleep time, the mic says so and switches itself off, unless a computer is
 # connected over USB. Fully squeezing the handle switches it on again.
 # Over USB, Tinktone reads and changes the settings on the settings port that boot.py opens
 # (settings.py); the mic keeps them in the chip's non-volatile memory.
 # While Tinktone copies new firmware onto the mic disk, the mic pauses CircuitPython's reload,
-# then reloads, or, for a new boot.py, runs a band of light through its LEDs and resets.
+# then reloads, or, for a new boot.py, plays its animation for switching off and resets.
 #
 # Pins, codec setup and startup order follow Adafruit's EP-2350 demo (MIT, Tim Cocks). Needs
-# boot.py, protocol.py, mic.py and settings.py next to this file, and lib/adafruit_nau88l21.py and
-# lib/adafruit_register/.
+# boot.py, protocol.py, mic.py, animations.py and settings.py next to this file, and
+# lib/adafruit_nau88l21.py and lib/adafruit_register/.
 
 import array
 import math
@@ -32,11 +33,13 @@ import digitalio
 import keypad
 import microcontroller
 import pwmio
+import rp2pio
 import supervisor
 import synthio
 import usb_cdc
 
 import adafruit_nau88l21
+import animations
 import mic as mic_state
 import protocol
 import settings as mic_settings
@@ -166,24 +169,102 @@ position = analogio.AnalogIn(board.HANDLE_POSITION)
 knob = analogio.AnalogIn(board.VOLUME)
 
 
-def outputs(pins):
-    leds = []
-    for pin in pins:
-        led = digitalio.DigitalInOut(pin)
-        led.direction = digitalio.Direction.OUTPUT
-        leds.append(led)
-    return leds
+# The mode LEDs, then the slot LEDs, each from the top.
+LED_PINS = (board.LED_RED1, board.LED_RED2, board.LED_RED3, board.LED_RED4,
+            board.LED_WHITE1, board.LED_WHITE2, board.LED_WHITE3, board.LED_WHITE4)
+# The top white LED shares its PWM channel with the top red one, so a PIO state machine dims it: it
+# puts out the bits of a pattern in memory, one period of light 200 times a second, over and over.
+TOP_WHITE = 4
+PATTERN_WORDS = 8
+PATTERN_HZ = PATTERN_WORDS * 32 * 200
+# "out pins, 1" in PIO machine code.
+PUT_OUT_BITS = array.array("H", [0x6001])
+# An animation changes the LEDs this often, in milliseconds.
+ANIMATION_STEP_MS = 20
 
 
-red = outputs((board.LED_RED1, board.LED_RED2, board.LED_RED3, board.LED_RED4))
-white = outputs((board.LED_WHITE1, board.LED_WHITE2, board.LED_WHITE3, board.LED_WHITE4))
+class Leds:
+    """The mode and slot LEDs: on or off, or dimmed while an animation plays."""
+
+    def __init__(self):
+        self._animation = None
+        self._started = 0
+        self._stepped = 0
+        self._pattern = array.array("I", [0] * PATTERN_WORDS)
+        self._dimmers = []
+        self._switch_outputs()
+
+    def _switch_outputs(self):
+        self._switches = [digitalio.DigitalInOut(pin) for pin in LED_PINS]
+        for led in self._switches:
+            led.switch_to_output(value=False)
+
+    def show(self, state):
+        """Shows the mode and the slot. Ends an animation that plays."""
+        self.stop()
+        for led, on in zip(self._switches, state.red_leds() + state.white_leds()):
+            led.value = on
+
+    def show_dark(self):
+        """Switches all LEDs off. Ends an animation that plays."""
+        self.stop()
+        for led in self._switches:
+            led.value = False
+
+    def start(self, animation):
+        """Starts an animation from the dark; step() keeps it going."""
+        self.stop()
+        if animation == "none":
+            return
+        for led in self._switches:
+            led.deinit()
+        self._switches = []
+        for i, pin in enumerate(LED_PINS):
+            if i == TOP_WHITE:
+                animations.set_pattern(self._pattern, 0.0)
+                led = rp2pio.StateMachine(PUT_OUT_BITS, frequency=PATTERN_HZ, first_out_pin=pin,
+                                          auto_pull=True)
+                led.background_write(loop=self._pattern)
+            else:
+                led = pwmio.PWMOut(pin, frequency=1000)
+            self._dimmers.append(led)
+        self._animation = animation
+        self._started = self._stepped = now_ms()
+
+    def step(self):
+        """Moves the animation on. False once it is over, or when none plays."""
+        if self._animation is None:
+            return False
+        now = now_ms()
+        if now - self._started >= animations.length_ms(self._animation):
+            self.stop()
+            return False
+        if now - self._stepped >= ANIMATION_STEP_MS:
+            self._stepped = now
+            levels = animations.levels(self._animation, now - self._started)
+            for i, led in enumerate(self._dimmers):
+                if i == TOP_WHITE:
+                    animations.set_pattern(self._pattern, levels[i])
+                else:
+                    led.duty_cycle = animations.duty(levels[i])
+        return True
+
+    @property
+    def playing(self):
+        return self._animation is not None
+
+    def stop(self):
+        """Ends the animation: all LEDs are dark."""
+        if self._animation is None:
+            return
+        self._animation = None
+        for led in self._dimmers:
+            led.deinit()
+        self._dimmers = []
+        self._switch_outputs()
 
 
-def show(state):
-    for led, on in zip(red, state.red_leds()):
-        led.value = on
-    for led, on in zip(white, state.white_leds()):
-        led.value = on
+leds = Leds()
 
 
 def now_ms():
@@ -217,12 +298,29 @@ def say_sleep(state):
     time.sleep(mic_settings.TAIL_MS / 1000)
 
 
+def play_until_used(animation):
+    """Plays an animation to its end and returns True. When a button is pressed or the handle
+    squeezed meanwhile, it stops at once and returns False; the press waits for the main loop."""
+    leds.start(animation)
+    while True:
+        if keys.events or handle_switch.value:
+            leds.stop()
+            return False
+        if not leds.step():
+            return True
+        time.sleep(LOOP_SLEEP)
+
+
 def switch_off(state):
-    """Says that the mic is going to sleep, then lets go of the power. Fully squeezing the handle
-    switches the mic on again, and code.py starts from the top."""
+    """Says that the mic is going to sleep, plays its animation, then lets go of the power. Fully
+    squeezing the handle switches the mic on again, and code.py starts from the top. Used before
+    the animation is over, the mic stays on."""
     say_sleep(state)
-    for led in red + white:
-        led.value = False
+    leds.show_dark()
+    if not play_until_used(prefs.switch_off_animation):
+        state.wake()
+        leds.show(state)
+        return
     # CircuitPython holds POWER_HOLD high from the start without claiming the pin. Low lets go.
     power = digitalio.DigitalInOut(board.POWER_HOLD)
     power.switch_to_output(value=False)
@@ -232,41 +330,7 @@ def switch_off(state):
     power.switch_to_output(value=True)
     power.deinit()
     state.wake()
-    show(state)
-
-
-# The top white LED shares its PWM channel with the top red one, so the sweep dims it in
-# software, switching it on for its share of every period of this many microseconds.
-SOFT_PWM_US = 5000
-
-
-def sweep():
-    """Runs a soft band of light through the mode LEDs from the top, then the slot LEDs from the
-    top (mic.sweep_levels)."""
-    for led in red + white:
-        led.deinit()
-    pins = (board.LED_RED1, board.LED_RED2, board.LED_RED3, board.LED_RED4,
-            None, board.LED_WHITE2, board.LED_WHITE3, board.LED_WHITE4)
-    leds = [None if pin is None else pwmio.PWMOut(pin, frequency=1000) for pin in pins]
-    top_white = digitalio.DigitalInOut(board.LED_WHITE1)
-    top_white.direction = digitalio.Direction.OUTPUT
-    start = now_ms()
-    shown_ms = -1
-    top_on_us = 0
-    while True:
-        elapsed = now_ms() - start
-        if elapsed > mic_state.SWEEP_MS:
-            break
-        # The other LEDs change every 10 ms; between, the loop only times the top white LED.
-        if elapsed - shown_ms >= 10:
-            shown_ms = elapsed
-            levels = mic_state.sweep_levels(elapsed)
-            for led, level in zip(leds, levels):
-                if led is not None:
-                    led.duty_cycle = mic_state.duty(level)
-            top_on_us = mic_state.duty(levels[4]) * SOFT_PWM_US // 65535
-        top_white.value = (time.monotonic_ns() // 1000) % SOFT_PWM_US < top_on_us
-    top_white.value = False
+    leds.show(state)
 
 
 def act(request, state):
@@ -285,7 +349,10 @@ def act(request, state):
         # A new boot.py runs only at power-on, and a reset switches this mic off: fully
         # squeezing the handle switches it on again.
         say_sleep(state)
-        sweep()
+        leds.show_dark()
+        leds.start(prefs.switch_off_animation)
+        while leds.step():
+            time.sleep(LOOP_SLEEP)
         microcontroller.reset()
 
 
@@ -319,26 +386,37 @@ state.set_position(position.value, now_ms())
 codec.dac_soft_mute = False
 codec.dac_volume = DAC_VOLUME_DB
 apply_voice(state)
-show(state)
+# Only when the mic was switched on, not when its code restarts after a firmware update. The main
+# loop plays it, so the mic works from the first moment.
+if supervisor.runtime.run_reason == supervisor.RunReason.STARTUP:
+    leds.start(prefs.switch_on_animation)
+if not leds.playing:
+    leds.show(state)
 print("tinktone firmware %s, protocol %d: sleep after %d s, settings port %s, ready %.1f s after "
       "power-on" % (protocol.FIRMWARE_VERSION, protocol.PROTOCOL_VERSION, prefs.sleep_after_s,
                     "on" if port is not None else "off (no boot.py)", time.monotonic()))
 
 while True:
     shown = (state.mode, state.slot)
+    used = False
     event = keys.events.get()
     while event is not None:
         control = CONTROLS[event.key_number]
         if event.pressed:
+            used = True
             state.press(control)
         else:
             state.release(control)
         event = keys.events.get()
-    if (state.mode, state.slot) != shown:
-        show(state)
-
     was_held = state.held
     read_handle(state)
+    # A press or a new squeeze ends the animation. The squeeze that switched the mic on doesn't:
+    # the handle was held from the start.
+    if leds.playing and (used or (state.held and not was_held) or not leds.step()):
+        leds.show(state)
+    elif (state.mode, state.slot) != shown:
+        leds.show(state)
+
     # Reading .overflow clears it. It trips when the audio can't keep up at 48 kHz.
     overflowed = mic_in.overflow
     if overflowed:
