@@ -49,7 +49,7 @@ With the stock firmware:
 
 With the Tinktone firmware:
 
-- **Handle** — held or released, and how far it is squeezed, all sent as data. Fully squeezing it switches the mic on.
+- **Handle** — held or released, and how far it is squeezed, all sent as data. Fully squeezing it switches the mic on. Wait until the LEDs light up before you speak: the mic is still starting until then, and what you say is lost. Tried once on 2027-01-02, counting quickly from the squeeze on: Tinktone typed everything from "three".
 - **Sleep** — unused for its sleep time, 5 minutes unless set in Settings → Mic (no press, the knob not turned, the handle released), the mic says that it goes to sleep and switches itself off. It stays on while a computer is connected over USB; a plain USB charger counts as batteries.
 - **Mode button** — cycles mode off (no mode LED) and modes 1–4; the mode LEDs fill up from the top.
 - **Slot button** — cycles slots 1–4; the slot LEDs fill up from the top.
