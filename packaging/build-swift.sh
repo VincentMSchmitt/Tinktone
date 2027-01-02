@@ -23,6 +23,9 @@ rm -rf "$app"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Frameworks"
 cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
 cp packaging/Info.plist "$contents/"
+# The version is set once, in packaging/Info.plist. Sparkle compares this one.
+version="$(plutil -extract CFBundleShortVersionString raw packaging/Info.plist)"
+plutil -insert CFBundleVersion -string "$version" "$contents/Info.plist"
 cp LICENSE "$contents/Resources/"
 cp packaging/Tinktone.icns "$contents/Resources/"
 # The icon with its glass, dark and tinted looks, drawn in Icon Composer, and our own SF Symbols.

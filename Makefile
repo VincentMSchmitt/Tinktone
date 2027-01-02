@@ -24,4 +24,8 @@ test-firmware:
 build:
 	packaging/build-swift.sh
 
-.PHONY: lint lint-ignore test test-firmware build
+# Make the files of a release in dist/release; publishes nothing (docs/release-tinktone.md).
+release:
+	packaging/release.sh
+
+.PHONY: lint lint-ignore test test-firmware build release
