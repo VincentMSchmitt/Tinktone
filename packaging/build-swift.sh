@@ -3,6 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app="dist/swift/Tinktone.app"
 contents="$app/Contents"
+# macOS ties the Microphone and Accessibility permissions to the certificate, so releases are
+# always signed with the same one (ADR 12).
+identity="${TINKTONE_SIGN_IDENTITY:-Tinktone}"
+if [ "$identity" = Tinktone ] && ! security find-identity -p codesigning | grep '"Tinktone"' >/dev/null; then
+  echo "The certificate \"Tinktone\" isn't in your keychain. Sign ad hoc with"
+  echo "TINKTONE_SIGN_IDENTITY=- make build, or name a certificate of yours in its place."
+  exit 1
+fi
 make test
 # SwiftPM links with the deployment target as the SDK version, which
 # makes AppKit keep the look of the deployment target. Record the real SDK instead.
@@ -42,5 +50,5 @@ find "$contents/Resources/Firmware" \( -name __pycache__ -o -name '*.pyc' \) -pr
 "$bin/MakeMicImage" \
   firmware/circuitpython/adafruit-circuitpython-teenage_engineering_ep2350-en_US-11.0.0.uf2 \
   "$contents/Resources/Firmware" "$contents/Resources/Tinktone.uf2"
-codesign --force --options runtime --sign "${TINKTONE_SIGN_IDENTITY:-Apple Development}" --entitlements packaging/Tinktone.entitlements "$app"
+codesign --force --options runtime --sign "$identity" --entitlements packaging/Tinktone.entitlements "$app"
 codesign --verify --strict --verbose "$app"
