@@ -11,6 +11,12 @@ struct AppExclusion: Identifiable {
   let url: URL
 }
 
+/// The input level, 0 to 1. It changes 20 times a second, so only the level meters observe it:
+/// whatever observes the controller is rebuilt with each of its changes, even in a closed window.
+final class InputLevel: ObservableObject {
+  @Published var value = 0.0
+}
+
 final class Controller: ObservableObject {
   @Published var config = Config()
   @Published var devices = [String]()
@@ -18,7 +24,11 @@ final class Controller: ObservableObject {
   @Published var access = false
   @Published var speechLanguages: [String]?
   @Published var login = fm.fileExists(atPath: loginFile.path)
-  @Published var level = 0.0
+  let inputLevel = InputLevel()
+  var level: Double {
+    get { inputLevel.value }
+    set { inputLevel.value = newValue }
+  }
   /// Whether the mic's handle is held: the firmware's pilot is heard.
   @Published private(set) var handleHeld = false
   /// How far the handle is squeezed, from the pilot's pitch: 0 just held or released to 255

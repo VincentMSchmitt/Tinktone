@@ -83,6 +83,12 @@ struct LevelMeter: View {
   }
 }
 
+/// A level meter that follows the input by itself, so the view around it isn't rebuilt with it.
+struct LiveLevelMeter: View {
+  @ObservedObject var input: InputLevel
+  var body: some View { LevelMeter(level: input.value) }
+}
+
 struct Panel: View {
   @ObservedObject var model: Controller
   enum Pane { case audio, privacy, general }
@@ -235,7 +241,7 @@ struct Panel: View {
                     : "Input volume unavailable for this device")
             }
             LabeledContent("Input level") {
-              LevelMeter(level: model.level).padding(.trailing, 4)
+              LiveLevelMeter(input: model.inputLevel).padding(.trailing, 4)
             }
           }
           Section("Transcription") {
