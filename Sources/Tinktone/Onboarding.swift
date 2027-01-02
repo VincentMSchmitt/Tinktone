@@ -398,7 +398,7 @@ struct SetupView: View {
       return "Squeeze the handle and say a few words. Aim for the middle of the meter."
     case .buttons:
       return "Press Mode, Slot and Execute on the mic. No keys are sent."
-    case .language: return "Choose a language installed on this Mac for speech recognition."
+    case .language: return "Choose the language you speak. If it’s missing, add it: Tinktone downloads it from Apple."
     case .accessibility:
       return "Tinktone needs Accessibility access to type your dictation and send keys."
     case .notifications:
@@ -454,7 +454,7 @@ struct SetupView: View {
       }
       MicFlashControls(model: model)
     case .language:
-      languagePicker(model)
+      LanguageControls(model: model)
     case .accessibility:
       if model.access {
         StatusLine(done: true, text: "Accessibility allowed")
