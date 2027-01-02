@@ -31,9 +31,10 @@ open ~/Applications/Tinktone.app
 ```
 
 `make build` runs the tests, then builds and signs `dist/swift/Tinktone.app`
-for this Mac's architecture. `TINKTONE_SIGN_IDENTITY=-` signs it ad hoc;
-leave it out to sign with your Apple Development certificate, which keeps
-the macOS permissions across rebuilds. Builds are not notarized.
+for this Mac's architecture. `TINKTONE_SIGN_IDENTITY=-` signs it ad hoc, and
+macOS asks for the permissions again after each rebuild. To keep them, name a
+code signing certificate of yours instead, such as
+`TINKTONE_SIGN_IDENTITY="Apple Development"`. Builds are not notarized.
 
 Apple SpeechAnalyzer transcribes on this Mac as you speak. Tinktone types
 the final text when you let go of the handle. See [when dictation appears](docs/listening-status-and-sounds.md#when-dictation-appears).

@@ -70,6 +70,8 @@ All notable changes to Tinktone are recorded here. The format follows
 
 ### Changed
 
+- Tinktone is signed with a certificate of its own, so the permissions stay when it is updated. After
+  this change, macOS asks for Microphone and Accessibility once more.
 - Firmware 0.3.1: after mode 4, the Mode button goes back to mode 1, so a mode is always selected
   and at least one mode LED is lit. Before, a step with no mode LED came between them, where
   Execute sent nothing. To stop shortcuts, use the switch in Tinktone's menu.
