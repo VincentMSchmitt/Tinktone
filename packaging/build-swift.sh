@@ -15,7 +15,7 @@ make test
 # SwiftPM links with the deployment target as the SDK version, which
 # makes AppKit keep the look of the deployment target. Record the real SDK instead.
 sdk="$(xcrun --sdk macosx --show-sdk-version)"
-release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 26.0 -Xlinker "$sdk")
+release=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker 27.0 -Xlinker "$sdk")
 swift build "${release[@]}"
 bin="$(swift build "${release[@]}" --show-bin-path)"
 # Start from an empty bundle, so files left out of the app don't linger from an earlier build.
@@ -36,7 +36,7 @@ if xcrun --find actool >/dev/null 2>&1; then
   trap 'rm -rf "$icon"' EXIT
   xcrun actool packaging/Tinktone.icon packaging/Symbols.xcassets --compile "$icon" --app-icon Tinktone \
     --output-partial-info-plist "$icon/Info.plist" --platform macosx --target-device mac \
-    --minimum-deployment-target 26.0 --errors --warnings --output-format human-readable-text
+    --minimum-deployment-target 27.0 --errors --warnings --output-format human-readable-text
   cp "$icon/Assets.car" "$contents/Resources/"
 else
   echo "actool not found (it comes with Xcode): the icon has no glass, dark and tinted"

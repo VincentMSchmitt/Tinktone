@@ -10,14 +10,14 @@ or a text macro: Enter to approve, Escape to reject, Control-C to interrupt,
 up to sixteen slots in four modes. It is a native macOS menu bar app written
 in Swift.
 
-Tinktone is a personal side project in early development (0.x). It started
+Tinktone is a personal side project. It started
 as a fork of [tink-agent](https://github.com/tajchert/tink-agent) by Michal
 Tajchert, a Python implementation of the same idea, and is now a rewrite in
 Swift.
 
 ## Install
 
-You need macOS 26 or newer on a Mac with Apple silicon and SpeechTranscriber support, the mic with
+You need macOS 27 or newer on a Mac with Apple silicon and SpeechTranscriber support, the mic with
 the Tinktone firmware, and a USB audio adapter for its line-out.
 [firmware/README.md](firmware/README.md) says how to put the firmware on the mic.
 

@@ -27,7 +27,7 @@ It says how to report a problem privately.
 
 ## Set up the project
 
-You need macOS 26 or newer and Apple's command line tools
+You need macOS 27 or newer and Apple's command line tools
 (`xcode-select --install`). Fork the repository, then run:
 
 ```sh
@@ -39,7 +39,7 @@ make test
 If the tests pass, you're ready. `make build` also builds and signs the app;
 `TINKTONE_SIGN_IDENTITY=- make build` signs it ad hoc.
 
-Xcode 26 or newer is optional: `make build` uses it to compile the app icon,
+Xcode 27 or newer is optional: `make build` uses it to compile the app icon,
 `packaging/Tinktone.icon`, which you can edit in Icon Composer, and the symbols
 of the menu bar and the Mic tab, `packaging/Symbols.xcassets`. Without Xcode,
 the app shows the same icon as a picture, `packaging/Tinktone.icns`, without
