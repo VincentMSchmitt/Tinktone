@@ -10,7 +10,7 @@ enum ListeningState: String, CaseIterable {
   case format = "Unsupported audio format"
   case microphone = "Microphone access required"
   case accessibility = "Accessibility access required"
-  case recognition = "Speech language unavailable · check Audio settings"
+  case recognition = "Speech language unavailable. Check Audio settings"
   case configuration = "Cannot read config.json"
 
   var color: NSColor {
