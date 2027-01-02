@@ -56,6 +56,13 @@ sparkle="$contents/Frameworks/Sparkle.framework"
 ditto "$bin/Sparkle.framework" "$sparkle"
 rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
 cp .build/checkouts/Sparkle/LICENSE "$contents/Resources/Sparkle-LICENSE"
+# Sparkle joins two sentences with a dash: "… is now available—you have 0.1.0." Two sentences read
+# better. Only the texts change, not the keys Sparkle finds them by.
+words="$sparkle/Versions/B/Resources/Base.lproj/Sparkle.strings"
+plutil -convert xml1 "$words"
+sed -i '' '/<string>/s/—you have/. You have/' "$words"
+grep -q '<string>.*is now available\. You have' "$words" || { echo "Sparkle's texts changed: check $words"; exit 1; }
+plutil -convert binary1 "$words"
 for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
   codesign --force --options runtime --sign "$identity" "$part"
 done
