@@ -128,30 +128,15 @@ enum MicAnimation: String, CaseIterable {
   }
 }
 
-/// The LED animations in Settings → Mic: a drawing of the mic that plays them, and a picker for
-/// each moment. Choosing one plays it, so nobody has to wait for the mic to go to sleep.
+/// The LED animations in Settings → Mic: a picker for each moment, with a play button that shows
+/// the animation in a popover beside it, so the preview takes no room while it isn't needed.
 struct MicAnimationSection: View {
   @ObservedObject var model: Controller
-  @State private var playing: (animation: MicAnimation, start: Date)?
-
-  private func play(_ animation: MicAnimation) {
-    playing = animation == .none ? nil : (animation, Date())
-  }
+  /// The moment whose animation the popover plays.
+  @State private var previewed: MicMoment?
 
   var body: some View {
     Section("LED animations") {
-      TimelineView(.animation(paused: playing == nil)) { time in
-        MicDrawing(
-          levels: playing.map { $0.animation.levels(at: time.date.timeIntervalSince($0.start)) })
-      }
-      .scaleEffect(0.7).frame(width: 203, height: 196).frame(maxWidth: .infinity)
-      .accessibilityHidden(true)
-      // Ends the preview, so the drawing isn't redrawn all the time.
-      .task(id: playing?.start) {
-        guard let playing else { return }
-        try? await Task.sleep(for: .seconds(playing.animation.length))
-        if !Task.isCancelled { self.playing = nil }
-      }
       ForEach(MicMoment.allCases, id: \.self, content: row)
       if let note = micSettingNote(
         connected: model.micConnected, protocolVersion: model.micProtocol,
@@ -170,22 +155,26 @@ struct MicAnimationSection: View {
           moment.title,
           selection: Binding(
             get: { shown },
-            set: {
-              guard let animation = $0 else { return }
-              model.setMicAnimation(animation, for: moment)
-              play(animation)
-            })
+            set: { if let animation = $0 { model.setMicAnimation(animation, for: moment) } })
         ) {
           if shown == nil { Text("Not read yet").tag(MicAnimation?.none) }
           ForEach(MicAnimation.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
         }.labelsHidden().fixedSize()
           .disabled(!model.micConnected || (model.micProtocol ?? 0) < micAnimationProtocol)
         Button {
-          if let shown { play(shown) }
+          previewed = moment
         } label: {
           Image(systemName: "play.fill")
         }.buttonStyle(.borderless).disabled(shown == nil || shown == MicAnimation.none)
-          .help("Play it on the drawing").accessibilityLabel("Play " + moment.title)
+          .help("Show this animation").accessibilityLabel("Show " + moment.title)
+          .popover(
+            isPresented: Binding(
+              get: { previewed == moment },
+              set: { if !$0 && previewed == moment { previewed = nil } }),
+            arrowEdge: .trailing
+          ) {
+            if let shown { MicAnimationPreview(animation: shown) }
+          }
       }
     } label: {
       VStack(alignment: .leading, spacing: 3) {
@@ -193,5 +182,35 @@ struct MicAnimationSection: View {
         Text(moment.detail).font(.callout).foregroundStyle(.secondary)
       }
     }
+  }
+}
+
+/// The corner of the mic with its LEDs, playing an animation over and over while it is shown.
+struct MicAnimationPreview: View {
+  let animation: MicAnimation
+  @State private var start = Date()
+  /// How long the LEDs stay dark before the animation plays again, in seconds.
+  static let rest = 0.8
+  /// How far into the animation the preview is, `elapsed` seconds after it opened.
+  static func time(_ elapsed: Double, length: Double) -> Double {
+    min(max(0, elapsed).truncatingRemainder(dividingBy: length + rest), length)
+  }
+  /// The part of MicDrawing shown: the right end of the grille, with the LEDs.
+  private let corner = CGRect(x: 97, y: 10, width: 84, height: 132)
+  private let zoom = 1.25
+
+  var body: some View {
+    TimelineView(.animation) { context in
+      MicDrawing(
+        levels: animation.levels(
+          at: Self.time(context.date.timeIntervalSince(start), length: animation.length)))
+    }
+    .offset(x: -corner.minX, y: -corner.minY)
+    .frame(width: corner.width, height: corner.height, alignment: .topLeading)
+    .clipped()
+    .scaleEffect(zoom).frame(width: corner.width * zoom, height: corner.height * zoom)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(animation.title + " playing on the mic’s LEDs")
   }
 }

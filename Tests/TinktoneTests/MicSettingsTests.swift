@@ -150,6 +150,13 @@ import Testing
     let levels: [[Double]]
   }
 
+  @Test func thePreviewPlaysAgainAfterAShortRest() {
+    #expect(MicAnimationPreview.time(0.5, length: 2) == 0.5)
+    #expect(MicAnimationPreview.time(2.5, length: 2) == 2)
+    #expect(abs(MicAnimationPreview.time(3.3, length: 2) - 0.5) < 0.001)
+    #expect(MicAnimationPreview.time(-0.1, length: 2) == 0)
+  }
+
   @Test func theDrawingPlaysWhatTheMicPlays() throws {
     let url = try #require(
       Bundle.module.url(
