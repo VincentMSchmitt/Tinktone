@@ -339,6 +339,13 @@ while True:
 
     was_held = state.held
     read_handle(state)
+    # Reading .overflow clears it. It trips when the audio can't keep up at 48 kHz.
+    overflowed = mic_in.overflow
+    if overflowed:
+        print("overflow")
+    if mic_state.listens_again(was_held, state.held, overflowed):
+        # Playing the microphone input re-syncs it to the clock.
+        lowpass.play(mic_in)
     knob_moved = state.set_knob(knob.value)
     if state.held != was_held or knob_moved:
         apply_voice(state)
@@ -369,7 +376,4 @@ while True:
     if state.sleep_due(now_ms()):
         switch_off(state)
 
-    # Reading .overflow clears it. It trips when the audio can't keep up at 48 kHz.
-    if mic_in.overflow:
-        print("overflow")
     time.sleep(LOOP_SLEEP)

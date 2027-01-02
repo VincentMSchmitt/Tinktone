@@ -73,6 +73,13 @@ def knob_from_raw(raw):
     return min(255, max(0, raw >> 8))
 
 
+def listens_again(was_held, held, overflowed):
+    """Whether to start the microphone input again. A write to the chip's flash can make it lose
+    step with the clock, and then it gives noise until it is started again. So each time the
+    handle is held it starts afresh, and after an overflow, which such a write brings."""
+    return overflowed or (held and not was_held)
+
+
 def voice_level(knob):
     """The voice's mixer level (0.0-1.0) for a knob value."""
     if knob < KNOB_MUTE:
