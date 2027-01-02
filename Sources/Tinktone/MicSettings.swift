@@ -53,7 +53,7 @@ let micSettingsProtocol = 2
 /// The protocol version that brought the LED animations.
 let micAnimationProtocol = 4
 
-/// The sleep times the Mic tab offers, in seconds.
+/// The sleep times the Hardware tab offers, in seconds.
 let sleepAfterList = [60, 300, 600, 900, 1800, 3600]
 
 /// The sleep times to offer: the list, and the mic's own value if it isn't in it.
@@ -62,7 +62,7 @@ func sleepAfterChoices(current: Int?) -> [Int] {
   return (sleepAfterList + [current]).sorted()
 }
 
-/// A sleep time as the Mic tab names it, such as "5 minutes".
+/// A sleep time as the Hardware tab names it, such as "5 minutes".
 func sleepAfterTitle(_ seconds: Int) -> String {
   if seconds == 3600 { return "1 hour" }
   guard seconds % 60 == 0 else { return "\(seconds) seconds" }

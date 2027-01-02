@@ -383,7 +383,7 @@ final class UpdateBench {
         == .failed(
           "The disk is full. The old mic.py couldn’t be put back: Couldn’t open mic.py on the mic "
             + "disk: Operation not permitted. To put the whole firmware back, flash it again: "
-            + "Settings → Mic → Restore."))
+            + "Settings → Hardware → Restore."))
   }
 
   @Test func aMicThatDoesNotPauseFailsTheUpdateWithoutCopying() {
@@ -451,7 +451,7 @@ final class UpdateBench {
     model.hearMicPort("ok tinktone 0.1.1 protocol=2")
     #expect(model.micUpdateAvailable)
     #expect(notifier.posted.map(\.title) == ["Mic firmware 0.2.0 is ready to install"])
-    #expect(notifier.posted.first?.pane == "Mic")
+    #expect(notifier.posted.first?.pane == "Hardware")
   }
 
   @Test func aMicThatIsUpToDateIsOfferedNothing() {

@@ -25,7 +25,7 @@ final class FakeNotifier: Notifying {
 
 @Suite @MainActor struct NotificationsTests {
   let note = TinktoneNotification(
-    id: "firmware-0.2.0", title: "Mic firmware 0.2.0 is ready to install", body: "", pane: "Mic")
+    id: "firmware-0.2.0", title: "Mic firmware 0.2.0 is ready to install", body: "", pane: "Hardware")
 
   @Test func permissionFollowsTheSystemState() {
     #expect(NotificationPermission(.notDetermined) == .notAsked)

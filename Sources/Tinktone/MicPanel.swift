@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings → Mic: what belongs to the mic as a whole. The mic keeps its settings itself, so
+/// Settings → Hardware: what belongs to the mic as a whole. The mic keeps its settings itself, so
 /// they change only while its USB cable is plugged in; otherwise the tab shows what the mic
 /// said last.
 struct MicPanel: View {
@@ -71,7 +71,7 @@ struct MicPanel: View {
   }
 }
 
-/// What Settings → Mic says about the mic's firmware and its update, or nil.
+/// What Settings → Hardware says about the mic's firmware and its update, or nil.
 func micFirmwareNote(
   state: FirmwareUpdate.State, connected: Bool, available: Bool, bundled: String?
 ) -> String? {
@@ -88,7 +88,7 @@ func micFirmwareNote(
 }
 
 /// The offer to install the Tinktone firmware on a mic with Teenage Engineering's firmware, and
-/// what to do while a flash waits or runs. Settings → Mic and the setup guide's button test show
+/// what to do while a flash waits or runs. Settings → Hardware and the setup guide's button test show
 /// it, so both say the same.
 struct MicFlashControls: View {
   @ObservedObject var model: Controller
@@ -130,7 +130,7 @@ func installOffered(_ other: OtherFirmware?, canInstall: Bool, flash: MicFlash.S
   other != nil && canInstall && flashOffered(flash)
 }
 
-/// Whether Settings → Mic offers to start a flash: no flash is waiting or running.
+/// Whether Settings → Hardware offers to start a flash: no flash is waiting or running.
 func flashOffered(_ state: MicFlash.State) -> Bool {
   switch state {
   case .idle, .failed, .refused: return true
@@ -147,12 +147,12 @@ func firmwareShown(_ other: OtherFirmware?, read: String?) -> String {
   }
 }
 
-/// Settings → Mic → Restore → the Tinktone firmware, by the version this build carries.
+/// Settings → Hardware → Restore → the Tinktone firmware, by the version this build carries.
 func tinktoneRestoreTitle(bundled: String?) -> String {
   bundled.map { "Tinktone firmware " + $0 } ?? "Tinktone firmware"
 }
 
-/// Settings → Mic → Restore → Stock firmware from a file…: picks Teenage Engineering's
+/// Settings → Hardware → Restore → Stock firmware from a file…: picks Teenage Engineering's
 /// .uf2.
 func chooseStockFirmware(_ model: Controller) {
   let panel = NSOpenPanel()

@@ -9,11 +9,11 @@ Tinktone works only with this firmware on the mic.
 Unused for its sleep time, the mic says that it goes to sleep and switches itself off, so the
 batteries last. Fully squeezing the handle switches it on again. It stays on while a computer is
 connected over USB; a plain USB charger counts as batteries. The sleep time is 5 minutes unless
-you set another in Tinktone's Settings → Mic, with the mic's USB cable plugged in; the mic keeps
+you set another in Tinktone's Settings → Hardware, with the mic's USB cable plugged in; the mic keeps
 it through a power-off ([the mic's settings port](../docs/mic-settings.md)).
 
 The mic plays an animation on its LEDs when it switches off and when it switches on. Settings →
-Mic offers twelve, or none, for each.
+Hardware offers twelve, or none, for each.
 
 The firmware version is in `protocol.py` (`FIRMWARE_VERSION`), in semantic versioning: raise it
 with every change to the firmware and name it in the CHANGELOG. `PROTOCOL_VERSION` rises only
@@ -41,18 +41,18 @@ sets up the mic. Flashing replaces the mic disk and the files on it.
    <https://teenage.engineering/downloads/ep-2350>, unzip it and keep the `.uf2` file: it
    restores the mic.
 2. Remove the lower lid and connect the mic to the Mac over USB-C. With Teenage Engineering's
-   firmware its mic disk is FX MIC DISK or TINGDISK, and Settings → Mic says the mic runs
+   firmware its mic disk is FX MIC DISK or TINGDISK, and Settings → Hardware says the mic runs
    Teenage Engineering's firmware. A mic you flashed with CircuitPython yourself shows
-   CIRCUITPY, which Settings → Mic leaves alone: drag `Tinktone.uf2` onto the boot drive by hand.
-3. Click **Install Tinktone Firmware…** in Settings → Mic. From then on, Tinktone waits for the
+   CIRCUITPY, which Settings → Hardware leaves alone: drag `Tinktone.uf2` onto the boot drive by hand.
+3. Click **Install Tinktone Firmware…** in Settings → Hardware. From then on, Tinktone waits for the
    mic's boot drive. On first launch, the setup guide's button test offers the same button
    while the mic disk is FX MIC DISK or TINGDISK, and goes on with the test once the mic is
    back.
 4. Fully squeeze the handle and double-click the small button above the USB port. A drive named
    FX MIC BOOT or TING BOOT appears, and Tinktone copies `Tinktone.uf2` onto it. Keep the handle
-   fully squeezed until the mic restarts. The mic comes back as TINKTONE, and Settings → Mic
+   fully squeezed until the mic restarts. The mic comes back as TINKTONE, and Settings → Hardware
    shows the firmware version. If no mic disk is back 20 seconds after the boot drive went,
-   Settings → Mic says so; repeat step 4.
+   Settings → Hardware says so; repeat step 4.
 
 Tinktone copies only onto a boot drive that appears after the click, and only one whose
 `INFO_UF2.TXT` names `Model: EP-2350`. By hand: drag `Tinktone.uf2` onto the boot drive in
@@ -60,12 +60,12 @@ step 4.
 
 ## Update it
 
-With the mic's USB cable plugged in, Settings → Mic shows **Update to** the firmware version
+With the mic's USB cable plugged in, Settings → Hardware shows **Update to** the firmware version
 Tinktone carries when the mic's is older. Click it:
 
 1. The first time, macOS asks whether Tinktone may access files on a removable volume. Allow it.
 2. Tinktone reads the firmware's files on the mic disk and copies the files that changed. The
-   mic restarts the code, and Settings → Mic shows the new version.
+   mic restarts the code, and Settings → Hardware shows the new version.
 3. When `boot.py` changed, the mic plays its animation for switching off and switches off. Fully squeeze the handle to switch it on with the new
    firmware.
 
@@ -78,7 +78,7 @@ Before it copies anything, Tinktone checks that the files fit on the mic disk. I
 it changes nothing and says how much space is missing; make room on TINKTONE and try again.
 
 To put the whole Tinktone firmware back, for example when the mic no longer answers, click
-**Restore** in Settings → Mic, then **Tinktone firmware** with the version Tinktone carries, and
+**Restore** in Settings → Hardware, then **Tinktone firmware** with the version Tinktone carries, and
 do step 4 of "Put it on the mic". Flashing replaces the mic disk and the files on it.
 
 Copying the changed files to TINKTONE by hand with `cp -X` still works: the mic restarts the
@@ -91,7 +91,7 @@ up.
 
 ## Restore the stock firmware
 
-In Settings → Mic, click **Restore**, then **Stock firmware from a file…**, and pick Teenage
+In Settings → Hardware, click **Restore**, then **Stock firmware from a file…**, and pick Teenage
 Engineering's `.uf2`. Tinktone names it, for example "Teenage Engineering's firmware 1.1.2 for
 the FX MIC", and refuses any other file. Then do step 4 above: Tinktone copies the file onto
 the boot drive, and the mic comes back as FX MIC DISK or TINGDISK. If the file is for the other
