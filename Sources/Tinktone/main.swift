@@ -41,19 +41,22 @@ final class SettingsTabs: NSTabViewController {
     tabStyle = .toolbar
     title = "Tinktone Settings"
     add("Buttons", "keyboard", ButtonPanel(model: model))
-    add("Mic", "mic", MicPanel(model: model))
+    add("Mic", MicSymbol.outline.image("Mic"), MicPanel(model: model))
     add("Audio", "waveform", Panel(model: model, pane: .audio))
     add("Privacy", "hand.raised", Panel(model: model, pane: .privacy))
     add("General", "gearshape", Panel(model: model, pane: .general))
   }
   private func add<Content: View>(_ title: String, _ symbol: String, _ content: Content) {
+    add(title, NSImage(systemSymbolName: symbol, accessibilityDescription: title), content)
+  }
+  private func add<Content: View>(_ title: String, _ image: NSImage?, _ content: Content) {
     let host = NSHostingController(rootView: SettingsPane(limit: limit, content: content))
     host.sizingOptions = .preferredContentSize
     host.title = title
     let pane = NSTabViewItem(viewController: host)
     pane.identifier = title
     pane.label = title
-    pane.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    pane.image = image
     addTabViewItem(pane)
   }
   override func viewWillAppear() {
@@ -83,7 +86,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let activity = NSMenuItem(title: "", action: nil, keyEquivalent: "")
   let toggle = NSMenuItem(title: "Pause", action: #selector(pause), keyEquivalent: "")
-  var symbol = ""
+  private var shownIcon: StatusIcon?
   var notifier: Notifier!
   /// The notifier becomes the notification center's delegate before launch finishes.
   func applicationWillFinishLaunching(_ notification: Notification) {
@@ -159,13 +162,11 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
   }
   func updateIcon(_ active: Bool) {
-    let paused = !controller.enabled
-    let name = paused ? "mic.slash.fill" : (active ? "waveform" : "mic.fill")
-    guard symbol != name else { return }
-    symbol = name
-    let image = NSImage(
-      systemSymbolName: name, accessibilityDescription: paused ? "Listening paused" : "Tinktone")
-    if paused, let red = image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) {
+    let icon = StatusIcon(enabled: controller.enabled, dictating: active)
+    guard shownIcon != icon else { return }
+    shownIcon = icon
+    let image = icon.image()
+    if icon == .paused, let red = image?.withSymbolConfiguration(.init(paletteColors: [.systemRed])) {
       red.isTemplate = false
       item.button?.image = red
     } else {

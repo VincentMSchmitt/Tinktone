@@ -486,7 +486,7 @@ struct SetupView: View {
         .accessibilityLabel(setup.transcript.isEmpty ? "No dictation yet" : setup.transcript)
     case .done:
       HStack(spacing: 10) {
-        Image(systemName: "mic.fill")
+        Image(nsImage: MicSymbol.filled.image(nil) ?? NSImage())
           .symbolEffect(.pulse, isActive: !reduceMotion)
           .frame(width: 34, height: 24)
           .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))

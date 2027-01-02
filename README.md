@@ -49,7 +49,7 @@ common English and German hesitations. **Verbatim** keeps Apple's wording.
 **Intelligent** uses Apple Intelligence on this Mac to check spoken corrections
 within the current dictation. It falls back to Natural if unavailable. See [dictation cleanup](docs/listening-status-and-sounds.md#dictation-cleanup).
 
-A microphone appears in the menu bar. [First use](docs/first-use.md) walks
+A small FX MIC appears in the menu bar. [First use](docs/first-use.md) walks
 you from the permissions to the first dictation and button press.
 
 - [Assign shortcuts](docs/assign-shortcuts.md) to the sixteen slots.

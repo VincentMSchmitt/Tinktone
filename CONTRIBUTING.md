@@ -40,10 +40,11 @@ If the tests pass, you're ready. `make build` also builds and signs the app;
 `TINKTONE_SIGN_IDENTITY=- make build` signs it ad hoc.
 
 Xcode 26 or newer is optional: `make build` uses it to compile the app icon,
-`packaging/Tinktone.icon`, which you can edit in Icon Composer. Without Xcode,
+`packaging/Tinktone.icon`, which you can edit in Icon Composer, and the symbols
+of the menu bar and the Mic tab, `packaging/Symbols.xcassets`. Without Xcode,
 the app shows the same icon as a picture, `packaging/Tinktone.icns`, without
-the glass, dark and tinted looks. If you change the icon, export the picture
-again too.
+the glass, dark and tinted looks, and Apple's microphone symbols. If you change
+the icon, export the picture again too.
 
 The tests replay recorded speech and tones. They don't cover device
 routing, macOS permission prompts, live speech recognition or keystrokes in

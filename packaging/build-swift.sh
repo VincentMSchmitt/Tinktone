@@ -17,17 +17,19 @@ cp "$bin/Tinktone" "$contents/MacOS/Tinktone"
 cp packaging/Info.plist "$contents/"
 cp LICENSE "$contents/Resources/"
 cp packaging/Tinktone.icns "$contents/Resources/"
-# The icon with its glass, dark and tinted looks, drawn in Icon Composer. Its compiler, actool,
-# comes only with Xcode. Without it, the app shows Tinktone.icns, the same icon as a picture.
+# The icon with its glass, dark and tinted looks, drawn in Icon Composer, and our own SF Symbols.
+# Their compiler, actool, comes only with Xcode. Without it, the app shows Tinktone.icns, the same
+# icon as a picture, and Apple's microphone symbols.
 if xcrun --find actool >/dev/null 2>&1; then
   icon="$(mktemp -d)"
   trap 'rm -rf "$icon"' EXIT
-  xcrun actool packaging/Tinktone.icon --compile "$icon" --app-icon Tinktone \
+  xcrun actool packaging/Tinktone.icon packaging/Symbols.xcassets --compile "$icon" --app-icon Tinktone \
     --output-partial-info-plist "$icon/Info.plist" --platform macosx --target-device mac \
     --minimum-deployment-target 26.0 --errors --warnings --output-format human-readable-text
   cp "$icon/Assets.car" "$contents/Resources/"
 else
-  echo "actool not found (it comes with Xcode): the icon has no glass, dark and tinted looks."
+  echo "actool not found (it comes with Xcode): the icon has no glass, dark and tinted"
+  echo "looks, and the menu bar shows Apple's microphone."
 fi
 # The firmware Tinktone puts on the mic (ADR 8): the modules next to code.py and lib/, the same
 # files FirmwareSet reads. -X leaves out extended attributes, which codesign refuses in a bundle.
