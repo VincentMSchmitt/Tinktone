@@ -18,14 +18,23 @@ only engine. The engine receives a completed clip in memory and returns text.
 The controller retains responsibility for clip order, setup previews and
 checking the destination before typing.
 
-We will offer installed speech languages only. If the selected language is
-missing, dictation stops until a suitable language is available. Tinktone
-will never request a download or fall back to a server.
+We will offer the speech languages on this Mac, and let people add any other
+that SpeechTranscriber supports. Tinktone asks macOS to download a language
+only when someone picks it, and never falls back to a server. If the selected
+language is missing, dictation stops until it is added or another is chosen.
+
+Manage Languages… in the language menu adds and removes them. It removes only a language that Tinktone added.
 
 ## Consequences
 
 - Users need a Mac that supports SpeechTranscriber and installed speech assets.
   Older macOS releases and external engine commands are no longer supported.
+- macOS keeps the languages, shares them between apps and updates them. Removing
+  one only tells macOS that Tinktone no longer needs it; macOS deletes it later,
+  and not while something else uses it. Its folder is protected, so nobody can
+  delete a language there by hand.
+- macOS limits how many added languages an app can keep: 5 on the Mac this was
+  built on.
 - The app needs no extra transcription package or temporary audio file.
 - A future on-device engine can implement the same interface without changing
   how Tinktone detects tones or types dictation.

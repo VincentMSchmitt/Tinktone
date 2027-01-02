@@ -1,5 +1,4 @@
 import AVFoundation
-import Speech
 import SwiftUI
 
 let loginLabel = "io.github.vincentmschmitt.tinktone"
@@ -22,7 +21,10 @@ final class Controller: ObservableObject {
   @Published var devices = [String]()
   @Published var mic = false
   @Published var access = false
+  /// The speech languages on this Mac; nil until they were read.
   @Published var speechLanguages: [String]?
+  /// Adds and removes speech languages.
+  let languages: SpeechLanguages
   @Published var login = fm.fileExists(atPath: loginFile.path)
   let inputLevel = InputLevel()
   var level: Double {
@@ -414,10 +416,13 @@ final class Controller: ObservableObject {
   }
   var speechReady: Bool { speechLanguages?.contains(speechLocale) == true }
 
-  func refreshLanguages() {
-    Task { @MainActor in
-      speechLanguages = SpeechTranscriber.isAvailable
-        ? await SpeechTranscriber.installedLocales.map(\.identifier).sorted() : []
+  private func followLanguages() {
+    languages.changed = { [weak self] installed in
+      if self?.speechLanguages != installed { self?.speechLanguages = installed }
+    }
+    // Someone who adds a language while theirs is missing wants to speak it.
+    languages.ready = { [weak self] locale in
+      if self?.speechReady == false { self?.set("speech_locale", locale) }
     }
   }
   var mappings: [String: String] { config["slot_actions"] as? [String: String] ?? [:] }
@@ -455,6 +460,7 @@ final class Controller: ObservableObject {
     set("excluded_app_bundle_ids", Array(excludedIDs.subtracting([id])).sorted())
   }
   init() {
+    languages = SpeechLanguages()
     do {
       if fm.fileExists(atPath: configURL.path) {
         guard
@@ -470,16 +476,19 @@ final class Controller: ObservableObject {
     }
     loadMic()
     useFirmware(FirmwareSet.bundled)
-    refreshLanguages()
+    followLanguages()
+    Task { await languages.refresh() }
     refresh()
     startMicPort()
     watchVolumes()
   }
   /// Shows the given settings without reading or writing ~/.tinktone and without touching
   /// audio devices or permissions, so the settings panes can be measured in tests.
-  init(settings: Config) {
+  init(settings: Config, languages: SpeechLanguages? = nil) {
+    self.languages = languages ?? SpeechLanguages(assets: NoSpeechAssets())
     config = settings
     readonly = true
+    if languages != nil { followLanguages() }
     loadMic()
   }
   func set(_ key: String, _ value: Any) {

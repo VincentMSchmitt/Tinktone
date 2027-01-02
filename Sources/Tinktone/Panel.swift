@@ -8,34 +8,6 @@ func openPrivacySettings(_ name: String) {
     URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + name)!)
 }
 
-/// Both setup and Audio settings use the languages already on this Mac.
-@ViewBuilder func languagePicker(_ model: Controller) -> some View {
-  if let languages = model.speechLanguages {
-    if languages.isEmpty {
-      Label("No speech languages available.", systemImage: "info.circle")
-    } else {
-      Picker("Language", selection: Binding(
-        get: { model.speechLocale }, set: { model.set("speech_locale", $0) }
-      )) {
-        if !model.speechReady {
-          Text("Unavailable · " + model.speechLocale).tag(model.speechLocale)
-        }
-        ForEach(languages, id: \.self) { identifier in
-          Text(Locale.current.localizedString(forIdentifier: identifier) ?? identifier)
-            .tag(identifier)
-        }
-      }
-    }
-    if !model.speechReady {
-      Text("Choose an installed speech language or refresh after installing speech assets in macOS.")
-        .font(.callout).foregroundStyle(.secondary)
-    }
-    Button("Refresh Languages", action: model.refreshLanguages)
-  } else {
-    Text("Checking available languages…").foregroundStyle(.secondary)
-  }
-}
-
 /// Selects whether completed speech keeps Apple's wording or receives filler cleanup.
 @ViewBuilder func cleanupPicker(_ model: Controller) -> some View {
   Picker(selection: Binding(
@@ -245,7 +217,7 @@ struct Panel: View {
             }
           }
           Section("Transcription") {
-            languagePicker(model)
+            LanguageControls(model: model)
             cleanupPicker(model)
           }
 

@@ -38,8 +38,8 @@ the macOS permissions across rebuilds. Builds are not notarized.
 Apple SpeechAnalyzer transcribes on this Mac as you speak. Tinktone types
 the final text when you let go of the handle. See [when dictation appears](docs/listening-status-and-sounds.md#when-dictation-appears).
 If the mic is asleep, fully squeeze the handle and wait until its LEDs light up before you speak.
-Tinktone uses installed speech languages only. It never requests a language download or
-sends audio to a server. Select a language in Settings → Audio. Older engine
+Select a language in Settings → Audio, or add one there with Manage Languages… in the menu: Tinktone then asks macOS to download that
+language from Apple. It downloads nothing else, and never sends audio to a server. Older engine
 settings in `~/.tinktone/config.json` are ignored. Your saved language,
 shortcuts and excluded apps are preserved.
 
