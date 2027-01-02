@@ -33,7 +33,7 @@ import Testing
     let squeezed = try #require(MicMessage([0x00, 0, 0x00, 0x08, 255, 0]))
     #expect(MicDrawing(live: squeezed, held: true, position: 255).squeeze == 1)
     #expect(MicDrawing(live: squeezed, held: false, position: 0).squeeze == 0)
-    #expect(MicDrawing(live: squeezed, held: true, position: 255).title == "Mode off, slot 1")
+    #expect(MicDrawing(live: squeezed, held: true, position: 255).title == "No mode, slot 1")
   }
 
   /// The pilot's pitch is read every 20 ms. The live drawing reaches each reading within two

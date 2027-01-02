@@ -19,8 +19,9 @@ struct ButtonPanel: View {
         "The mic is asleep. Fully squeeze the handle to wake it.", systemImage: "moon.zzz.fill")
     } else if model.micMessage?.mode == 0 {
       Label(
-        "No mode LED is lit, so the mic is in mode off and sends no shortcuts. Press Mode to "
-          + "choose mode 1.", systemImage: "speaker.slash.fill")
+        "No mode LED is lit, so the mic sends no shortcuts. Press Mode to choose mode 1. Update the "
+          + "mic’s firmware in Settings → Hardware, and a mode is always selected.",
+        systemImage: "exclamationmark.triangle.fill")
     } else if model.micMessage != nil {
       Label(
         "The drawing follows the mic. Press Execute to select its mode and slot here. While this "

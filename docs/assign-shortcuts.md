@@ -14,10 +14,11 @@ macOS can intercept system-reserved shortcuts before the recorder sees them.
 
 On the mic, the mode LEDs show the mode: one lit LED is mode 1, two are mode
 2, up to four for mode 4. Each press of Mode moves to the next mode, and after
-mode 4 comes mode off, with no mode LED lit: Execute sends nothing, and
-dictation works as usual. Slot cycles the four slots, and the slot LEDs fill
+mode 4 comes mode 1 again, so one of the modes is always selected. Slot cycles the four slots, and the slot LEDs fill
 up to the selected slot. Execute sends the action of the slot it is pressed
-in. The mic needs the Tinktone firmware.
+in. To stop shortcuts and dictation, use the switch at the top of Tinktone's
+menu. The mic needs the Tinktone firmware, version 0.3.1 or newer; older ones
+have a step after mode 4 with no mode LED lit, where Execute sends nothing.
 
 On the illustration, Mode moves to the next mode, Slot cycles the four slots,
 and Execute only labels the mic's Execute button. Like the mic, the

@@ -30,7 +30,7 @@ it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
 
 | Request | Answer |
 |---|---|
-| `hello` | `ok tinktone 0.3.0 protocol=4`: the firmware version and the protocol version |
+| `hello` | `ok tinktone 0.3.1 protocol=4`: the firmware version and the protocol version |
 | `get` | `ok sleep_after_s=300`: the sleep time in seconds |
 | `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
 | `get switch_off_animation` | `ok switch_off_animation=band`: the LED animation for switching off |

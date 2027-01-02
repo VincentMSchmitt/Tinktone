@@ -46,7 +46,7 @@ steps (8 ms), are repaired.
 | 0 | 7–4 | kind: 0 state, 1 press, 2 release, 3 sleep, 4 wake |
 | 0 | 3–0 | event number, 0–15 |
 | 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Protocol version for sleep and wake, now 4 (see below). 0 for state |
-| 2 | 2–0 | mode: 0 mode off, 1–4 |
+| 2 | 2–0 | mode, 1–4. Firmware before 0.3.1 also sends 0, with no mode LED lit; Execute then does nothing |
 | 2 | 4–3 | slot − 1 (0–3 for slots 1–4) |
 | 3 | 0 | Mode button down |
 | 3 | 1 | Slot button down |

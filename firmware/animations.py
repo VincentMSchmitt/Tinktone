@@ -1,5 +1,5 @@
 # The animations the mic can play on its LEDs when it switches on and off, without the hardware.
-# Users pick one for each in Tinktone's Settings -> Mic. MicAnimation.swift draws the same ones
+# Users pick one for each in Tinktone's Settings -> Hardware. MicAnimation.swift draws the same ones
 # there, and the tests of both compare them with one fixture (tests/animation_fixture.py).
 # Runs on the mic (CircuitPython) and in the tests (Python 3).
 

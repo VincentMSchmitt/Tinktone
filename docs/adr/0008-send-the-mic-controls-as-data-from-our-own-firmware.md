@@ -40,7 +40,7 @@ We will write our own firmware for the mic in CircuitPython, kept in `firmware/`
 repository. It replaces the stock voice effects and sound playback; it offers everything the
 hardware can do, and Tinktone chooses what to use.
 
-- The mic keeps its mode (buttons off and up to 4 modes) and slot, and shows them on its LEDs as
+- The mic keeps its mode, one of 4, and slot, and shows them on its LEDs as
   the stock firmware does, plus an animation when it switches off and one when it switches on. Users
   pick each from a list in Settings → Hardware, or none; they don't design their own.
 - It sends one way over the line-out, above the voice: a pilot tone while the handle is held, and
@@ -103,7 +103,9 @@ hardware can do, and Tinktone chooses what to use.
 
 - Dictation can follow the handle exactly, and Settings can show the mic's mode, slot and
   handle as they change.
-- Up to 16 actions; the highest mode B tone and mode off stop being special cases.
+- Up to 16 actions; the highest mode B tone stops being a special case.
+- A mode is always selected, so at least one mode LED is lit while the mic is on. To send no
+  shortcuts, people pause listening in Tinktone, which stops dictation too.
 - The protocol has room for the accelerometer and the battery level later.
 - The mic has to be flashed once, with the handle fully squeezed and a button pressed.
 - Each firmware release ties the first install to one CircuitPython version, and a new

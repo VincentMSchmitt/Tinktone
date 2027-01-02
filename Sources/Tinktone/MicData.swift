@@ -85,7 +85,7 @@ struct MicMessage: Equatable {
   let control: Control?
   /// Which protocol version the mic speaks, when it says it goes to sleep or woke up.
   let protocolVersion: Int?
-  /// 0 for mode off, then 1–4.
+  /// 1–4, or 0 from firmware before 0.3.1, with no mode LED lit.
   let mode: Int
   /// 1–4.
   let slot: Int
