@@ -41,7 +41,8 @@ repository. It replaces the stock voice effects and sound playback; it offers ev
 hardware can do, and Tinktone chooses what to use.
 
 - The mic keeps its mode (buttons off and up to 4 modes) and slot, and shows them on its LEDs as
-  the stock firmware does, plus LED extras that can be switched off.
+  the stock firmware does, plus an animation when it switches off and one when it switches on. Users
+  pick each from a list in Settings → Mic, or none; they don't design their own.
 - It sends one way over the line-out, above the voice: a pilot tone while the handle is held, and
   frames at 500 bits/s with Hamming(7,4), interleaving, a sync word and a CRC-16. They carry
   every press, Execute with its mode and slot (sent twice), the handle position, the knob, and
@@ -64,8 +65,7 @@ hardware can do, and Tinktone chooses what to use.
     half-copied code; the pause ends by itself after a minute. An older mic restarts the code by
     itself once the files are there.
   - A new `boot.py` runs only at power-on: Tinktone ejects the mic disk and sends `switch off`.
-    The mic runs a band of light through its LEDs, the mode LEDs from the top and then the slot
-    LEDs, and resets, which switches it off, and fully squeezing the handle starts the new
+    The mic plays its animation for switching off and resets, which switches it off, and fully squeezing the handle starts the new
     firmware.
   - If the copy fails, or the new firmware doesn't answer within 20 seconds, the files that
     changed go back, each one even when another can't. Nothing is saved on the Mac: to put the

@@ -50,7 +50,19 @@ final class Controller: ObservableObject {
   @Published private(set) var micSleepPending: Int?
   /// The sleep time the Mic tab shows: the one chosen until the mic confirms it.
   var micSleepShown: Int? { micSleepPending ?? micSleepAfter }
+  /// The animation the mic plays at each moment, as it said last.
+  @Published private(set) var micAnimations = [MicMoment: MicAnimation]()
+  /// Animations sent to the mic that it hasn't confirmed yet.
+  @Published private var micAnimationsPending = [MicMoment: MicAnimation]()
+  /// The animation the Mic tab shows: the one chosen until the mic confirms it.
+  func micAnimationShown(_ moment: MicMoment) -> MicAnimation? {
+    micAnimationsPending[moment] ?? micAnimations[moment]
+  }
   private func loadMic() {
+    for moment in MicMoment.allCases {
+      micAnimations[moment] = (config[moment.configKey] as? String)
+        .flatMap(MicAnimation.init(rawValue:))
+    }
     micFirmware = config["mic_firmware_version"] as? String
     micProtocol = config["mic_protocol_version"] as? Int
     micSleepAfter = config["mic_sleep_after_s"] as? Int
@@ -191,6 +203,9 @@ final class Controller: ObservableObject {
       }
       rememberProtocol(version)
       micPort.send("get")
+      if version >= micAnimationProtocol {
+        for moment in MicMoment.allCases { micPort.send("get " + moment.rawValue) }
+      }
       firmwareUpdate?.heard(MicReply.hello(firmware: firmware, protocolVersion: version))
       announceUpdate()
     case .sleepAfter(let seconds):
@@ -199,10 +214,17 @@ final class Controller: ObservableObject {
         micSleepAfter = seconds
         set("mic_sleep_after_s", seconds)
       }
+    case .animation(let moment, let animation):
+      if micAnimationsPending[moment] == animation { micAnimationsPending[moment] = nil }
+      if micAnimations[moment] != animation {
+        micAnimations[moment] = animation
+        set(moment.configKey, animation.rawValue)
+      }
     case .error(let reason) where firmwareUpdate?.running == true:
       firmwareUpdate?.heard(.error(reason))
     case .error(let reason):
       micSleepPending = nil
+      micAnimationsPending = [:]
       last = "The mic refused the setting: " + reason
     case .paused, .reloading, .switchingOff:
       if let reply = MicReply(line) { firmwareUpdate?.heard(reply) }
@@ -214,12 +236,19 @@ final class Controller: ObservableObject {
   func micPortClosed() {
     micConnected = false
     micSleepPending = nil
+    micAnimationsPending = [:]
   }
   /// Asks the mic to switch off after `seconds` unused on batteries.
   func setMicSleepAfter(_ seconds: Int) {
     guard micConnected, seconds != micSleepShown else { return }
     micSleepPending = seconds
     micPort.send("set sleep_after_s \(seconds)")
+  }
+  /// Asks the mic to play `animation` at `moment`.
+  func setMicAnimation(_ animation: MicAnimation, for moment: MicMoment) {
+    guard micConnected, animation != micAnimationShown(moment) else { return }
+    micAnimationsPending[moment] = animation
+    micPort.send("set \(moment.rawValue) \(animation.rawValue)")
   }
   private func rememberProtocol(_ version: Int) {
     guard micProtocol != version else { return }

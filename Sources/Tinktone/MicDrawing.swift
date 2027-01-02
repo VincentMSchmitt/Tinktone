@@ -23,6 +23,9 @@ struct MicDrawing: View {
   var live = false
   /// Whether the mic has switched itself off: every LED is dark and the drawing is dimmed.
   var asleep = false
+  /// How bright each LED is, from 0 to 1, while an animation plays: the mode LEDs top to bottom,
+  /// then the slot LEDs. Nil shows the mode and the slot.
+  var levels: [Double]?
   var onMode: (() -> Void)?
   var onSlot: (() -> Void)?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,6 +36,12 @@ struct MicDrawing: View {
   static func modeLEDs(_ mode: Int) -> [Bool] { (0..<4).map { $0 < mode } }
   /// Which of the four slot LEDs are lit: the mic lights every LED up to the slot's.
   static func slotLEDs(slot: Int) -> [Bool] { (0..<4).map { $0 <= slot } }
+  /// How bright the LED `index` from the top is: the mode LEDs are row 0, the slot LEDs row 1.
+  private func brightness(_ row: Int, _ index: Int) -> Double {
+    if asleep { return 0 }
+    if let levels { return levels[row * 4 + index] }
+    return (row == 0 ? Self.modeLEDs(mode) : Self.slotLEDs(slot: slot))[index] ? 1 : 0
+  }
   /// How long the handle and the buttons take to show a change. Live, the pilot's pitch is read
   /// every 20 ms, so a change is reached within two readings; otherwise it eases.
   static func motionSeconds(live: Bool, reduceMotion: Bool) -> Double {
@@ -117,13 +126,10 @@ struct MicDrawing: View {
       ForEach(0..<2, id: \.self) { row in
         VStack(spacing: 3) {
           ForEach(0..<4, id: \.self) { index in
-            Circle().fill(
-              asleep
-                ? Color(white: 0.25)
-                : row == 0
-                  ? (Self.modeLEDs(mode)[index] ? orange : Color(white: 0.25))
-                  : (Self.slotLEDs(slot: slot)[index] ? Color.white : Color(white: 0.25))
-            ).frame(width: 8, height: 8)
+            Circle().fill(Color(white: 0.25))
+              .overlay {
+                Circle().fill(row == 0 ? orange : .white).opacity(brightness(row, index))
+              }.frame(width: 8, height: 8)
           }
         }.position(x: 157, y: row == 0 ? 44 : 101).accessibilityHidden(true)
       }

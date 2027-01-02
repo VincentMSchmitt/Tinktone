@@ -65,6 +65,11 @@ _Avoid_: red LEDs, preset LEDs
 The mic's four white LEDs. They fill up from the top to show the slot.
 _Avoid_: white LEDs
 
+**LED animation**:
+What the mode and slot LEDs play when the mic switches off or on, such as
+Band or Bloom. Picked in Settings → Mic.
+_Avoid_: sweep, light show, LED effect
+
 **Knob**:
 The round trim pot under the mic's lower lid. With the Tinktone firmware it
 sets the voice level only.

@@ -45,7 +45,7 @@ steps (8 ms), are repaired.
 |---|---|---|
 | 0 | 7–4 | kind: 0 state, 1 press, 2 release, 3 sleep, 4 wake |
 | 0 | 3–0 | event number, 0–15 |
-| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Protocol version for sleep and wake, now 2 (see below). 0 for state |
+| 1 | | control for press and release: 0 Mode, 1 Slot, 2 Execute. Protocol version for sleep and wake, now 4 (see below). 0 for state |
 | 2 | 2–0 | mode: 0 mode off, 1–4 |
 | 2 | 4–3 | slot − 1 (0–3 for slots 1–4) |
 | 3 | 0 | Mode button down |
@@ -89,7 +89,8 @@ The firmware has two version numbers:
 - The **protocol version** says which messages and settings requests the firmware understands.
   It is a counter that rises only when they change, and goes in byte 1 of sleep and wake and in
   the answer to `hello` on the [settings port](mic-settings.md). 1 was the first firmware; 2
-  added the settings port; 3 added the requests for firmware updates.
+  added the settings port; 3 added the requests for firmware updates; 4 added the LED
+  animations.
 - The **firmware version** says which firmware it is, in semantic versioning, such as 0.1.0. It
   goes only in the answer to `hello`.
 

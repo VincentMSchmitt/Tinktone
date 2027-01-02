@@ -9,6 +9,7 @@
 # While Tinktone copies new firmware onto the mic disk, it asks the mic to pause, then to reload
 # or to switch off (ADR 8). Settings answers those and leaves the work to code.py.
 
+import animations
 import mic
 import protocol
 
@@ -27,32 +28,53 @@ PAUSE_MS = 60 * 1000
 # end. This long after, in milliseconds, it is out for sure.
 TAIL_MS = 200
 
-# The stored record: MAGIC, the LAYOUT, the sleep time in seconds (2 bytes, high byte first),
-# then the CRC-16 of all that (2 bytes). A blank, damaged or unknown record means the defaults.
+# The settings by their names on the port.
+SLEEP_AFTER = "sleep_after_s"
+SWITCH_OFF = "switch_off_animation"
+SWITCH_ON = "switch_on_animation"
+
+# The stored record: MAGIC, the LAYOUT, the sleep time in seconds (2 bytes, high byte first), the
+# animations for switching off and on by their places in animations.NAMES (1 byte each), then the
+# CRC-16 of all that (2 bytes). A blank, damaged or unknown record means the defaults. Layout 1,
+# before firmware 0.3.0, had no animations; its sleep time is still read.
 MAGIC = b"TT"
-LAYOUT = 1
-RECORD_BYTES = 7
+LAYOUT = 2
+RECORD_BYTES = 9
+_BODY_BYTES = {1: 5, 2: 7}
 
 
-def _record(sleep_after_s):
-    body = MAGIC + bytes((LAYOUT, sleep_after_s >> 8, sleep_after_s & 0xFF))
+def _defaults():
+    return {SLEEP_AFTER: mic.SLEEP_AFTER_MS // 1000, SWITCH_OFF: "band", SWITCH_ON: "bloom"}
+
+
+def _record(values):
+    sleep_after_s = values[SLEEP_AFTER]
+    body = MAGIC + bytes((LAYOUT, sleep_after_s >> 8, sleep_after_s & 0xFF,
+                          animations.NAMES.index(values[SWITCH_OFF]),
+                          animations.NAMES.index(values[SWITCH_ON])))
     check = protocol.crc16(body)
     return body + bytes((check >> 8, check & 0xFF))
 
 
 def _read_record(data):
-    """The stored sleep time in seconds, or None when `data` holds no valid record."""
-    if data is None or len(data) < RECORD_BYTES:
-        return None
+    """The settings that `data` holds, with the defaults for any it doesn't."""
+    values = _defaults()
+    if data is None or len(data) < 3:
+        return values
     data = bytes(data[:RECORD_BYTES])
-    if data[:2] != MAGIC or data[2] != LAYOUT:
-        return None
-    if protocol.crc16(data[:5]) != (data[5] << 8) | data[6]:
-        return None
-    value = (data[3] << 8) | data[4]
-    if not SLEEP_AFTER_MIN_S <= value <= SLEEP_AFTER_MAX_S:
-        return None
-    return value
+    end = _BODY_BYTES.get(data[2])
+    if data[:2] != MAGIC or end is None or len(data) < end + 2:
+        return values
+    if protocol.crc16(data[:end]) != (data[end] << 8) | data[end + 1]:
+        return values
+    sleep_after_s = (data[3] << 8) | data[4]
+    if SLEEP_AFTER_MIN_S <= sleep_after_s <= SLEEP_AFTER_MAX_S:
+        values[SLEEP_AFTER] = sleep_after_s
+    if data[2] >= 2:
+        for key, place in ((SWITCH_OFF, data[5]), (SWITCH_ON, data[6])):
+            if place < len(animations.NAMES):
+                values[key] = animations.NAMES[place]
+    return values
 
 
 def _whole_number(text):
@@ -67,26 +89,38 @@ def _whole_number(text):
 class Settings:
     def __init__(self, stored):
         """`stored` is what the non-volatile memory holds (or None when there is none)."""
-        value = _read_record(stored)
-        self._saved_value = mic.SLEEP_AFTER_MS // 1000 if value is None else value
-        self.sleep_after_s = self._saved_value
+        self._values = _read_record(stored)
+        self._saved_values = dict(self._values)
         self._line = bytearray()
         self._too_long = False
-        self._waiting = 0
+        # The names of the settings whose sets wait to be answered, in order.
+        self._waiting = []
         self._request_for_code = None
+
+    @property
+    def sleep_after_s(self):
+        return self._values[SLEEP_AFTER]
+
+    @property
+    def switch_off_animation(self):
+        return self._values[SWITCH_OFF]
+
+    @property
+    def switch_on_animation(self):
+        return self._values[SWITCH_ON]
 
     @property
     def unsaved(self):
         """Whether a changed value waits to be saved."""
-        return self.sleep_after_s != self._saved_value
+        return self._values != self._saved_values
 
     def record(self):
         """The bytes to save."""
-        return _record(self.sleep_after_s)
+        return _record(self._values)
 
     def saved(self):
         """The record was saved: the replies to the sets that waited for it."""
-        self._saved_value = self.sleep_after_s
+        self._saved_values = dict(self._values)
         return self._release()
 
     def take_request(self):
@@ -129,30 +163,36 @@ class Settings:
             return ["ok tinktone %s protocol=%d" % (protocol.FIRMWARE_VERSION,
                                                     protocol.PROTOCOL_VERSION)]
         if words == ["get"]:
-            return [self._sleep_after()]
+            return [self._say(SLEEP_AFTER)]
+        if len(words) == 2 and words[0] == "get" and words[1] in self._values:
+            return [self._say(words[1])]
         for request, reply in (("pause", "ok paused"), ("reload", "ok reloading"),
                                ("switch off", "ok switching off")):
             if words == request.split():
                 self._request_for_code = request
                 return [reply]
-        if len(words) == 3 and words[0] == "set" and words[1] == "sleep_after_s":
-            if not _whole_number(words[2]):
-                return ["error not a number"]
-            value = int(words[2])
-            if not SLEEP_AFTER_MIN_S <= value <= SLEEP_AFTER_MAX_S:
-                return ["error out of range"]
-            self.sleep_after_s = value
-            self._waiting += 1
+        if len(words) == 3 and words[0] == "set" and words[1] in self._values:
+            value = words[2]
+            if words[1] == SLEEP_AFTER:
+                if not _whole_number(value):
+                    return ["error not a number"]
+                value = int(value)
+                if not SLEEP_AFTER_MIN_S <= value <= SLEEP_AFTER_MAX_S:
+                    return ["error out of range"]
+            elif value not in animations.NAMES:
+                return ["error not an animation"]
+            self._values[words[1]] = value
+            self._waiting.append(words[1])
             return [] if self.unsaved else self._release()
         return ["error unknown"]
 
     def _release(self):
-        replies = [self._sleep_after()] * self._waiting
-        self._waiting = 0
+        replies = [self._say(key) for key in self._waiting]
+        self._waiting = []
         return replies
 
-    def _sleep_after(self):
-        return "ok sleep_after_s=%d" % self.sleep_after_s
+    def _say(self, key):
+        return "ok %s=%s" % (key, self._values[key])
 
 
 class SaveMoment:

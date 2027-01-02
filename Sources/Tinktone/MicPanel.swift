@@ -66,6 +66,7 @@ struct MicPanel: View {
           Text(note).font(.callout).foregroundStyle(.secondary)
         }
       }
+      MicAnimationSection(model: model)
     }.formStyle(.grouped)
   }
 }

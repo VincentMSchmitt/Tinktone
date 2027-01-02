@@ -12,6 +12,9 @@ connected over USB; a plain USB charger counts as batteries. The sleep time is 5
 you set another in Tinktone's Settings → Mic, with the mic's USB cable plugged in; the mic keeps
 it through a power-off ([the mic's settings port](../docs/mic-settings.md)).
 
+The mic plays an animation on its LEDs when it switches off and when it switches on. Settings →
+Mic offers twelve, or none, for each.
+
 The firmware version is in `protocol.py` (`FIRMWARE_VERSION`), in semantic versioning: raise it
 with every change to the firmware and name it in the CHANGELOG. `PROTOCOL_VERSION` rises only
 when the messages or the settings requests change.
@@ -20,12 +23,13 @@ when the messages or the settings requests change.
 |---|---|
 | `boot.py` | Runs at power-on: names the mic disk TINKTONE and the USB ports, opens the settings port, and turns off USB MIDI and HID. |
 | `code.py` | Runs on the mic: audio, pins, LEDs and the settings port. |
+| `animations.py` | The LED animations, without the hardware. |
 | `mic.py` | Mode, slot, LEDs, voice level, when to sleep and which message goes next, without the hardware. |
 | `settings.py` | The settings requests and how the settings are saved, without the hardware. |
 | `protocol.py` | The message and frame format, and the versions. |
 | `lib/` | Adafruit's NAU88L21 1.0.1 and Register 1.13.0 libraries, which `code.py` needs, with their MIT licences. |
 | `circuitpython/` | CircuitPython 11.0.0 for the EP-2350, from circuitpython.org, with its MIT licence. `make build` puts it into `Tinktone.uf2` with the firmware. |
-| `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay. |
+| `tests/` | `make test-firmware` runs them with the Mac's Python 3. `data_fixture.py` writes the recording Tinktone's decoder tests replay, `animation_fixture.py` the brightness of every LED animation, which Tinktone's tests compare with its own. |
 
 ## Put it on the mic
 
@@ -62,8 +66,7 @@ Tinktone carries when the mic's is older. Click it:
 1. The first time, macOS asks whether Tinktone may access files on a removable volume. Allow it.
 2. Tinktone reads the firmware's files on the mic disk and copies the files that changed. The
    mic restarts the code, and Settings → Mic shows the new version.
-3. When `boot.py` changed, the mic runs a band of light through its mode LEDs from the top,
-   then its slot LEDs, and switches off. Fully squeeze the handle to switch it on with the new
+3. When `boot.py` changed, the mic plays its animation for switching off and switches off. Fully squeeze the handle to switch it on with the new
    firmware.
 
 If the copy fails or the new firmware doesn't start, Tinktone puts the old files it read back

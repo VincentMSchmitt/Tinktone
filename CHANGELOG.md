@@ -35,7 +35,10 @@ All notable changes to Tinktone are recorded here. The format follows
   after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
   then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
-  cable and click Update to 0.2.3 in Settings → Mic.
+  cable and click Update to 0.3.0 in Settings → Mic.
+- Firmware 0.3.0: the mic plays an LED animation when it goes to sleep and when you switch it on.
+  Settings → Mic picks each from twelve animations or None, and shows them on a drawing of the
+  mic. Pressing a button or squeezing the handle while the mic switches off to sleep keeps it on.
 - The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
 - Settings → Mic sets up a mic on Teenage Engineering's firmware: Install Tinktone

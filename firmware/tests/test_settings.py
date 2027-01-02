@@ -1,5 +1,6 @@
 import unittest
 
+import animations
 import mic
 import protocol
 import settings
@@ -126,6 +127,44 @@ class SetTests(unittest.TestCase):
         self.assertEqual(talk(self.settings, "set sleep_after_s 3600\n"), [])
 
 
+class AnimationSettingTests(unittest.TestCase):
+    def setUp(self):
+        self.settings = settings.Settings(None)
+
+    def test_each_animation_is_read_by_its_name(self):
+        self.assertEqual(
+            talk(self.settings, "get switch_off_animation\nget switch_on_animation\n"),
+            ["ok switch_off_animation=band", "ok switch_on_animation=bloom"])
+
+    def test_get_alone_still_answers_with_the_sleep_time_only(self):
+        # Tinktone before protocol 4 reads that one line.
+        self.assertEqual(talk(self.settings, "get\n"), ["ok sleep_after_s=300"])
+
+    def test_a_new_animation_applies_at_once_and_is_answered_once_saved(self):
+        self.assertEqual(talk(self.settings, "set switch_off_animation old_tv\n"), [])
+        self.assertEqual(self.settings.switch_off_animation, "old_tv")
+        self.assertEqual(self.settings.switch_on_animation, "bloom")
+        self.assertEqual(self.settings.saved(), ["ok switch_off_animation=old_tv"])
+        self.assertFalse(self.settings.unsaved)
+
+    def test_sets_of_different_settings_are_each_answered(self):
+        talk(self.settings, "set switch_on_animation none\nset sleep_after_s 600\n")
+        self.assertEqual(self.settings.saved(),
+                         ["ok switch_on_animation=none", "ok sleep_after_s=600"])
+
+    def test_every_animation_can_be_set(self):
+        for name in animations.NAMES:
+            talk(self.settings, "set switch_on_animation %s\n" % name)
+            self.settings.saved()
+            self.assertEqual(settings.Settings(self.settings.record()).switch_on_animation, name)
+
+    def test_unknown_animations_and_settings_are_refused(self):
+        self.assertEqual(talk(self.settings, "set switch_off_animation disco\n"),
+                         ["error not an animation"])
+        self.assertEqual(talk(self.settings, "get knob\n"), ["error unknown"])
+        self.assertFalse(self.settings.unsaved)
+
+
 class SaveMomentTests(unittest.TestCase):
     def setUp(self):
         self.moment = settings.SaveMoment()
@@ -177,11 +216,25 @@ class RecordTests(unittest.TestCase):
         record[2] = settings.LAYOUT + 1
         self.assertEqual(settings.Settings(bytes(record)).sleep_after_s, 300)
 
-    def test_a_stored_value_out_of_range_means_the_default(self):
-        body = settings.MAGIC + bytes((settings.LAYOUT, 0, 10))
+    def test_a_stored_value_out_of_range_means_its_default(self):
+        record = self.record(settings.LAYOUT, 0, 10, 99, 2)
+        stored = settings.Settings(record)
+        self.assertEqual(stored.sleep_after_s, 300)
+        self.assertEqual(stored.switch_off_animation, "band")
+        self.assertEqual(stored.switch_on_animation, "comet")
+
+    def test_the_sleep_time_from_before_the_animations_is_kept(self):
+        # Layout 1, as firmware before 0.3.0 saved it, with the rest of the memory blank.
+        stored = settings.Settings(self.record(1, 900 >> 8, 900 & 0xFF) + b"\xff" * 2)
+        self.assertEqual(stored.sleep_after_s, 900)
+        self.assertEqual(stored.switch_off_animation, "band")
+        self.assertEqual(stored.switch_on_animation, "bloom")
+        self.assertFalse(stored.unsaved)
+
+    def record(self, *values):
+        body = settings.MAGIC + bytes(values)
         check = protocol.crc16(body)
-        record = body + bytes((check >> 8, check & 0xFF))
-        self.assertEqual(settings.Settings(record).sleep_after_s, 300)
+        return body + bytes((check >> 8, check & 0xFF))
 
     def test_the_record_fits_its_reserved_size(self):
         self.assertEqual(len(settings.Settings(None).record()), settings.RECORD_BYTES)
