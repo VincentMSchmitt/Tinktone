@@ -4,6 +4,13 @@ import Testing
 @testable import Tinktone
 
 @Suite @MainActor struct MicSymbolTests {
+  /// The symbol's source in the repository.
+  func drawing(_ symbol: MicSymbol) -> URL {
+    URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(
+        "packaging/Symbols.xcassets/\(symbol.rawValue).symbolset/\(symbol.rawValue).svg")
+  }
+
   @Test func theStatusIconFollowsListeningAndDictation() {
     #expect(StatusIcon(enabled: true, dictating: false) == .mic)
     #expect(StatusIcon(enabled: true, dictating: true) == .dictating)
@@ -22,13 +29,28 @@ import Testing
   }
 
   @Test func everySymbolHasItsDrawing() {
-    let symbols = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("packaging/Symbols.xcassets")
     for symbol in MicSymbol.allCases {
-      let name = symbol.rawValue
-      let drawing = symbols.appendingPathComponent("\(name).symbolset/\(name).svg")
-      #expect(FileManager.default.fileExists(atPath: drawing.path), "\(name)")
+      #expect(FileManager.default.fileExists(atPath: drawing(symbol).path), "\(symbol.rawValue)")
     }
+  }
+
+  /// The mic must not move when listening is paused: the slashed symbol has the same margins
+  /// around the mic in every weight.
+  @Test func theMicStaysInPlaceWhenListeningIsPaused() throws {
+    /// How far each margin of the symbol is from where its drawing starts.
+    func margins(_ symbol: MicSymbol) throws -> [String] {
+      let svg = try String(contentsOf: drawing(symbol), encoding: .utf8)
+      func number(_ pattern: String) throws -> Double {
+        let match = try #require(svg.firstMatch(of: Regex(pattern, as: (Substring, Substring).self)))
+        return try #require(Double(match.1))
+      }
+      return try ["Ultralight", "Regular", "Black"].flatMap { weight in
+        let start = try number("id=\"\(weight)-S\" transform=\"matrix\\(1 0 0 1 ([0-9.]+)")
+        return try ["left", "right"].map { side in
+          String(format: "%.3f", try number("id=\"\(side)-margin-\(weight)-S\" x1=\"([0-9.]+)") - start)
+        }
+      }
+    }
+    #expect(try margins(.filled) == margins(.slashed))
   }
 }
