@@ -17,10 +17,25 @@ Swift.
 
 ## Install
 
-You need macOS 26 or newer on a Mac with SpeechTranscriber support, Apple's command line tools
-(`xcode-select --install`), the mic with the Tinktone firmware, and a
-USB audio adapter for its line-out. [firmware/README.md](firmware/README.md)
-says how to put the firmware on the mic.
+You need macOS 26 or newer on a Mac with Apple silicon and SpeechTranscriber support, the mic with
+the Tinktone firmware, and a USB audio adapter for its line-out.
+[firmware/README.md](firmware/README.md) says how to put the firmware on the mic.
+
+1. Download `Tinktone-….zip` from the
+   [latest release](https://github.com/VincentMSchmitt/Tinktone/releases/latest), unpack it and move
+   Tinktone to your Applications folder. It can't update itself from the Downloads folder.
+2. Open it. Apple hasn't checked Tinktone, because that takes a paid membership, so macOS blocks the
+   first start. Close the warning.
+3. Open System Settings → Privacy & Security, scroll down to Security and click **Open Anyway** next
+   to Tinktone. The button is there for about an hour after you tried to open it. Confirm with your
+   password.
+
+Do this only with a Tinktone from this page. After that, Tinktone opens normally and finds its own
+updates.
+
+### Build it yourself
+
+You also need Apple's command line tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/VincentMSchmitt/Tinktone.git
