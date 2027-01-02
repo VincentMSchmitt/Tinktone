@@ -286,6 +286,22 @@ class ReadingTests(unittest.TestCase):
         self.assertLess(mic.voice_level(60), mic.voice_level(120))
 
 
+class ListenAgainTests(unittest.TestCase):
+    def test_every_dictation_starts_with_a_fresh_microphone_input(self):
+        self.assertTrue(mic.listens_again(was_held=False, held=True, overflowed=False))
+
+    def test_a_held_handle_keeps_the_input_running(self):
+        self.assertFalse(mic.listens_again(was_held=True, held=True, overflowed=False))
+
+    def test_letting_go_or_resting_changes_nothing(self):
+        self.assertFalse(mic.listens_again(was_held=True, held=False, overflowed=False))
+        self.assertFalse(mic.listens_again(was_held=False, held=False, overflowed=False))
+
+    def test_an_overflow_starts_the_input_again_even_while_held(self):
+        self.assertTrue(mic.listens_again(was_held=True, held=True, overflowed=True))
+        self.assertTrue(mic.listens_again(was_held=False, held=False, overflowed=True))
+
+
 class SleepTests(unittest.TestCase):
     def test_sleep_is_due_once_the_mic_went_unused_for_the_time(self):
         state = settled()

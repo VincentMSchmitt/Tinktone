@@ -35,7 +35,7 @@ All notable changes to Tinktone are recorded here. The format follows
   after a new `boot.py` runs a band of light through its LEDs, the mode LEDs from the top and
   then the slot LEDs, and switches off. The Adafruit
   libraries it needs are now in `firmware/lib/`. To update from 0.1.1, plug in the mic's USB
-  cable and click Update to 0.2.2 in Settings → Mic.
+  cable and click Update to 0.2.3 in Settings → Mic.
 - The app carries `Tinktone.uf2`: CircuitPython 11.0.0 and the mic's firmware in one file, so
   one flash through the mic's boot drive sets up a mic (`firmware/README.md`).
 - Settings → Mic sets up a mic on Teenage Engineering's firmware: Install Tinktone
@@ -104,6 +104,8 @@ All notable changes to Tinktone are recorded here. The format follows
   short gap between words started its one-second count again, so only loud speech passed.
 - With macOS keyboard navigation on, the focus ring in the setup guide's last step fits the
   Finish button. Before, it stuck out to the right.
+- Firmware 0.2.3: dictation works after the mic saved a setting. Before, the mic could send
+  noise instead of the voice until it restarted, and Tinktone said "Nothing to type".
 - Firmware 0.2.2: a setting saved right after the mic sent a message no longer damages that
   message. The mic now waits until the message is out.
 - After the mic's USB-C cable is unplugged, Settings → Mic no longer says the mic runs

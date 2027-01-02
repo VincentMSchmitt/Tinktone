@@ -30,7 +30,7 @@ it by hand while Tinktone is quit: `screen /dev/cu.usbmodem1103`.
 
 | Request | Answer |
 |---|---|
-| `hello` | `ok tinktone 0.2.2 protocol=3`: the firmware version and the protocol version |
+| `hello` | `ok tinktone 0.2.3 protocol=3`: the firmware version and the protocol version |
 | `get` | `ok sleep_after_s=300`: the sleep time in seconds |
 | `set sleep_after_s 600` | `ok sleep_after_s=600`, once the value is saved |
 | `pause` | `ok paused`: CircuitPython doesn't restart the code when files change on the mic disk, for a minute or until `reload` |
@@ -73,6 +73,10 @@ waits until it is released. A set back to the saved value before saving is answe
 A save can't be heard on the line-out: in a recording of ten saves on 2027-01-01 there was no
 click, only the line's own noise about 1 dB quieter for those 40 ms. Firmware before 0.2.2 didn't
 wait the 200 ms, and a save right after the mic's last message damaged that message.
+
+The stall can make the microphone input lose step with its clock. It then gives loud noise instead
+of the voice until it is started again. So the mic starts it again each time the handle is held,
+and after an `overflow`. Firmware before 0.2.3 didn't, and needed a restart.
 
 The settings are one record at the start of the chip's non-volatile memory (4 KB):
 
