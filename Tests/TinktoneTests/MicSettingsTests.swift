@@ -157,6 +157,12 @@ import Testing
     #expect(MicAnimationPreview.time(-0.1, length: 2) == 0)
   }
 
+  @Test func theArrowKeysStopAtTheEndsOfTheList() {
+    #expect(MicAnimationChoices.moved(.band, by: 1) == .comet)
+    #expect(MicAnimationChoices.moved(.none, by: -1) == .none)
+    #expect(MicAnimationChoices.moved(.handover, by: 1) == .handover)
+  }
+
   @Test func theDrawingPlaysWhatTheMicPlays() throws {
     let url = try #require(
       Bundle.module.url(

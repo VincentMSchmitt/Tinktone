@@ -128,12 +128,18 @@ enum MicAnimation: String, CaseIterable {
   }
 }
 
-/// The LED animations in Settings → Mic: a picker for each moment, with a play button that shows
-/// the animation in a popover beside it, so the preview takes no room while it isn't needed.
+/// The LED animations in Settings → Mic: for each moment a picker that plays the animation under
+/// the pointer on a drawing of the mic, and a play button that shows the chosen one. Both open a
+/// popover, so the drawing takes no room while it isn't needed.
 struct MicAnimationSection: View {
   @ObservedObject var model: Controller
-  /// The moment whose animation the popover plays.
-  @State private var previewed: MicMoment?
+  private enum Popover: Equatable { case choices(MicMoment), preview(MicMoment) }
+  /// The popover that is open. Only one is at a time.
+  @State private var open: Popover?
+
+  private func isOpen(_ popover: Popover) -> Binding<Bool> {
+    Binding(get: { open == popover }, set: { if !$0 && open == popover { open = nil } })
+  }
 
   var body: some View {
     Section("LED animations") {
@@ -151,29 +157,32 @@ struct MicAnimationSection: View {
     let shown = model.micAnimationShown(moment)
     return LabeledContent {
       HStack(spacing: 8) {
-        Picker(
-          moment.title,
-          selection: Binding(
-            get: { shown },
-            set: { if let animation = $0 { model.setMicAnimation(animation, for: moment) } })
-        ) {
-          if shown == nil { Text("Not read yet").tag(MicAnimation?.none) }
-          ForEach(MicAnimation.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
-        }.labelsHidden().fixedSize()
-          .disabled(!model.micConnected || (model.micProtocol ?? 0) < micAnimationProtocol)
+        // A menu doesn't say which item the pointer is over, so the choices are in a popover.
         Button {
-          previewed = moment
+          open = .choices(moment)
+        } label: {
+          HStack(spacing: 8) {
+            Text(shown?.title ?? "Not read yet")
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+              .frame(width: 20, height: 20).background(.quaternary, in: Circle())
+          }.foregroundStyle(Color.primary).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+          .disabled(!model.micConnected || (model.micProtocol ?? 0) < micAnimationProtocol)
+          .accessibilityLabel(moment.title).accessibilityValue(shown?.title ?? "Not read yet")
+          .popover(isPresented: isOpen(.choices(moment)), arrowEdge: .trailing) {
+            MicAnimationChoices(chosen: shown) {
+              model.setMicAnimation($0, for: moment)
+              open = nil
+            }
+          }
+        Button {
+          open = .preview(moment)
         } label: {
           Image(systemName: "play.fill")
         }.buttonStyle(.borderless).disabled(shown == nil || shown == MicAnimation.none)
           .help("Show this animation").accessibilityLabel("Show " + moment.title)
-          .popover(
-            isPresented: Binding(
-              get: { previewed == moment },
-              set: { if !$0 && previewed == moment { previewed = nil } }),
-            arrowEdge: .trailing
-          ) {
-            if let shown { MicAnimationPreview(animation: shown) }
+          .popover(isPresented: isOpen(.preview(moment)), arrowEdge: .trailing) {
+            if let shown { MicAnimationPreview(animation: shown).padding(16) }
           }
       }
     } label: {
@@ -185,32 +194,95 @@ struct MicAnimationSection: View {
   }
 }
 
-/// The corner of the mic with its LEDs, playing an animation over and over while it is shown.
+/// The animations to choose from, next to the mic, which plays the one under the pointer. The
+/// arrow keys move through them and Return chooses.
+struct MicAnimationChoices: View {
+  let chosen: MicAnimation?
+  let choose: (MicAnimation) -> Void
+  /// The animation that is highlighted and plays: the chosen one until the pointer or a key moves.
+  @State private var current: MicAnimation
+  @FocusState private var focused: Bool
+
+  init(chosen: MicAnimation?, choose: @escaping (MicAnimation) -> Void) {
+    self.chosen = chosen
+    self.choose = choose
+    _current = State(initialValue: chosen ?? .none)
+  }
+
+  /// The animation `step` places further down the list, or the one at its end.
+  static func moved(_ current: MicAnimation, by step: Int) -> MicAnimation {
+    let all = MicAnimation.allCases
+    let place = (all.firstIndex(of: current) ?? 0) + step
+    return all[min(max(place, 0), all.count - 1)]
+  }
+
+  var body: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(MicAnimation.allCases, id: \.self, content: item)
+      }.frame(width: 150)
+        .focusable().focusEffectDisabled().focused($focused)
+        .onKeyPress(.upArrow) { move(-1) }
+        .onKeyPress(.downArrow) { move(1) }
+        .onKeyPress(.return) {
+          choose(current)
+          return .handled
+        }
+      Divider()
+      MicAnimationPreview(animation: current)
+    }.padding(12).fixedSize()
+      .onAppear { focused = true }
+  }
+
+  private func move(_ step: Int) -> KeyPress.Result {
+    current = Self.moved(current, by: step)
+    return .handled
+  }
+
+  private func item(_ animation: MicAnimation) -> some View {
+    let highlighted = animation == current
+    return Button {
+      choose(animation)
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold))
+          .opacity(animation == chosen ? 1 : 0)
+        Text(animation.title)
+        Spacer(minLength: 0)
+      }.padding(.horizontal, 8).frame(height: 24)
+        .foregroundStyle(Color(nsColor: highlighted ? .alternateSelectedControlTextColor : .labelColor))
+        .background(
+          highlighted ? Color(nsColor: .selectedContentBackgroundColor) : .clear,
+          in: .rect(cornerRadius: 6))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).focusable(false)
+      .onHover { if $0 { current = animation } }
+      .accessibilityAddTraits(animation == chosen ? .isSelected : [])
+  }
+}
+
+/// The mic playing an animation over and over while it is shown, at the drawing's own size, so it
+/// stays sharp.
 struct MicAnimationPreview: View {
   let animation: MicAnimation
   @State private var start = Date()
   /// How long the LEDs stay dark before the animation plays again, in seconds.
   static let rest = 0.8
-  /// How far into the animation the preview is, `elapsed` seconds after it opened.
+  /// How far into the animation the preview is, `elapsed` seconds after it started.
   static func time(_ elapsed: Double, length: Double) -> Double {
     min(max(0, elapsed).truncatingRemainder(dividingBy: length + rest), length)
   }
-  /// The part of MicDrawing shown: the right end of the grille, with the LEDs.
-  private let corner = CGRect(x: 97, y: 10, width: 84, height: 132)
-  private let zoom = 1.25
 
   var body: some View {
-    TimelineView(.animation) { context in
+    TimelineView(.animation(paused: animation == .none)) { context in
       MicDrawing(
         levels: animation.levels(
           at: Self.time(context.date.timeIntervalSince(start), length: animation.length)))
     }
-    .offset(x: -corner.minX, y: -corner.minY)
-    .frame(width: corner.width, height: corner.height, alignment: .topLeading)
-    .clipped()
-    .scaleEffect(zoom).frame(width: corner.width * zoom, height: corner.height * zoom)
+    .onChange(of: animation) { start = Date() }
     .allowsHitTesting(false)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(animation.title + " playing on the mic’s LEDs")
+    .accessibilityLabel(
+      animation == .none ? "The mic with its LEDs dark" : animation.title + " playing on the mic")
   }
 }
