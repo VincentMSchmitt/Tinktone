@@ -11,6 +11,8 @@ your login keychain ([Sign Tinktone for a release](sign-tinktone.md)).
 2. Merge it and get the latest `main`.
 3. Run `make release`. It tests, builds and signs Tinktone and writes three files to `dist/release`.
    It publishes nothing, and stops if something is missing.
+   macOS may ask whether `generate_appcast` may use the update key: type your Mac's password and
+   click **Always Allow**.
 
    | File | What it is |
    |---|---|

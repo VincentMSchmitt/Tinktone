@@ -31,9 +31,8 @@ app="dist/swift/Tinktone.app"
 archive="$out/Tinktone-$version.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
 
-# Sparkle's tools read the update key from the keychain.
-tools=".build/artifacts/sparkle/Sparkle/bin"
-"$tools/generate_appcast" --account tinktone --embed-release-notes \
+# Sparkle's tool reads the update key from the keychain. The first time, macOS asks whether it may.
+.build/artifacts/sparkle/Sparkle/bin/generate_appcast --account tinktone --embed-release-notes \
   --download-url-prefix "https://github.com/VincentMSchmitt/Tinktone/releases/download/v$version/" "$out"
 
 # What people will get is checked once more: the packed app, and the signature with the key it holds.
@@ -42,10 +41,8 @@ trap 'rm -rf "$check"' EXIT
 ditto -x -k "$archive" "$check"
 codesign --verify --deep --strict "$check/Tinktone.app"
 public="$(plutil -extract SUPublicEDKey raw "$check/Tinktone.app/Contents/Info.plist")"
-[ "$("$tools/generate_keys" --account tinktone -p)" = "$public" ] || stop "the update key in the keychain isn't the one the app expects."
 signature="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$out/appcast.xml")"
-[ -n "$signature" ] || stop "appcast.xml has no signature."
-"$tools/sign_update" --account tinktone --verify "$archive" "$signature"
+swift packaging/check-update.swift "$archive" "$signature" "$public" || stop "installed versions would refuse this update."
 
 echo
 echo "Tinktone $version is ready in $out. Nothing is published yet."
